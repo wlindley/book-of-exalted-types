@@ -5,3 +5,10 @@ export {
   type DamageType,
   type StandardDamageType,
 } from "./damage-type.js";
+export {
+  STANDARD_DAMAGE_TAGS,
+  damageTag,
+  type CustomDamageTag,
+  type DamageTag,
+  type StandardDamageTag,
+} from "./damage-tag.js";
