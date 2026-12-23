@@ -41,15 +41,17 @@ Immutable fluent builder for rolling groups of dice, mixed dice, and static modi
 - `dice()` / `dice(count: number, die: Die)`: Creates an empty `DicePool` or one initialized with `count` dice. `count === 0` is a no-op; negative or non-safe-integer `count` throws `RangeError`.
 - `pool.plus(count: number, die: Die): DicePool`: Returns a new pool with `count` dice added (`0` is a no-op).
 - `pool.plus(modifier: number): DicePool`: Returns a new pool with a static integer modifier added (positive or negative; `0` is a no-op).
+- `pool.minus(count: number, die: Die): DicePool`: Returns a new pool with `count` dice subtracted (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
 - `pool.minus(modifier: number): DicePool`: Returns a new pool with a static integer modifier subtracted (`0` is a no-op).
+- `pool.doubleDice(): DicePool`: Returns a new pool with each positive dice group's count doubled, leaving subtracted dice and flat modifiers untouched. Throws `RangeError` if a doubled count exceeds `Number.MAX_SAFE_INTEGER`.
 - `pool.roll(rng?: RandomGenerator): RollResult`: Evaluates all dice and modifiers using `rng` (defaults to `SystemRandom`). Empty pools return `total === 0`.
 
 ### `RollResult` & `DiceGroupResult`
 Immutable result of rolling a `DicePool`.
 
-- `result.groups: readonly DiceGroupResult[]`: Frozen list of `{ die, rolls }` for each rolled dice group.
+- `result.groups: readonly DiceGroupResult[]`: Frozen list of `{ die, rolls, sign }` (`sign` is `1` for added dice or `-1` for subtracted dice; values in `rolls` are always positive `[1, die.sides]`).
 - `result.modifiers: readonly number[]`: Frozen list of applied non-zero static modifiers.
-- `result.diceTotal: number`: Computed sum of all rolled die values.
+- `result.diceTotal: number`: Computed signed sum of all rolled die values (`sign * sum(rolls)` per group).
 - `result.modifierTotal: number`: Computed sum of all modifiers.
 - `result.total: number`: Computed `diceTotal + modifierTotal`.
 
@@ -77,24 +79,25 @@ const weird = new Die(7).roll();
 // Group of dice
 const fireball = dice(8, D6).roll();
 
-// Mixed dice with positive and negative modifiers
+// Mixed dice with positive/negative modifiers and subtracted dice
 const damage = dice(2, D8)
   .plus(1, D4)
   .plus(2, new Die(3))
+  .minus(1, D6)
   .plus(4)
   .minus(1)
   .roll();
 
 damage.total;         // diceTotal + modifierTotal
-damage.diceTotal;     // sum of rolled dice
+damage.diceTotal;     // signed sum of rolled dice
 damage.modifierTotal; // sum of modifiers (3)
-damage.groups;        // [{ die: D8, rolls: [...] }, ...]
+damage.groups;        // [{ die: D8, rolls: [...], sign: 1 }, ..., { die: D6, rolls: [...], sign: -1 }]
 damage.modifiers;     // [4, -1]
 
-// Reusable immutable pool
+// Doubling positive dice (leaves subtracted dice and modifiers untouched)
 const greatsword = dice(2, D6).plus(4);
-const hit1 = greatsword.roll();
-const hit2 = greatsword.plus(2).roll(); // greatsword is unchanged
+const normalHit = greatsword.roll();
+const critHit = greatsword.doubleDice().roll(); // rolls 4d6 + 4; greatsword is unchanged
 
 // Deterministic test with a minimal hand-written fake RNG
 const rolls = [5, 2, 3];
