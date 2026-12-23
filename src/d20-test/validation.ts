@@ -30,3 +30,10 @@ export function assertD20Face(value: number, name: string): void {
   }
 }
 
+export function assertSafeInteger(value: number, name: string): void {
+  if (!Number.isSafeInteger(value)) {
+    throw new RangeError(`${name} must be a safe integer, received ${value}`);
+  }
+}
+
+
