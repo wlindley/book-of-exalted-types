@@ -2,6 +2,8 @@
 
 This file records repository-wide rules that all automated and interactive coding agents must follow to prevent architectural drift. Read root README.md for product-level goals and product decisions before planning or implementing changes.
 
+Reference: https://github.com/powerwordcode/sdk-of-many-things may be used as a source of examples to draw from.
+
 ## Core Engineering Rules
 
 ### 1. Architecture & Module Design
