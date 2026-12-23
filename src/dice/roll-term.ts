@@ -13,10 +13,12 @@ export interface RollTerm {
 export class DiceGroupTerm implements RollTerm {
   readonly #count: number;
   readonly #die: Die;
+  readonly #sign: 1 | -1;
 
-  constructor(count: number, die: Die) {
+  constructor(count: number, die: Die, sign: 1 | -1) {
     this.#count = count;
     this.#die = die;
+    this.#sign = sign;
   }
 
   apply(rng: RandomGenerator, groups: DiceGroupResult[]): void {
@@ -24,7 +26,7 @@ export class DiceGroupTerm implements RollTerm {
     for (let i = 0; i < this.#count; i++) {
       rolls.push(this.#die.roll(rng));
     }
-    groups.push({ die: this.#die, rolls });
+    groups.push({ die: this.#die, rolls, sign: this.#sign });
   }
 }
 
