@@ -36,4 +36,13 @@ export function assertSafeInteger(value: number, name: string): void {
   }
 }
 
+export function assertSlotIndex(index: number, length: number): void {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= length) {
+    throw new RangeError(
+      `slotIndex must be an integer between 0 and ${length - 1}, received ${index}`,
+    );
+  }
+}
+
+
 
