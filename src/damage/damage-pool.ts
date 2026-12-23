@@ -1,10 +1,11 @@
-import type { DicePool, RandomGenerator } from "../dice/index.js";
+import { dice, type DicePool, type RandomGenerator } from "../dice/index.js";
 import type { DamageTag } from "./damage-tag.js";
 import type { DamageType } from "./damage-type.js";
 import {
   DamageResult,
   dedupeTags,
   type DamageComponentResult,
+  type DamageReductionResult,
 } from "./damage-result.js";
 
 export interface DamageComponent {
@@ -17,6 +18,16 @@ export interface DamageComponentOptions {
   readonly tags?: readonly DamageTag[];
 }
 
+export interface DamageReduction {
+  readonly pool: DicePool;
+}
+
+function assertNonNegativeSafeInteger(value: number, name: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${name} must be a non-negative safe integer, received ${value}`);
+  }
+}
+
 function freezeComponent(component: DamageComponent): DamageComponent {
   return Object.freeze({
     pool: component.pool,
@@ -25,11 +36,20 @@ function freezeComponent(component: DamageComponent): DamageComponent {
   });
 }
 
+function freezeReduction(reduction: DamageReduction): DamageReduction {
+  return Object.freeze({ pool: reduction.pool });
+}
+
 export class DamagePool {
   readonly components: readonly DamageComponent[];
+  readonly reductions: readonly DamageReduction[];
 
-  constructor(components: readonly DamageComponent[] = []) {
+  constructor(
+    components: readonly DamageComponent[] = [],
+    reductions: readonly DamageReduction[] = [],
+  ) {
     this.components = Object.freeze(components.map(freezeComponent));
+    this.reductions = Object.freeze(reductions.map(freezeReduction));
     Object.freeze(this);
   }
 
@@ -41,15 +61,38 @@ export class DamagePool {
     options?: DamageComponentOptions,
   ): DamagePool {
     if (poolOrOther instanceof DamagePool) {
-      if (poolOrOther.components.length === 0) {
+      if (
+        poolOrOther.components.length === 0 &&
+        poolOrOther.reductions.length === 0
+      ) {
         return this;
       }
-      return new DamagePool([...this.components, ...poolOrOther.components]);
+      return new DamagePool(
+        [...this.components, ...poolOrOther.components],
+        [...this.reductions, ...poolOrOther.reductions],
+      );
     }
-    return new DamagePool([
-      ...this.components,
-      { pool: poolOrOther, type: type as DamageType, tags: options?.tags ?? [] },
-    ]);
+    return new DamagePool(
+      [
+        ...this.components,
+        { pool: poolOrOther, type: type as DamageType, tags: options?.tags ?? [] },
+      ],
+      this.reductions,
+    );
+  }
+
+  reduce(reduction: DicePool | number): DamagePool {
+    if (typeof reduction === "number") {
+      assertNonNegativeSafeInteger(reduction, "reduction");
+      if (reduction === 0) {
+        return this;
+      }
+      return new DamagePool(this.components, [
+        ...this.reductions,
+        { pool: dice().plus(reduction) },
+      ]);
+    }
+    return new DamagePool(this.components, [...this.reductions, { pool: reduction }]);
   }
 
   roll(rng?: RandomGenerator): DamageResult {
@@ -58,7 +101,10 @@ export class DamagePool {
       tags: component.tags,
       roll: component.pool.roll(rng),
     }));
-    return new DamageResult(components);
+    const reductions: DamageReductionResult[] = this.reductions.map((reduction) => ({
+      roll: reduction.pool.roll(rng),
+    }));
+    return new DamageResult(components, reductions);
   }
 }
 

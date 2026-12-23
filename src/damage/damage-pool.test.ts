@@ -106,4 +106,56 @@ describe("DamagePool and damage()", () => {
     expect(result.total).toBeGreaterThanOrEqual(1);
     expect(result.total).toBeLessThanOrEqual(6);
   });
+
+  it("applies flat and DicePool roll-level reductions in order", () => {
+    const pool = damage(dice(2, D6), "fire")
+      .reduce(dice(1, D8).plus(2))
+      .reduce(3);
+    const result = pool.roll(sequenceRng([5, 6, 4]));
+
+    expect(Object.isFrozen(pool.reductions)).toBe(true);
+    expect(Object.isFrozen(pool.reductions[0])).toBe(true);
+    expect(result.totalOf("fire")).toBe(11);
+    expect(result.reductionTotal).toBe(9);
+    expect(result.total).toBe(2);
+  });
+
+  it("combines reductions when merging two DamagePools", () => {
+    const base = damage(dice(1, D8).plus(3), "slashing").reduce(2);
+    const extraReduction = damage().reduce(dice(1, D4));
+    const result = base.plus(extraReduction).roll(sequenceRng([5, 3]));
+
+    expect(result.totalOf("slashing")).toBe(8);
+    expect(result.reductionTotal).toBe(5);
+    expect(result.total).toBe(3);
+  });
+
+  it("treats zero flat reduction as a no-op", () => {
+    const base = damage(dice(1, D6), "fire");
+
+    expect(base.reduce(0)).toBe(base);
+    expect(base.reduce(-0)).toBe(base);
+  });
+
+  it("keeps empty DicePool reductions as zero-total entries", () => {
+    const result = damage(dice(1, D6), "fire")
+      .reduce(dice())
+      .roll(sequenceRng([4]));
+
+    expect(result.reductions).toHaveLength(1);
+    expect(result.reductionTotal).toBe(0);
+    expect(result.total).toBe(4);
+  });
+
+  it("throws RangeError when flat reduction is negative", () => {
+    expect(() => damage(dice(1, D6), "fire").reduce(-1)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when flat reduction is not a safe integer", () => {
+    expect(() => damage(dice(1, D6), "fire").reduce(1.5)).toThrow(RangeError);
+    expect(() => damage(dice(1, D6), "fire").reduce(Number.NaN)).toThrow(RangeError);
+    expect(() =>
+      damage(dice(1, D6), "fire").reduce(Number.MAX_SAFE_INTEGER + 1),
+    ).toThrow(RangeError);
+  });
 });
