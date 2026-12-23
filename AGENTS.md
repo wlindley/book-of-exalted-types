@@ -36,7 +36,7 @@ Reference: https://github.com/powerwordcode/sdk-of-many-things may be used as a 
 - **Commit Author Identity**: Before committing, ensure git `user.name` and `user.email` are configured to match the repository owner's identity from `git log` rather than a generic or bot default (such as `noreply@github.com`).
 
 ### 5. Documentation & Code Clarity
-- **Per-Module Documentation**: Every public-facing module should include **User documentation** (purpose, public interface, usage examples) in the module's `README.md` (or `docs/`), and omit **Developer / Maintainer documentation** (internal design, invariants, architecture).
+- **Per-Module Documentation**: Every public-facing module should include **User documentation** (purpose, public interface, usage examples) in the module's `README.md` (or `docs/`), and omit **Developer / Maintainer documentation** (internal design, invariants, architecture). Always update the relevant User documentation whenever adding, modifying, or removing a public interface.
 - **Avoid Code Comments**: Keep code strictly comment-free (except unavoidable tool or linter directives). Communicate design and intent through code structure (classes, functions, variables, etc.), and place user-facing documentation in module `README.md` (or `docs/`) files.
 - **Plan Before Building**: For non-trivial projects or features, establish a plan (high-level design, module DAG, module interfaces, and boundary test cases) and resolve ambiguities before writing code.
 
