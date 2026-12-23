@@ -8,6 +8,14 @@ export interface DamageComponentResult {
   readonly roll: RollResult;
 }
 
+export interface DamageReductionResult {
+  readonly roll: RollResult;
+}
+
+export type DamageResultFilter =
+  | DamageTag
+  | ((component: DamageComponentResult) => boolean);
+
 export function dedupeTags(tags: readonly DamageTag[]): readonly DamageTag[] {
   return Object.freeze([...new Set(tags)]);
 }
@@ -20,11 +28,32 @@ function freezeComponent(component: DamageComponentResult): DamageComponentResul
   });
 }
 
+function freezeReduction(reduction: DamageReductionResult): DamageReductionResult {
+  return Object.freeze({
+    roll: reduction.roll,
+  });
+}
+
+function matchesFilter(
+  component: DamageComponentResult,
+  filter: DamageResultFilter,
+): boolean {
+  if (typeof filter === "function") {
+    return filter(component);
+  }
+  return component.tags.includes(filter);
+}
+
 export class DamageResult {
   readonly components: readonly DamageComponentResult[];
+  readonly reductions: readonly DamageReductionResult[];
 
-  constructor(components: readonly DamageComponentResult[]) {
+  constructor(
+    components: readonly DamageComponentResult[],
+    reductions: readonly DamageReductionResult[] = [],
+  ) {
     this.components = Object.freeze(components.map(freezeComponent));
+    this.reductions = Object.freeze(reductions.map(freezeReduction));
     Object.freeze(this);
   }
 
@@ -46,11 +75,29 @@ export class DamageResult {
     return this.byType.get(type) ?? 0;
   }
 
+  get reductionTotal(): number {
+    let sum = 0;
+    for (const reduction of this.reductions) {
+      sum += reduction.roll.total;
+    }
+    return Math.max(0, sum);
+  }
+
   get total(): number {
     let componentSum = 0;
     for (const amount of this.byType.values()) {
       componentSum += amount;
     }
-    return componentSum;
+    return Math.max(0, componentSum - this.reductionTotal);
+  }
+
+  filter(filter: DamageResultFilter): DamageResult {
+    const matched = this.components.filter((component) =>
+      matchesFilter(component, filter),
+    );
+    if (matched.length === this.components.length && this.reductions.length === 0) {
+      return this;
+    }
+    return new DamageResult(matched);
   }
 }

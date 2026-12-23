@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { D6, D8, RollResult } from "../dice/index.js";
+import { D4, D6, D8, RollResult } from "../dice/index.js";
 import {
   DamageResult,
   damageTag,
   damageType,
   type DamageComponentResult,
+  type DamageReductionResult,
 } from "./index.js";
 
 function rollOf(total: number): RollResult {
@@ -16,8 +17,10 @@ describe("DamageResult", () => {
     const result = new DamageResult([]);
 
     expect(result.components).toEqual([]);
+    expect(result.reductions).toEqual([]);
     expect(result.byType.size).toBe(0);
     expect(result.totalOf("fire")).toBe(0);
+    expect(result.reductionTotal).toBe(0);
     expect(result.total).toBe(0);
   });
 
@@ -115,5 +118,127 @@ describe("DamageResult", () => {
 
     expect(result.totalOf("fire")).toBe(10);
     expect(result.total).toBe(10);
+  });
+
+  it("applies combined roll-level reductions separately from per-type totals", () => {
+    const result = new DamageResult(
+      [
+        { type: "slashing", tags: ["weapon"], roll: rollOf(6) },
+        { type: "fire", tags: ["weapon"], roll: rollOf(5) },
+      ],
+      [{ roll: new RollResult([{ die: D4, rolls: [4], sign: 1 }], []) }, { roll: rollOf(2) }],
+    );
+
+    expect(result.totalOf("slashing")).toBe(6);
+    expect(result.totalOf("fire")).toBe(5);
+    expect(result.reductionTotal).toBe(6);
+    expect(result.total).toBe(5);
+  });
+
+  it("floors grand total at zero when reductions exceed component damage", () => {
+    const result = new DamageResult(
+      [{ type: "piercing", tags: [], roll: rollOf(4) }],
+      [{ roll: rollOf(10) }],
+    );
+
+    expect(result.reductionTotal).toBe(10);
+    expect(result.total).toBe(0);
+  });
+
+  it("floors only the combined reduction total at zero", () => {
+    const negativeOnly = new DamageResult(
+      [{ type: "slashing", tags: [], roll: rollOf(6) }],
+      [{ roll: rollOf(-4) }, { roll: rollOf(2) }],
+    );
+    const netPositive = new DamageResult(
+      [{ type: "slashing", tags: [], roll: rollOf(6) }],
+      [{ roll: rollOf(-2) }, { roll: rollOf(5) }],
+    );
+
+    expect(negativeOnly.reductionTotal).toBe(0);
+    expect(negativeOnly.total).toBe(6);
+    expect(netPositive.reductionTotal).toBe(3);
+    expect(netPositive.total).toBe(3);
+  });
+
+  it("defensively copies and freezes reductions", () => {
+    const rawReductions: DamageReductionResult[] = [{ roll: rollOf(2) }];
+    const result = new DamageResult(
+      [{ type: "slashing", tags: [], roll: rollOf(7) }],
+      rawReductions,
+    );
+    rawReductions.push({ roll: rollOf(5) });
+
+    expect(result.reductions).toHaveLength(1);
+    expect(result.total).toBe(5);
+    expect(Object.isFrozen(result.reductions)).toBe(true);
+    expect(Object.isFrozen(result.reductions[0])).toBe(true);
+  });
+
+  it("filters components by tag and drops roll-level reductions", () => {
+    const result = new DamageResult(
+      [
+        { type: "slashing", tags: ["weapon"], roll: rollOf(9) },
+        { type: "slashing", tags: ["sneak-attack"], roll: rollOf(7) },
+        { type: "fire", tags: ["weapon", "magical"], roll: rollOf(4) },
+      ],
+      [{ roll: rollOf(3) }],
+    );
+
+    const weaponOnly = result.filter("weapon");
+
+    expect(weaponOnly.components).toHaveLength(2);
+    expect(weaponOnly.reductions).toEqual([]);
+    expect(weaponOnly.totalOf("slashing")).toBe(9);
+    expect(weaponOnly.totalOf("fire")).toBe(4);
+    expect(weaponOnly.total).toBe(13);
+  });
+
+  it("filters components by predicate and supports chaining", () => {
+    const result = new DamageResult([
+      { type: "slashing", tags: ["weapon"], roll: rollOf(8) },
+      { type: "fire", tags: ["weapon", "magical"], roll: rollOf(5) },
+      { type: "radiant", tags: ["spell", "magical"], roll: rollOf(6) },
+    ]);
+
+    const filtered = result
+      .filter("weapon")
+      .filter((component) => component.tags.includes("magical"));
+
+    expect(filtered.components).toHaveLength(1);
+    expect(filtered.totalOf("fire")).toBe(5);
+    expect(filtered.total).toBe(5);
+  });
+
+  it("returns the same instance when all components match and there are no reductions", () => {
+    const result = new DamageResult([
+      { type: "slashing", tags: ["weapon"], roll: rollOf(8) },
+    ]);
+
+    expect(result.filter("weapon")).toBe(result);
+  });
+
+  it("drops reductions even when all components match the filter", () => {
+    const result = new DamageResult(
+      [{ type: "slashing", tags: ["weapon"], roll: rollOf(8) }],
+      [{ roll: rollOf(3) }],
+    );
+
+    const filtered = result.filter("weapon");
+
+    expect(filtered).not.toBe(result);
+    expect(filtered.reductions).toEqual([]);
+    expect(filtered.total).toBe(8);
+  });
+
+  it("returns an empty result when no components match the filter", () => {
+    const result = new DamageResult([
+      { type: "slashing", tags: ["weapon"], roll: rollOf(8) },
+    ]);
+
+    const empty = result.filter("spell");
+
+    expect(empty.components).toEqual([]);
+    expect(empty.total).toBe(0);
   });
 });

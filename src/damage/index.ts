@@ -15,4 +15,6 @@ export {
 export {
   DamageResult,
   type DamageComponentResult,
+  type DamageReductionResult,
+  type DamageResultFilter,
 } from "./damage-result.js";
