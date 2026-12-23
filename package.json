@@ -12,6 +12,10 @@
     "./dice": {
       "types": "./dist/dice/index.d.ts",
       "import": "./dist/dice/index.js"
+    },
+    "./damage": {
+      "types": "./dist/damage/index.d.ts",
+      "import": "./dist/damage/index.js"
     }
   },
   "files": [
