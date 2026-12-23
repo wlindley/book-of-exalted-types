@@ -22,6 +22,10 @@ export interface DamageReduction {
   readonly pool: DicePool;
 }
 
+export type DamageComponentFilter =
+  | DamageTag
+  | ((component: DamageComponent) => boolean);
+
 function assertNonNegativeSafeInteger(value: number, name: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${name} must be a non-negative safe integer, received ${value}`);
@@ -38,6 +42,16 @@ function freezeComponent(component: DamageComponent): DamageComponent {
 
 function freezeReduction(reduction: DamageReduction): DamageReduction {
   return Object.freeze({ pool: reduction.pool });
+}
+
+function matchesComponentFilter(
+  component: DamageComponent,
+  filter: DamageComponentFilter,
+): boolean {
+  if (typeof filter === "function") {
+    return filter(component);
+  }
+  return component.tags.includes(filter);
 }
 
 export class DamagePool {
@@ -93,6 +107,25 @@ export class DamagePool {
       ]);
     }
     return new DamagePool(this.components, [...this.reductions, { pool: reduction }]);
+  }
+
+  doubleDice(filter?: DamageComponentFilter): DamagePool {
+    let changed = false;
+    const components = this.components.map((component) => {
+      if (filter !== undefined && !matchesComponentFilter(component, filter)) {
+        return component;
+      }
+      const doubled = component.pool.doubleDice();
+      if (doubled === component.pool) {
+        return component;
+      }
+      changed = true;
+      return { pool: doubled, type: component.type, tags: component.tags };
+    });
+    if (!changed) {
+      return this;
+    }
+    return new DamagePool(components, this.reductions);
   }
 
   roll(rng?: RandomGenerator): DamageResult {

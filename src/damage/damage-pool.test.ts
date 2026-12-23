@@ -158,4 +158,55 @@ describe("DamagePool and damage()", () => {
       damage(dice(1, D6), "fire").reduce(Number.MAX_SAFE_INTEGER + 1),
     ).toThrow(RangeError);
   });
+
+  it("doubles positive dice across all components without doubling modifiers or reductions", () => {
+    const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(1, D6), "fire", { tags: ["magical"] })
+      .reduce(dice(1, D4))
+      .doubleDice()
+      .roll(sequenceRng([5, 7, 3, 4, 2]));
+
+    expect(result.totalOf("slashing")).toBe(16);
+    expect(result.totalOf("fire")).toBe(7);
+    expect(result.reductionTotal).toBe(2);
+    expect(result.total).toBe(21);
+  });
+
+  it("doubles only components matching a DamageTag filter", () => {
+    const result = damage(dice(1, D8).plus(3), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .doubleDice("weapon")
+      .roll(sequenceRng([5, 6, 2, 4]));
+
+    expect(result.components[0]?.roll.total).toBe(14);
+    expect(result.components[1]?.roll.total).toBe(6);
+    expect(result.totalOf("slashing")).toBe(20);
+  });
+
+  it("doubles only components matching a predicate filter", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .doubleDice((c) => c.type === "fire" && c.tags.includes("magical"))
+      .roll(sequenceRng([5, 3, 4]));
+
+    expect(result.totalOf("slashing")).toBe(5);
+    expect(result.totalOf("fire")).toBe(7);
+  });
+
+  it("does not mutate the original DamagePool when doubling", () => {
+    const base = damage(dice(1, D8).plus(2), "slashing");
+    const doubled = base.doubleDice();
+
+    expect(base.roll(sequenceRng([5])).total).toBe(7);
+    expect(doubled.roll(sequenceRng([5, 6])).total).toBe(13);
+  });
+
+  it("returns the same instance when no component dice change on doubleDice()", () => {
+    const flatOnly = damage(dice().plus(5), "piercing", { tags: ["weapon"] });
+    const withDice = damage(dice(1, D8), "slashing", { tags: ["weapon"] });
+
+    expect(damage().doubleDice()).toBeInstanceOf(DamagePool);
+    expect(flatOnly.doubleDice()).toBe(flatOnly);
+    expect(withDice.doubleDice("spell")).toBe(withDice);
+  });
 });

@@ -22,6 +22,7 @@ export {
   DamagePool,
   damage,
   type DamageComponent,
+  type DamageComponentFilter,
   type DamageComponentOptions,
   type DamageReduction,
 } from "./damage-pool.js";
