@@ -18,3 +18,9 @@ export {
   type DamageReductionResult,
   type DamageResultFilter,
 } from "./damage-result.js";
+export {
+  DamagePool,
+  damage,
+  type DamageComponent,
+  type DamageComponentOptions,
+} from "./damage-pool.js";
