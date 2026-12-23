@@ -8,6 +8,7 @@ export interface RollTerm {
     groups: DiceGroupResult[],
     modifiers: number[],
   ): void;
+  doubleDice(): RollTerm;
 }
 
 export class DiceGroupTerm implements RollTerm {
@@ -28,6 +29,17 @@ export class DiceGroupTerm implements RollTerm {
     }
     groups.push({ die: this.#die, rolls, sign: this.#sign });
   }
+
+  doubleDice(): RollTerm {
+    if (this.#sign < 0) {
+      return this;
+    }
+    const doubled = this.#count * 2;
+    if (!Number.isSafeInteger(doubled)) {
+      throw new RangeError(`doubled count must be a safe integer, received ${doubled}`);
+    }
+    return new DiceGroupTerm(doubled, this.#die, 1);
+  }
 }
 
 export class ModifierTerm implements RollTerm {
@@ -43,5 +55,9 @@ export class ModifierTerm implements RollTerm {
     modifiers: number[],
   ): void {
     modifiers.push(this.#value);
+  }
+
+  doubleDice(): RollTerm {
+    return this;
   }
 }

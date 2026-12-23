@@ -57,6 +57,14 @@ export class DicePool {
     return this.plus(-countOrModifier);
   }
 
+  doubleDice(): DicePool {
+    const doubled = this.#terms.map((term) => term.doubleDice());
+    if (doubled.every((term, index) => term === this.#terms[index])) {
+      return this;
+    }
+    return new DicePool(doubled);
+  }
+
   roll(rng: RandomGenerator = defaultRandom): RollResult {
     const groups: DiceGroupResult[] = [];
     const modifiers: number[] = [];

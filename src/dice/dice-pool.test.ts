@@ -189,4 +189,91 @@ describe("DicePool and dice()", () => {
     expect(() => dice().minus(1.5)).toThrow(RangeError);
     expect(() => dice().minus(Number.NaN)).toThrow(RangeError);
   });
+
+  it("doubles positive dice counts while leaving modifiers untouched", () => {
+    const result = dice(1, D8)
+      .plus(2, D6)
+      .plus(4)
+      .doubleDice()
+      .roll(sequenceRng([5, 7, 1, 2, 3, 4]));
+
+    expect(result.groups).toEqual([
+      { die: D8, rolls: [5, 7], sign: 1 },
+      { die: D6, rolls: [1, 2, 3, 4], sign: 1 },
+    ]);
+    expect(result.modifiers).toEqual([4]);
+    expect(result.diceTotal).toBe(22);
+    expect(result.total).toBe(26);
+  });
+
+  it("leaves subtracted dice untouched when doubling", () => {
+    const result = dice(1, D8)
+      .plus(3)
+      .minus(1, D6)
+      .doubleDice()
+      .roll(sequenceRng([6, 4, 5]));
+
+    expect(result.groups).toEqual([
+      { die: D8, rolls: [6, 4], sign: 1 },
+      { die: D6, rolls: [5], sign: -1 },
+    ]);
+    expect(result.diceTotal).toBe(5);
+    expect(result.total).toBe(8);
+  });
+
+  it("does not mutate the original pool when doubling", () => {
+    const base = dice(1, D8).plus(2);
+    const doubled = base.doubleDice();
+
+    expect(base.roll(sequenceRng([5])).total).toBe(7);
+    expect(doubled.roll(sequenceRng([5, 6])).total).toBe(13);
+  });
+
+  it("allows composing additional dice after doubling", () => {
+    const result = dice(1, D8)
+      .plus(2)
+      .doubleDice()
+      .plus(1, D6)
+      .roll(sequenceRng([4, 5, 3]));
+
+    expect(result.groups).toEqual([
+      { die: D8, rolls: [4, 5], sign: 1 },
+      { die: D6, rolls: [3], sign: 1 },
+    ]);
+    expect(result.total).toBe(14);
+  });
+
+  it("leaves an empty pool unchanged when doubling", () => {
+    const result = dice().doubleDice().roll(sequenceRng([]));
+
+    expect(result.groups).toEqual([]);
+    expect(result.total).toBe(0);
+  });
+
+  it("leaves a modifier-only pool unchanged when doubling", () => {
+    const result = dice().plus(5).doubleDice().roll(sequenceRng([]));
+
+    expect(result.groups).toEqual([]);
+    expect(result.modifiers).toEqual([5]);
+    expect(result.total).toBe(5);
+  });
+
+  it("leaves a negative-dice-only pool unchanged when doubling", () => {
+    const result = dice().minus(1, D6).doubleDice().roll(sequenceRng([4]));
+
+    expect(result.groups).toEqual([{ die: D6, rolls: [4], sign: -1 }]);
+    expect(result.total).toBe(-4);
+  });
+
+  it("allows doubling the largest count whose double is a safe integer", () => {
+    const maxDoublable = Math.floor(Number.MAX_SAFE_INTEGER / 2);
+
+    expect(() => dice(maxDoublable, D6).doubleDice()).not.toThrow();
+  });
+
+  it("throws when doubling positive dice exceeds MAX_SAFE_INTEGER", () => {
+    const overflowCount = Math.floor(Number.MAX_SAFE_INTEGER / 2) + 1;
+
+    expect(() => dice(overflowCount, D6).doubleDice()).toThrow(RangeError);
+  });
 });
