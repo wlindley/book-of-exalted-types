@@ -12,3 +12,7 @@ export {
   type DamageTag,
   type StandardDamageTag,
 } from "./damage-tag.js";
+export {
+  DamageResult,
+  type DamageComponentResult,
+} from "./damage-result.js";
