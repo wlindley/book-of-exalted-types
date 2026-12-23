@@ -16,6 +16,10 @@
     "./damage": {
       "types": "./dist/damage/index.d.ts",
       "import": "./dist/damage/index.js"
+    },
+    "./d20-test": {
+      "types": "./dist/d20-test/index.d.ts",
+      "import": "./dist/d20-test/index.js"
     }
   },
   "files": [
