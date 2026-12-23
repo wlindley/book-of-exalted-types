@@ -1,20 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { D4, D6, D8, RollResult } from "../dice/index.js";
-import {
-  DamageResult,
-  damageTag,
-  damageType,
-  type DamageComponentResult,
-  type DamageReductionResult,
-} from "./index.js";
+import { D4, D6, D8, dice, type RandomGenerator } from "../dice/index.js";
+import { damage, damageTag, damageType } from "./index.js";
 
-function rollOf(total: number): RollResult {
-  return new RollResult([], total === 0 ? [] : [total]);
+function sequenceRng(values: readonly number[]): RandomGenerator {
+  let index = 0;
+  return {
+    nextInt() {
+      const value = values[index];
+      if (value === undefined) {
+        throw new Error("Unexpected extra RNG call");
+      }
+      index += 1;
+      return value;
+    },
+  };
 }
 
 describe("DamageResult", () => {
-  it("returns zero totals and empty collections for an empty result", () => {
-    const result = new DamageResult([]);
+  it("returns zero totals and empty collections for an empty damage roll", () => {
+    const result = damage().roll(sequenceRng([]));
 
     expect(result.components).toEqual([]);
     expect(result.reductions).toEqual([]);
@@ -25,14 +29,10 @@ describe("DamageResult", () => {
   });
 
   it("sums components by damage type while keeping components distinct", () => {
-    const weaponRoll = new RollResult([{ die: D8, rolls: [5], sign: 1 }], [4]);
-    const sneakRoll = new RollResult([{ die: D6, rolls: [3, 4], sign: 1 }], []);
-    const fireRoll = new RollResult([{ die: D6, rolls: [6], sign: 1 }], []);
-    const result = new DamageResult([
-      { type: "slashing", tags: ["weapon"], roll: weaponRoll },
-      { type: "slashing", tags: ["sneak-attack"], roll: sneakRoll },
-      { type: "fire", tags: ["weapon", "magical"], roll: fireRoll },
-    ]);
+    const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .roll(sequenceRng([5, 3, 4, 6]));
 
     expect(result.components).toHaveLength(3);
     expect([...result.byType.entries()]).toEqual([
@@ -46,22 +46,24 @@ describe("DamageResult", () => {
   });
 
   it("sums negative and positive components of the same type before clamping", () => {
-    const result = new DamageResult([
-      { type: "slashing", tags: ["weapon"], roll: rollOf(-3) },
-      { type: "slashing", tags: ["sneak-attack"], roll: rollOf(7) },
-    ]);
+    const result = damage(dice(1, D4).minus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .roll(sequenceRng([1, 3, 4]));
 
     expect(result.components[0]?.roll.total).toBe(-3);
+    expect(result.components[1]?.roll.total).toBe(7);
     expect(result.totalOf("slashing")).toBe(4);
     expect(result.total).toBe(4);
   });
 
-  it("clamps a negative damage type subtotal to zero without reducing other types", () => {
-    const result = new DamageResult([
-      { type: "slashing", tags: ["weapon"], roll: rollOf(-3) },
-      { type: "fire", tags: ["weapon"], roll: rollOf(5) },
-    ]);
+  it("clamps a negative damage type subtotal to zero without clamping components or reducing other types", () => {
+    const result = damage(dice(1, D4).minus(6), "slashing", { tags: ["weapon"] })
+      .plus(dice(1, D4), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon"] })
+      .roll(sequenceRng([1, 2, 5]));
 
+    expect(result.components[0]?.roll.total).toBe(-5);
+    expect(result.components[1]?.roll.total).toBe(2);
     expect(result.byType.has("slashing")).toBe(true);
     expect(result.totalOf("slashing")).toBe(0);
     expect(result.totalOf("fire")).toBe(5);
@@ -71,48 +73,37 @@ describe("DamageResult", () => {
   it("supports custom damage types and custom damage tags", () => {
     const hellfire = damageType("Hellfire");
     const cursed = damageTag("Cursed");
-    const result = new DamageResult([
-      { type: hellfire, tags: [cursed], roll: rollOf(9) },
-    ]);
+    const result = damage(dice(1, D8).plus(2), hellfire, { tags: [cursed] })
+      .roll(sequenceRng([7]));
 
     expect(result.totalOf(hellfire)).toBe(9);
     expect(result.components[0]?.tags).toEqual([cursed]);
   });
 
   it("deduplicates tags in insertion order", () => {
-    const result = new DamageResult([
-      {
-        type: "slashing",
-        tags: ["magical", "weapon", "magical", "silvered", "weapon"],
-        roll: rollOf(5),
-      },
-    ]);
+    const result = damage(dice(1, D6), "slashing", {
+      tags: ["magical", "weapon", "magical", "silvered", "weapon"],
+    }).roll(sequenceRng([5]));
 
     expect(result.components[0]?.tags).toEqual(["magical", "weapon", "silvered"]);
   });
 
-  it("defensively copies and freezes components and tags", () => {
-    const rawTags = ["weapon" as const];
-    const rawComponents: DamageComponentResult[] = [
-      { type: "slashing", tags: rawTags, roll: rollOf(7) },
-    ];
+  it("freezes the result, components, tags, and reductions", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .reduce(2)
+      .roll(sequenceRng([7]));
 
-    const result = new DamageResult(rawComponents);
-    rawTags.push("weapon");
-    rawComponents.push({ type: "fire", tags: [], roll: rollOf(9) });
-
-    expect(result.components).toHaveLength(1);
-    expect(result.components[0]?.tags).toEqual(["weapon"]);
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.components)).toBe(true);
     expect(Object.isFrozen(result.components[0])).toBe(true);
     expect(Object.isFrozen(result.components[0]?.tags)).toBe(true);
+    expect(Object.isFrozen(result.reductions)).toBe(true);
+    expect(Object.isFrozen(result.reductions[0])).toBe(true);
   });
 
   it("returns a fresh Map from byType so external mutation cannot corrupt totals", () => {
-    const result = new DamageResult([
-      { type: "fire", tags: ["spell"], roll: rollOf(10) },
-    ]);
+    const result = damage(dice(2, D6), "fire", { tags: ["spell"] })
+      .roll(sequenceRng([4, 6]));
 
     (result.byType as Map<string, number>).set("fire", 999);
 
@@ -121,13 +112,11 @@ describe("DamageResult", () => {
   });
 
   it("applies combined roll-level reductions separately from per-type totals", () => {
-    const result = new DamageResult(
-      [
-        { type: "slashing", tags: ["weapon"], roll: rollOf(6) },
-        { type: "fire", tags: ["weapon"], roll: rollOf(5) },
-      ],
-      [{ roll: new RollResult([{ die: D4, rolls: [4], sign: 1 }], []) }, { roll: rollOf(2) }],
-    );
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon"] })
+      .reduce(dice(1, D4))
+      .reduce(2)
+      .roll(sequenceRng([6, 5, 4]));
 
     expect(result.totalOf("slashing")).toBe(6);
     expect(result.totalOf("fire")).toBe(5);
@@ -136,57 +125,49 @@ describe("DamageResult", () => {
   });
 
   it("floors grand total at zero when reductions exceed component damage", () => {
-    const result = new DamageResult(
-      [{ type: "piercing", tags: [], roll: rollOf(4) }],
-      [{ roll: rollOf(10) }],
-    );
+    const result = damage(dice(1, D6), "piercing")
+      .reduce(10)
+      .roll(sequenceRng([4]));
 
     expect(result.reductionTotal).toBe(10);
     expect(result.total).toBe(0);
   });
 
-  it("floors only the combined reduction total at zero", () => {
-    const negativeOnly = new DamageResult(
-      [{ type: "slashing", tags: [], roll: rollOf(6) }],
-      [{ roll: rollOf(-4) }, { roll: rollOf(2) }],
-    );
-    const netPositive = new DamageResult(
-      [{ type: "slashing", tags: [], roll: rollOf(6) }],
-      [{ roll: rollOf(-2) }, { roll: rollOf(5) }],
-    );
+  it("floors combined negative roll-level reductions at zero", () => {
+    const result = damage(dice(1, D8), "slashing")
+      .reduce(dice(1, D4).minus(5))
+      .reduce(2)
+      .roll(sequenceRng([6, 1]));
 
-    expect(negativeOnly.reductionTotal).toBe(0);
-    expect(negativeOnly.total).toBe(6);
-    expect(netPositive.reductionTotal).toBe(3);
-    expect(netPositive.total).toBe(3);
+    expect(result.reductions[0]?.roll.total).toBe(-4);
+    expect(result.reductions[1]?.roll.total).toBe(2);
+    expect(result.reductionTotal).toBe(0);
+    expect(result.total).toBe(6);
   });
 
-  it("defensively copies and freezes reductions", () => {
-    const rawReductions: DamageReductionResult[] = [{ roll: rollOf(2) }];
-    const result = new DamageResult(
-      [{ type: "slashing", tags: [], roll: rollOf(7) }],
-      rawReductions,
-    );
-    rawReductions.push({ roll: rollOf(5) });
+  it("lets a negative reduction roll offset another reduction before flooring", () => {
+    const result = damage(dice(1, D8), "slashing")
+      .reduce(dice(1, D4).minus(3))
+      .reduce(5)
+      .roll(sequenceRng([6, 1]));
 
-    expect(result.reductions).toHaveLength(1);
-    expect(result.total).toBe(5);
-    expect(Object.isFrozen(result.reductions)).toBe(true);
-    expect(Object.isFrozen(result.reductions[0])).toBe(true);
+    expect(result.reductions[0]?.roll.total).toBe(-2);
+    expect(result.reductions[1]?.roll.total).toBe(5);
+    expect(result.reductionTotal).toBe(3);
+    expect(result.total).toBe(3);
   });
 
   it("filters components by tag and drops roll-level reductions", () => {
-    const result = new DamageResult(
-      [
-        { type: "slashing", tags: ["weapon"], roll: rollOf(9) },
-        { type: "slashing", tags: ["sneak-attack"], roll: rollOf(7) },
-        { type: "fire", tags: ["weapon", "magical"], roll: rollOf(4) },
-      ],
-      [{ roll: rollOf(3) }],
-    );
+    const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .reduce(3)
+      .roll(sequenceRng([5, 3, 4, 4]));
 
     const weaponOnly = result.filter("weapon");
 
+    expect(result.totalOf("slashing")).toBe(16);
+    expect(result.total).toBe(17);
     expect(weaponOnly.components).toHaveLength(2);
     expect(weaponOnly.reductions).toEqual([]);
     expect(weaponOnly.totalOf("slashing")).toBe(9);
@@ -195,34 +176,32 @@ describe("DamageResult", () => {
   });
 
   it("filters components by predicate and supports chaining", () => {
-    const result = new DamageResult([
-      { type: "slashing", tags: ["weapon"], roll: rollOf(8) },
-      { type: "fire", tags: ["weapon", "magical"], roll: rollOf(5) },
-      { type: "radiant", tags: ["spell", "magical"], roll: rollOf(6) },
-    ]);
+    const result = damage(dice(1, D8), "fire", { tags: ["weapon"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .plus(dice(1, D6), "fire", { tags: ["spell", "magical"] })
+      .roll(sequenceRng([8, 5, 6]));
 
     const filtered = result
       .filter("weapon")
       .filter((component) => component.tags.includes("magical"));
 
+    expect(result.totalOf("fire")).toBe(19);
     expect(filtered.components).toHaveLength(1);
     expect(filtered.totalOf("fire")).toBe(5);
     expect(filtered.total).toBe(5);
   });
 
   it("returns the same instance when all components match and there are no reductions", () => {
-    const result = new DamageResult([
-      { type: "slashing", tags: ["weapon"], roll: rollOf(8) },
-    ]);
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .roll(sequenceRng([8]));
 
     expect(result.filter("weapon")).toBe(result);
   });
 
   it("drops reductions even when all components match the filter", () => {
-    const result = new DamageResult(
-      [{ type: "slashing", tags: ["weapon"], roll: rollOf(8) }],
-      [{ roll: rollOf(3) }],
-    );
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .reduce(3)
+      .roll(sequenceRng([8]));
 
     const filtered = result.filter("weapon");
 
@@ -232,9 +211,8 @@ describe("DamageResult", () => {
   });
 
   it("returns an empty result when no components match the filter", () => {
-    const result = new DamageResult([
-      { type: "slashing", tags: ["weapon"], roll: rollOf(8) },
-    ]);
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .roll(sequenceRng([8]));
 
     const empty = result.filter("spell");
 
