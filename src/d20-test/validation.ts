@@ -44,5 +44,12 @@ export function assertSlotIndex(index: number, length: number): void {
   }
 }
 
+export function assertValidPriority(priority: number): void {
+  if (!Number.isFinite(priority)) {
+    throw new RangeError(`priority must be a finite number, received ${priority}`);
+  }
+}
+
+
 
 
