@@ -33,6 +33,7 @@ Reference: https://github.com/powerwordcode/sdk-of-many-things may be used as a 
 - **Small, Focused Commits**: Target **~100 lines of code** per commit with a **hard limit of ≤ 200 LOC** (counting added/modified production code, test code, and config files; excluding lockfiles, markdown documentation, and static data tables/files such as SRD content or JSON data).
 - **Small, Focused PRs**: Keep PRs small, too. Each PR should be focused on a single change. Usually it will have 1-3 commits and target < 300 LOC. Both individual PRs and stacks of PRs should be structured to optimize for ease of human review.
 - **Separate Production & Test Edits During Refactoring**: When refactoring, modify either production code or tests in a given commit, not both. Ideally, domain refactorings require no test changes; if a commit must touch both, keep test edits minimal and strictly semantics-preserving (such as symbol renames).
+- **Commit Author Identity**: Before committing, ensure git `user.name` and `user.email` are configured to match the repository owner's identity from `git log` rather than a generic or bot default (such as `noreply@github.com`).
 
 ### 5. Documentation & Code Clarity
 - **Per-Module Documentation**: Every public-facing module should include **User documentation** (purpose, public interface, usage examples) in the module's `README.md` (or `docs/`), and omit **Developer / Maintainer documentation** (internal design, invariants, architecture).
