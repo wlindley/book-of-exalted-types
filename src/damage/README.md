@@ -1,6 +1,6 @@
 # `book-of-exalted-types/damage`
 
-Damage types, tags, and rolled damage results for 5th edition D&D (SRD 5.2.1).
+Damage types, damage tags, fluent damage pools, and rolled damage results for 5th edition D&D (SRD 5.2.1).
 
 ## Imports
 
@@ -10,6 +10,8 @@ import {
   STANDARD_DAMAGE_TAGS,
   damageType,
   damageTag,
+  DamagePool,
+  damage,
   DamageResult,
   type StandardDamageType,
   type CustomDamageType,
@@ -17,6 +19,10 @@ import {
   type StandardDamageTag,
   type CustomDamageTag,
   type DamageTag,
+  type DamageComponent,
+  type DamageComponentOptions,
+  type DamageComponentFilter,
+  type DamageReduction,
   type DamageComponentResult,
   type DamageReductionResult,
   type DamageResultFilter,
@@ -43,10 +49,21 @@ Branded string union for tagging subsets of damage (for example, distinguishing 
 - `DamageTag`: `StandardDamageTag | CustomDamageTag`. Built-in literals can be used directly; unbranded strings and `DamageType` values are rejected at compile time.
 - `damageTag(name: string): DamageTag`: Trims and lowercases `name` and returns it as a `DamageTag`. Throws `RangeError` if `name` is empty after trimming.
 
+### `damage()` & `DamagePool`
+Immutable fluent builder for multi-type, tagged damage rolls and untyped roll-level reductions.
+
+- `damage()` / `damage(pool: DicePool, type: DamageType, options?: DamageComponentOptions)`: Creates an empty `DamagePool` or initializes one with a single component (`options?.tags` deduplicated in insertion order).
+- `pool.components: readonly DamageComponent[]`: Frozen list of `{ pool, type, tags }` entries in insertion order.
+- `pool.reductions: readonly DamageReduction[]`: Frozen list of `{ pool }` untyped roll-level reductions in insertion order.
+- `pool.plus(other: DamagePool): DamagePool`: Combines two `DamagePool`s, preserving all components and reductions in order.
+- `pool.plus(dicePool: DicePool, type: DamageType, options?: DamageComponentOptions): DamagePool`: Appends a new damage component without merging into existing components of the same type/tags.
+- `pool.reduce(reduction: DicePool | number): DamagePool`: Appends an untyped roll-level reduction. Flat `0` is a no-op; negative or non-safe-integer flat values throw `RangeError`. `DicePool` reductions are evaluated at roll time (and may roll negative).
+- `pool.doubleDice(filter?: DamageComponentFilter): DamagePool`: Returns a pool with positive dice doubled across all components, or only across components matching a `DamageTag` or `(component) => boolean` predicate. Flat modifiers, subtracted dice, and roll-level reductions are never doubled.
+- `pool.roll(rng?: RandomGenerator): DamageResult`: Rolls all components in order, then all reductions in order, using `rng` (defaults to `SystemRandom`).
+
 ### `DamageResult`
 Immutable result representing rolled damage components and untyped roll-level reductions.
 
-- `new DamageResult(components: readonly DamageComponentResult[], reductions?: readonly DamageReductionResult[])`: Defensively copies and freezes components (deduplicating `tags` in insertion order) and reductions.
 - `result.components: readonly DamageComponentResult[]`: Frozen list of `{ type, tags, roll }` entries in order. Individual component rolls are not clamped.
 - `result.reductions: readonly DamageReductionResult[]`: Frozen list of `{ roll }` untyped roll-level reductions in order.
 - `result.byType: ReadonlyMap<DamageType, number>`: Fresh map of each present `DamageType` to its summed total, clamped to `>= 0`.
@@ -58,49 +75,58 @@ Immutable result representing rolled damage components and untyped roll-level re
 ## Examples
 
 ```ts
-import { D4, D6, D8, dice } from "book-of-exalted-types/dice";
+import { D4, D6, D8, D10, dice } from "book-of-exalted-types/dice";
 import {
   STANDARD_DAMAGE_TYPES,
   STANDARD_DAMAGE_TAGS,
   damageType,
   damageTag,
-  DamageResult,
-  type DamageType,
-  type DamageTag,
+  damage,
 } from "book-of-exalted-types/damage";
 
-// Standard literals work directly
-const slash: DamageType = "slashing";
-const weapon: DamageTag = "weapon";
-const sneak: DamageTag = "sneak-attack";
+// Simple spell damage
+const fireball = damage(dice(8, D6), "fire", { tags: ["spell"] }).roll();
+fireball.total;           // sum of 8d6
+fireball.totalOf("fire"); // same
+fireball.totalOf("cold"); // 0
 
-// Custom types and tags are normalized (trimmed and lowercased)
-const hellfire: DamageType = damageType("Hellfire"); // "hellfire"
-const hex: DamageTag = damageTag("  Hex  ");         // "hex"
+// Multi-type, tagged weapon attack combined with rider damage and roll-level reductions
+const longsword = damage(dice(1, D8).plus(4), "slashing", {
+  tags: ["weapon", "magical"],
+});
+const flameTongue = damage(dice(2, D6), "fire", { tags: ["weapon", "magical"] });
+const sneakAttack = damage(dice(3, D6), "slashing", { tags: ["sneak-attack"] });
 
-// Normalized standard names equal their literal counterparts
-damageType("Fire") === "fire";       // true
-damageTag("WEAPON") === "weapon";    // true
+const attack = longsword
+  .plus(flameTongue)
+  .plus(sneakAttack)
+  .reduce(dice(1, D8)) // e.g., Cutting Words
+  .reduce(5);          // e.g., flat damage reduction
 
-// Constructing and querying a DamageResult
-const result = new DamageResult(
-  [
-    { type: slash, tags: [weapon], roll: dice(1, D8).plus(4).roll() },
-    { type: slash, tags: [sneak], roll: dice(2, D6).roll() },
-    { type: hellfire, tags: [weapon, hex], roll: dice(1, D6).roll() },
-  ],
-  [{ roll: dice(1, D4).roll() }],
+// Whole-pool or selective dice doubling (modifiers and reductions are untouched)
+const critAll = attack.doubleDice();
+const critWeaponOnly = attack.doubleDice("weapon");
+const critCustom = attack.doubleDice(
+  (c) => c.type === "slashing" && !c.tags.includes("sneak-attack"),
 );
 
-result.totalOf("slashing"); // max(0, weapon + sneak)
+// Inspecting rolled results
+const result = critAll.roll();
+result.totalOf("slashing"); // max(0, longsword + sneakAttack)
+result.totalOf("fire");     // max(0, flameTongue)
 result.byType;              // ReadonlyMap<DamageType, number>
-result.reductionTotal;      // max(0, sum of reductions)
+result.reductionTotal;      // max(0, cuttingWords + 5)
 result.total;               // max(0, sum(byType) - reductionTotal)
 
 // Composable tag / predicate filtering (drops untyped reductions)
 const weaponOnly = result.filter("weapon");
 weaponOnly.totalOf("slashing");
-result.filter("weapon").filter((c) => c.tags.includes(hex));
+result.filter("weapon").filter((c) => c.tags.includes("magical"));
+
+// Custom damage types and tags
+const hellfire = damageType("Hellfire");
+const cursed = damageTag("cursed");
+const custom = damage(dice(2, D10).plus(3), hellfire, { tags: [cursed] }).roll();
 
 // Enumerating standard values
 STANDARD_DAMAGE_TYPES; // readonly ["acid", ..., "thunder"]
