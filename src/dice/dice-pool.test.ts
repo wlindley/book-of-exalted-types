@@ -24,6 +24,13 @@ function sequenceRng(values: readonly number[]): RandomGenerator {
 }
 
 describe("DicePool and dice()", () => {
+  it("returns a frozen DicePool instance", () => {
+    const pool = dice(2, D6).plus(4);
+
+    expect(pool).toBeInstanceOf(DicePool);
+    expect(Object.isFrozen(pool)).toBe(true);
+  });
+
   it("rolls an empty pool to zero", () => {
     const result = dice().roll(sequenceRng([]));
 
@@ -40,14 +47,11 @@ describe("DicePool and dice()", () => {
     expect(result.total).toBe(13);
   });
 
-  it("rolls mixed dice including arbitrary face counts with positive and negative modifiers", () => {
+  it("rolls mixed dice including arbitrary face counts", () => {
     const d3 = new Die(3);
     const result = dice(2, D8)
       .plus(1, D4)
       .plus(2, d3)
-      .plus(4)
-      .minus(1)
-      .plus(-2)
       .roll(sequenceRng([7, 3, 4, 1, 3]));
 
     expect(result.groups).toEqual([
@@ -55,34 +59,61 @@ describe("DicePool and dice()", () => {
       { die: D4, rolls: [4] },
       { die: d3, rolls: [1, 3] },
     ]);
-    expect(result.modifiers).toEqual([4, -1, -2]);
+    expect(result.modifiers).toEqual([]);
     expect(result.diceTotal).toBe(18);
-    expect(result.modifierTotal).toBe(1);
-    expect(result.total).toBe(19);
+    expect(result.total).toBe(18);
   });
 
-  it("treats zero count and zero modifiers as no-ops", () => {
-    const pool = dice(0, D6).plus(0, D8).plus(0).plus(-0).minus(0).minus(-0);
-    const result = pool.roll(sequenceRng([]));
+  it("adds positive modifiers with plus()", () => {
+    const result = dice(1, D8).plus(4).plus(2).roll(sequenceRng([5]));
+
+    expect(result.modifiers).toEqual([4, 2]);
+    expect(result.modifierTotal).toBe(6);
+    expect(result.total).toBe(11);
+  });
+
+  it("subtracts positive modifiers with minus()", () => {
+    const result = dice(1, D8).minus(2).minus(1).roll(sequenceRng([5]));
+
+    expect(result.modifiers).toEqual([-2, -1]);
+    expect(result.modifierTotal).toBe(-3);
+    expect(result.total).toBe(2);
+  });
+
+  it("adds negative modifiers with plus()", () => {
+    const result = dice(1, D8).plus(-3).roll(sequenceRng([5]));
+
+    expect(result.modifiers).toEqual([-3]);
+    expect(result.modifierTotal).toBe(-3);
+    expect(result.total).toBe(2);
+  });
+
+  it("subtracts negative modifiers as addition with minus()", () => {
+    const result = dice(1, D8).minus(-3).roll(sequenceRng([5]));
+
+    expect(result.modifiers).toEqual([3]);
+    expect(result.modifierTotal).toBe(3);
+    expect(result.total).toBe(8);
+  });
+
+  it("treats zero dice count as a no-op", () => {
+    const result = dice(0, D6).plus(0, D8).roll(sequenceRng([]));
 
     expect(result.groups).toEqual([]);
-    expect(result.modifiers).toEqual([]);
     expect(result.total).toBe(0);
   });
 
-  it("supports subtracting a negative modifier as addition", () => {
-    const result = dice().minus(-3).roll(sequenceRng([]));
+  it("treats zero modifiers as a no-op", () => {
+    const result = dice().plus(0).plus(-0).minus(0).minus(-0).roll(sequenceRng([]));
 
-    expect(result.modifiers).toEqual([3]);
-    expect(result.total).toBe(3);
+    expect(result.modifiers).toEqual([]);
+    expect(result.total).toBe(0);
   });
 
   it("is immutable and reusable across multiple rolls", () => {
     const base = dice(2, D6).plus(4);
     const boosted = base.plus(2);
 
-    expect(base).toBeInstanceOf(DicePool);
-    expect(Object.isFrozen(base)).toBe(true);
     expect(base.roll(sequenceRng([1, 2])).total).toBe(7);
     expect(base.roll(sequenceRng([6, 6])).total).toBe(16);
     expect(boosted.roll(sequenceRng([1, 2])).total).toBe(9);
