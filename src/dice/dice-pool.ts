@@ -23,15 +23,19 @@ export class DicePool {
     Object.freeze(this);
   }
 
+  #addDice(count: number, die: Die, sign: 1 | -1): DicePool {
+    assertNonNegativeSafeInteger(count, "count");
+    if (count === 0) {
+      return this;
+    }
+    return new DicePool([...this.#terms, new DiceGroupTerm(count, die, sign)]);
+  }
+
   plus(modifier: number): DicePool;
   plus(count: number, die: Die): DicePool;
   plus(countOrModifier: number, die?: Die): DicePool {
     if (die !== undefined) {
-      assertNonNegativeSafeInteger(countOrModifier, "count");
-      if (countOrModifier === 0) {
-        return this;
-      }
-      return new DicePool([...this.#terms, new DiceGroupTerm(countOrModifier, die)]);
+      return this.#addDice(countOrModifier, die, 1);
     }
     assertSafeInteger(countOrModifier, "modifier");
     if (countOrModifier === 0) {
@@ -40,12 +44,25 @@ export class DicePool {
     return new DicePool([...this.#terms, new ModifierTerm(countOrModifier + 0)]);
   }
 
-  minus(modifier: number): DicePool {
-    assertSafeInteger(modifier, "modifier");
-    if (modifier === 0) {
+  minus(modifier: number): DicePool;
+  minus(count: number, die: Die): DicePool;
+  minus(countOrModifier: number, die?: Die): DicePool {
+    if (die !== undefined) {
+      return this.#addDice(countOrModifier, die, -1);
+    }
+    assertSafeInteger(countOrModifier, "modifier");
+    if (countOrModifier === 0) {
       return this;
     }
-    return this.plus(-modifier);
+    return this.plus(-countOrModifier);
+  }
+
+  doubleDice(): DicePool {
+    const doubled = this.#terms.map((term) => term.doubleDice());
+    if (doubled.every((term, index) => term === this.#terms[index])) {
+      return this;
+    }
+    return new DicePool(doubled);
   }
 
   roll(rng: RandomGenerator = defaultRandom): RollResult {

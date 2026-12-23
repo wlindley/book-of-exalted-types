@@ -3,12 +3,14 @@ import type { Die } from "./die.js";
 export interface DiceGroupResult {
   readonly die: Die;
   readonly rolls: readonly number[];
+  readonly sign: 1 | -1;
 }
 
 function freezeGroup(group: DiceGroupResult): DiceGroupResult {
   return Object.freeze({
     die: group.die,
     rolls: Object.freeze([...group.rolls]),
+    sign: group.sign,
   });
 }
 
@@ -33,9 +35,9 @@ export class RollResult {
   get diceTotal(): number {
     let total = 0;
     for (const group of this.groups) {
-      total += sum(group.rolls);
+      total += group.sign * sum(group.rolls);
     }
-    return total;
+    return total + 0;
   }
 
   get modifierTotal(): number {
