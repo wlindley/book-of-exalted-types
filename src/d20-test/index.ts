@@ -14,6 +14,21 @@ export {
 } from "./d20-test.js";
 export { D20TestResult, type RollActionOptions } from "./d20-test-result.js";
 export {
+  AfterEvaluateEvent,
+  AfterRollEvent,
+  BeforeRollEvent,
+  ContestBeforeRollEvent,
+  ResolvedEvent,
+  RolledAfterRollEvent,
+  SkippedAfterRollEvent,
+  type AnyAfterRollEvent,
+  type ContestOutcome,
+  type OpposedOutcome,
+  type ResolvedOutcome,
+  type ShortCircuitDecision,
+  type TargetOutcome,
+} from "./events.js";
+export {
   AppliedDiceModifier,
   AppliedFlatModifier,
   type AppliedModifier,
@@ -21,6 +36,7 @@ export {
 export {
   OpposedTestOutcome,
   RolledOpposedOutcome,
+  SkippedOpposedOutcome,
   type OpposedOriginFlags,
 } from "./opposed-outcome.js";
 export {
@@ -29,6 +45,12 @@ export {
   type TargetOutcomeEvaluator,
   type TargetRollSnapshot,
 } from "./outcome-evaluator.js";
+export type {
+  AfterEvaluateReturn,
+  AfterRollReturn,
+  BeforeRollReturn,
+  D20TestInterceptor,
+} from "./pipeline.js";
 export {
   RerollFacesRule,
   type D20RerollRule,
@@ -38,6 +60,11 @@ export {
   D20TestResolver,
   type ResolveAgainstOptions,
   type ResolveOptions,
+  type Unsubscribe,
 } from "./resolver.js";
 export type { D20SelectionPolicy } from "./selection-policy.js";
-export { RolledTargetOutcome, TargetTestOutcome } from "./target-outcome.js";
+export {
+  RolledTargetOutcome,
+  SkippedTargetOutcome,
+  TargetTestOutcome,
+} from "./target-outcome.js";
