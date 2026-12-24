@@ -1,3 +1,4 @@
+import type { D20Test } from "./d20-test.js";
 import type { D20TestResult } from "./d20-test-result.js";
 import {
   D20TestOutcome,
@@ -67,6 +68,52 @@ export class RolledOpposedOutcome<TContext = undefined> extends OpposedTestOutco
     return new RolledOpposedOutcome(
       this.initiator,
       this.opponent,
+      this.originFlags,
+      createOutcomeOverride(succeeded, source),
+    );
+  }
+}
+
+export class SkippedOpposedOutcome<TContext = undefined> extends OpposedTestOutcome<TContext> {
+  readonly rolled = false as const;
+  readonly forced: OutcomeOverride;
+  readonly initiator: D20Test<TContext> | D20TestResult<TContext>;
+  readonly opponent: D20Test<TContext> | D20TestResult<TContext>;
+
+  constructor(
+    initiator: D20Test<TContext> | D20TestResult<TContext>,
+    opponent: D20Test<TContext> | D20TestResult<TContext>,
+    forced: OutcomeOverride,
+    flags: OpposedOriginFlags,
+    override?: OutcomeOverride,
+  ) {
+    super(flags, override);
+    this.initiator = initiator;
+    this.opponent = opponent;
+    this.forced = createOutcomeOverride(forced.succeeded, forced.source);
+    Object.freeze(this);
+  }
+
+  get naturalSucceeded(): boolean {
+    return this.forced.succeeded;
+  }
+
+  get source(): string | undefined {
+    return this.forced.source;
+  }
+
+  withResults(
+    initiator: D20TestResult<TContext>,
+    opponent: D20TestResult<TContext>,
+  ): RolledOpposedOutcome<TContext> {
+    return new RolledOpposedOutcome(initiator, opponent, this.originFlags, this.override);
+  }
+
+  override withOverride(succeeded: boolean, source?: string): SkippedOpposedOutcome<TContext> {
+    return new SkippedOpposedOutcome(
+      this.initiator,
+      this.opponent,
+      this.forced,
       this.originFlags,
       createOutcomeOverride(succeeded, source),
     );

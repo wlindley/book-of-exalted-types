@@ -31,3 +31,9 @@ export function assertD20Face(value: number, name: string): void {
     );
   }
 }
+
+export function assertValidPriority(priority: number): void {
+  if (!Number.isFinite(priority)) {
+    throw new RangeError(`priority must be a finite number, received ${priority}`);
+  }
+}
