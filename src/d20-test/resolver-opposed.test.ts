@@ -4,7 +4,6 @@ import { d20Test } from "./d20-test.js";
 import { ContestBeforeRollEvent } from "./events.js";
 import { OpposedTestOutcome, RolledOpposedOutcome } from "./opposed-outcome.js";
 import { D20TestResolver } from "./resolver.js";
-import { RolledTargetOutcome } from "./target-outcome.js";
 
 function sequenceRng(values: readonly number[]): RandomGenerator {
   let index = 0;
@@ -48,7 +47,7 @@ describe("D20TestResolver opposed resolution and error guards", () => {
     }
   });
 
-  it("skips roll phases for pre-rolled initiator or opponent and supports situational updates", async () => {
+  it("skips roll phases for a pre-rolled opponent and supports situational updates", async () => {
     const events: string[] = [];
     const resolver = new D20TestResolver(sequenceRng([14, 12, 3]));
     const preStealth = await resolver.resolve(d20Test("stealth").plus(2));
@@ -73,7 +72,7 @@ describe("D20TestResolver opposed resolution and error guards", () => {
     expect(preStealth.total).toBe(16);
   });
 
-  it("supports pre-rolled initiator opposed by an unrolled or pre-rolled opponent", async () => {
+  it("supports a pre-rolled initiator opposed by an unrolled opponent", async () => {
     const resolver = new D20TestResolver(sequenceRng([15, 10]));
     const preInit = await resolver.resolve(d20Test("init"));
     const outcome = await resolver.resolveOpposed(preInit, d20Test("opp"));
@@ -81,12 +80,17 @@ describe("D20TestResolver opposed resolution and error guards", () => {
     expect(outcome.isInitiatorPreRolled).toBe(true);
     expect(outcome.isOpponentPreRolled).toBe(false);
     expect(outcome.succeeded).toBe(true);
+  });
 
-    const bothPre = await resolver.resolveOpposed(preInit, preInit);
-    expect(bothPre.rolled).toBe(true);
-    expect(bothPre.isInitiatorPreRolled).toBe(true);
-    expect(bothPre.isOpponentPreRolled).toBe(true);
-    expect(bothPre.succeeded).toBe(true);
+  it("supports resolving two pre-rolled results without rolling dice", async () => {
+    const resolver = new D20TestResolver(sequenceRng([15, 10]));
+    const preInit = await resolver.resolve(d20Test("init"));
+    const preOpp = await resolver.resolve(d20Test("opp"));
+    const outcome = await resolver.resolveOpposed(preInit, preOpp);
+    expect(outcome.rolled).toBe(true);
+    expect(outcome.isInitiatorPreRolled).toBe(true);
+    expect(outcome.isOpponentPreRolled).toBe(true);
+    expect(outcome.succeeded).toBe(true);
   });
 
   it("flips short-circuit polarity when opponent auto-fails beforeRoll", async () => {
@@ -118,27 +122,28 @@ describe("D20TestResolver opposed resolution and error guards", () => {
     expect(outcome.succeeded).toBe(true);
   });
 
-  it("supports per-call rng override and rejects mismatched afterEvaluate return types", async () => {
+  it("supports per-call rng override", async () => {
     const resolver = new D20TestResolver();
     const res = await resolver.resolve(d20Test(), { rng: sequenceRng([13]) });
     expect(res.total).toBe(13);
+  });
 
-    const dummyOpposed = new RolledOpposedOutcome(res, res, {
-      isInitiatorPreRolled: true,
-      isOpponentPreRolled: true,
-    });
+  it("rejects returning an OpposedTestOutcome from resolveAgainst afterEvaluate", async () => {
+    const resolver = new D20TestResolver(sequenceRng([13, 13, 12]));
+    const opposed = await resolver.resolveOpposed(d20Test(), d20Test());
     await expect(
       resolver.resolveAgainst(d20Test(), 10, {
-        rng: sequenceRng([12]),
-        interceptors: [{ afterEvaluate: () => dummyOpposed }],
+        interceptors: [{ afterEvaluate: () => opposed }],
       }),
     ).rejects.toThrow(TypeError);
+  });
 
-    const dummyTarget = new RolledTargetOutcome(d20Test(), 10, res);
+  it("rejects returning a TargetTestOutcome from resolveOpposed afterEvaluate", async () => {
+    const resolver = new D20TestResolver(sequenceRng([13, 10, 10]));
+    const target = await resolver.resolveAgainst(d20Test(), 10);
     await expect(
-      resolver.resolveOpposed(res, res, {
-        rng: sequenceRng([]),
-        interceptors: [{ afterEvaluate: () => dummyTarget }],
+      resolver.resolveOpposed(d20Test(), d20Test(), {
+        interceptors: [{ afterEvaluate: () => target }],
       }),
     ).rejects.toThrow(TypeError);
   });

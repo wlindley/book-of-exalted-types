@@ -88,10 +88,16 @@ describe("D20TestResolver standalone and priority ordering", () => {
     expect(calls).toEqual(["first", "second"]);
   });
 
-  it("rejects non-finite priority and standalone short-circuits", async () => {
+  it("rejects NaN priority", () => {
+    expect(() => new D20TestResolver().register({ priority: NaN })).toThrow(RangeError);
+  });
+
+  it("rejects Infinity priority", () => {
+    expect(() => new D20TestResolver().register({ priority: Infinity })).toThrow(RangeError);
+  });
+
+  it("rejects short-circuiting a standalone resolve", async () => {
     const resolver = new D20TestResolver(sequenceRng([10]));
-    expect(() => resolver.register({ priority: NaN })).toThrow(RangeError);
-    expect(() => resolver.register({ priority: Infinity })).toThrow(RangeError);
     await expect(
       resolver.resolve(d20Test(), {
         interceptors: [{ beforeRoll: () => new ShortCircuitDecision(false) }],
@@ -149,7 +155,7 @@ describe("D20TestResolver target resolution and short-circuits", () => {
     expect(outcome.succeeded).toBe(false);
   });
 
-  it("allows afterRoll to promote a skipped roll or adjust failure decision", async () => {
+  it("allows afterRoll to promote a skipped roll back into a real roll", async () => {
     const resolver = new D20TestResolver(sequenceRng([17]));
     const promoted = await resolver.resolveAgainst(d20Test(), 15, {
       interceptors: [
@@ -159,7 +165,10 @@ describe("D20TestResolver target resolution and short-circuits", () => {
     });
     expect(promoted.rolled).toBe(true);
     expect(promoted.succeeded).toBe(true);
+  });
 
+  it("allows afterRoll to replace a skipped decision with failure", async () => {
+    const resolver = new D20TestResolver(sequenceRng([]));
     const refailed = await resolver.resolveAgainst(d20Test(), 15, {
       interceptors: [
         { beforeRoll: (e) => (e instanceof ContestBeforeRollEvent ? e.succeed("Auto") : undefined) },
@@ -170,10 +179,9 @@ describe("D20TestResolver target resolution and short-circuits", () => {
     expect(refailed.succeeded).toBe(false);
   });
 
-  it("supports Countercharm-style reroll via event.roll and custom evaluators", async () => {
+  it("supports Countercharm-style reroll via event.roll", async () => {
     const resolver = new D20TestResolver(sequenceRng([5, 8, 19]));
-    const outcome = await resolver.resolveAgainst(d20Test(), 25, {
-      evaluator: { evaluate: (roll, target) => roll.rawD20 === 19 || roll.total >= target },
+    const outcome = await resolver.resolveAgainst(d20Test(), 15, {
       interceptors: [
         {
           afterEvaluate: (e) =>
@@ -186,5 +194,15 @@ describe("D20TestResolver target resolution and short-circuits", () => {
     expect(outcome.rolled).toBe(true);
     expect(outcome.succeeded).toBe(true);
     if (outcome.rolled) expect(outcome.result.slots).toHaveLength(2);
+  });
+
+  it("supports custom evaluators in resolveAgainst", async () => {
+    const resolver = new D20TestResolver(sequenceRng([19]));
+    const outcome = await resolver.resolveAgainst(d20Test(), 25, {
+      evaluator: { evaluate: (roll, target) => roll.rawD20 === 19 || roll.total >= target },
+    });
+    expect(outcome.rolled).toBe(true);
+    expect(outcome.succeeded).toBe(true);
+    if (outcome.rolled) expect(outcome.margin).toBe(-6);
   });
 });
