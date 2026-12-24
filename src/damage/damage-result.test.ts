@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import { D4, D6, D8, dice, type RandomGenerator } from "../dice/index.js";
+import { damage, damageTag, damageType } from "./index.js";
+
+function sequenceRng(values: readonly number[]): RandomGenerator {
+  let index = 0;
+  return {
+    nextInt() {
+      const value = values[index];
+      if (value === undefined) {
+        throw new Error("Unexpected extra RNG call");
+      }
+      index += 1;
+      return value;
+    },
+  };
+}
+
+describe("DamageResult", () => {
+  it("returns zero totals and empty collections for an empty damage roll", () => {
+    const result = damage().roll(sequenceRng([]));
+
+    expect(result.components).toEqual([]);
+    expect(result.reductions).toEqual([]);
+    expect(result.byType.size).toBe(0);
+    expect(result.totalOf("fire")).toBe(0);
+    expect(result.reductionTotal).toBe(0);
+    expect(result.total).toBe(0);
+  });
+
+  it("sums components by damage type while keeping components distinct", () => {
+    const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .roll(sequenceRng([5, 3, 4, 6]));
+
+    expect(result.components).toHaveLength(3);
+    expect([...result.byType.entries()]).toEqual([
+      ["slashing", 16],
+      ["fire", 6],
+    ]);
+    expect(result.totalOf("slashing")).toBe(16);
+    expect(result.totalOf("fire")).toBe(6);
+    expect(result.totalOf("cold")).toBe(0);
+    expect(result.total).toBe(22);
+  });
+
+  it("sums negative and positive components of the same type before clamping", () => {
+    const result = damage(dice(1, D4).minus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .roll(sequenceRng([1, 3, 4]));
+
+    expect(result.components[0]?.roll.total).toBe(-3);
+    expect(result.components[1]?.roll.total).toBe(7);
+    expect(result.totalOf("slashing")).toBe(4);
+    expect(result.total).toBe(4);
+  });
+
+  it("clamps a negative damage type subtotal to zero without clamping components or reducing other types", () => {
+    const result = damage(dice(1, D4).minus(6), "slashing", { tags: ["weapon"] })
+      .plus(dice(1, D4), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon"] })
+      .roll(sequenceRng([1, 2, 5]));
+
+    expect(result.components[0]?.roll.total).toBe(-5);
+    expect(result.components[1]?.roll.total).toBe(2);
+    expect(result.byType.has("slashing")).toBe(true);
+    expect(result.totalOf("slashing")).toBe(0);
+    expect(result.totalOf("fire")).toBe(5);
+    expect(result.total).toBe(5);
+  });
+
+  it("supports custom damage types and custom damage tags", () => {
+    const hellfire = damageType("Hellfire");
+    const cursed = damageTag("Cursed");
+    const result = damage(dice(1, D8).plus(2), hellfire, { tags: [cursed] })
+      .roll(sequenceRng([7]));
+
+    expect(result.totalOf(hellfire)).toBe(9);
+    expect(result.components[0]?.tags).toEqual([cursed]);
+  });
+
+  it("deduplicates tags in insertion order", () => {
+    const result = damage(dice(1, D6), "slashing", {
+      tags: ["magical", "weapon", "magical", "silvered", "weapon"],
+    }).roll(sequenceRng([5]));
+
+    expect(result.components[0]?.tags).toEqual(["magical", "weapon", "silvered"]);
+  });
+
+  it("freezes the result, components, tags, and reductions", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .reduce(2)
+      .roll(sequenceRng([7]));
+
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result.components)).toBe(true);
+    expect(Object.isFrozen(result.components[0])).toBe(true);
+    expect(Object.isFrozen(result.components[0]?.tags)).toBe(true);
+    expect(Object.isFrozen(result.reductions)).toBe(true);
+    expect(Object.isFrozen(result.reductions[0])).toBe(true);
+  });
+
+  it("returns a fresh Map from byType so external mutation cannot corrupt totals", () => {
+    const result = damage(dice(2, D6), "fire", { tags: ["spell"] })
+      .roll(sequenceRng([4, 6]));
+
+    (result.byType as Map<string, number>).set("fire", 999);
+
+    expect(result.totalOf("fire")).toBe(10);
+    expect(result.total).toBe(10);
+  });
+
+  it("applies combined roll-level reductions separately from per-type totals", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon"] })
+      .reduce(dice(1, D4))
+      .reduce(2)
+      .roll(sequenceRng([6, 5, 4]));
+
+    expect(result.totalOf("slashing")).toBe(6);
+    expect(result.totalOf("fire")).toBe(5);
+    expect(result.reductionTotal).toBe(6);
+    expect(result.total).toBe(5);
+  });
+
+  it("floors grand total at zero when reductions exceed component damage", () => {
+    const result = damage(dice(1, D6), "piercing")
+      .reduce(10)
+      .roll(sequenceRng([4]));
+
+    expect(result.reductionTotal).toBe(10);
+    expect(result.total).toBe(0);
+  });
+
+  it("floors combined negative roll-level reductions at zero", () => {
+    const result = damage(dice(1, D8), "slashing")
+      .reduce(dice(1, D4).minus(5))
+      .reduce(2)
+      .roll(sequenceRng([6, 1]));
+
+    expect(result.reductions[0]?.roll.total).toBe(-4);
+    expect(result.reductions[1]?.roll.total).toBe(2);
+    expect(result.reductionTotal).toBe(0);
+    expect(result.total).toBe(6);
+  });
+
+  it("lets a negative reduction roll offset another reduction before flooring", () => {
+    const result = damage(dice(1, D8), "slashing")
+      .reduce(dice(1, D4).minus(3))
+      .reduce(5)
+      .roll(sequenceRng([6, 1]));
+
+    expect(result.reductions[0]?.roll.total).toBe(-2);
+    expect(result.reductions[1]?.roll.total).toBe(5);
+    expect(result.reductionTotal).toBe(3);
+    expect(result.total).toBe(3);
+  });
+
+  it("filters components by tag and drops roll-level reductions", () => {
+    const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .reduce(3)
+      .roll(sequenceRng([5, 3, 4, 4]));
+
+    const weaponOnly = result.filter("weapon");
+
+    expect(result.totalOf("slashing")).toBe(16);
+    expect(result.total).toBe(17);
+    expect(weaponOnly.components).toHaveLength(2);
+    expect(weaponOnly.reductions).toEqual([]);
+    expect(weaponOnly.totalOf("slashing")).toBe(9);
+    expect(weaponOnly.totalOf("fire")).toBe(4);
+    expect(weaponOnly.total).toBe(13);
+  });
+
+  it("filters components by predicate and supports chaining", () => {
+    const result = damage(dice(1, D8), "fire", { tags: ["weapon"] })
+      .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
+      .plus(dice(1, D6), "fire", { tags: ["spell", "magical"] })
+      .roll(sequenceRng([8, 5, 6]));
+
+    const filtered = result
+      .filter("weapon")
+      .filter((component) => component.tags.includes("magical"));
+
+    expect(result.totalOf("fire")).toBe(19);
+    expect(filtered.components).toHaveLength(1);
+    expect(filtered.totalOf("fire")).toBe(5);
+    expect(filtered.total).toBe(5);
+  });
+
+  it("returns the same instance when all components match and there are no reductions", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .roll(sequenceRng([8]));
+
+    expect(result.filter("weapon")).toBe(result);
+  });
+
+  it("drops reductions even when all components match the filter", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .reduce(3)
+      .roll(sequenceRng([8]));
+
+    const filtered = result.filter("weapon");
+
+    expect(filtered).not.toBe(result);
+    expect(filtered.reductions).toEqual([]);
+    expect(filtered.total).toBe(8);
+  });
+
+  it("returns an empty result when no components match the filter", () => {
+    const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
+      .roll(sequenceRng([8]));
+
+    const empty = result.filter("spell");
+
+    expect(empty.components).toEqual([]);
+    expect(empty.total).toBe(0);
+  });
+});
