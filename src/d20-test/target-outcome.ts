@@ -66,3 +66,42 @@ export class RolledTargetOutcome<TContext = undefined> extends TargetTestOutcome
     );
   }
 }
+
+export class SkippedTargetOutcome<TContext = undefined> extends TargetTestOutcome<TContext> {
+  readonly rolled = false as const;
+  readonly forced: OutcomeOverride;
+
+  constructor(
+    test: D20Test<TContext>,
+    target: number,
+    forced: OutcomeOverride,
+    evaluator: TargetOutcomeEvaluator,
+    override?: OutcomeOverride,
+  ) {
+    super(test, target, evaluator, override);
+    this.forced = createOutcomeOverride(forced.succeeded, forced.source);
+    Object.freeze(this);
+  }
+
+  get naturalSucceeded(): boolean {
+    return this.forced.succeeded;
+  }
+
+  get source(): string | undefined {
+    return this.forced.source;
+  }
+
+  withResult(result: D20TestResult<TContext>): RolledTargetOutcome<TContext> {
+    return new RolledTargetOutcome(this.test, this.target, result, this.evaluator, this.override);
+  }
+
+  override withOverride(succeeded: boolean, source?: string): SkippedTargetOutcome<TContext> {
+    return new SkippedTargetOutcome(
+      this.test,
+      this.target,
+      this.forced,
+      this.evaluator,
+      createOutcomeOverride(succeeded, source),
+    );
+  }
+}
