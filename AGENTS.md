@@ -2,7 +2,7 @@
 
 This file records repository-wide rules that all automated and interactive coding agents must follow to prevent architectural drift. Read root README.md for product-level goals and product decisions before planning or implementing changes.
 
-Reference: https://github.com/powerwordcode/sdk-of-many-things may be used as a source of examples to draw from. Local SRD 5.2.1 markdown files live under `srd/` and should be consulted directly for rules and terminology.
+Reference: https://github.com/powerwordcode/sdk-of-many-things may be used as a source of examples to draw from. Local SRD 5.2.1 markdown files live under `srd/`; **always consult `srd/INDEX.md` first** for core rules summaries and exact line ranges/search patterns rather than reading full `srd/` files into context.
 
 ## Core Engineering Rules
 
