@@ -1,6 +1,7 @@
 import { SystemRandom, type RandomGenerator } from "../dice/index.js";
 import type { D20Test } from "./d20-test.js";
-import type { D20TestResult } from "./d20-test-result.js";
+import { D20TestResult } from "./d20-test-result.js";
+import { RolledOpposedOutcome, type OpposedOriginFlags } from "./opposed-outcome.js";
 import {
   MEET_OR_BEAT_EVALUATOR,
   type TargetOutcomeEvaluator,
@@ -42,5 +43,22 @@ export class D20TestResolver<TContext = unknown> {
     const result = rollD20Test(test, options?.rng ?? this.#rng);
     const evaluator = options?.evaluator ?? MEET_OR_BEAT_EVALUATOR;
     return new RolledTargetOutcome(test, target, result, evaluator);
+  }
+
+  async resolveOpposed(
+    initiator: D20Test<TContext> | D20TestResult<TContext>,
+    opponent: D20Test<TContext> | D20TestResult<TContext>,
+    options?: ResolveOptions,
+  ): Promise<RolledOpposedOutcome<TContext>> {
+    const rng = options?.rng ?? this.#rng;
+    const flags: OpposedOriginFlags = {
+      isInitiatorPreRolled: initiator instanceof D20TestResult,
+      isOpponentPreRolled: opponent instanceof D20TestResult,
+    };
+    const initResult =
+      initiator instanceof D20TestResult ? initiator : rollD20Test(initiator, rng);
+    const oppResult =
+      opponent instanceof D20TestResult ? opponent : rollD20Test(opponent, rng);
+    return new RolledOpposedOutcome(initResult, oppResult, flags);
   }
 }

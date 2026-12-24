@@ -1,0 +1,74 @@
+import type { D20TestResult } from "./d20-test-result.js";
+import {
+  D20TestOutcome,
+  createOutcomeOverride,
+  type OutcomeOverride,
+} from "./outcome-evaluator.js";
+
+export interface OpposedOriginFlags {
+  readonly isInitiatorPreRolled: boolean;
+  readonly isOpponentPreRolled: boolean;
+}
+
+export abstract class OpposedTestOutcome<TContext = undefined> extends D20TestOutcome {
+  readonly isInitiatorPreRolled: boolean;
+  readonly isOpponentPreRolled: boolean;
+
+  protected constructor(flags: OpposedOriginFlags, override: OutcomeOverride | undefined) {
+    super(override);
+    this.isInitiatorPreRolled = flags.isInitiatorPreRolled;
+    this.isOpponentPreRolled = flags.isOpponentPreRolled;
+  }
+
+  protected get originFlags(): OpposedOriginFlags {
+    return {
+      isInitiatorPreRolled: this.isInitiatorPreRolled,
+      isOpponentPreRolled: this.isOpponentPreRolled,
+    };
+  }
+
+  abstract override withOverride(succeeded: boolean, source?: string): OpposedTestOutcome<TContext>;
+}
+
+export class RolledOpposedOutcome<TContext = undefined> extends OpposedTestOutcome<TContext> {
+  readonly rolled = true as const;
+  readonly initiator: D20TestResult<TContext>;
+  readonly opponent: D20TestResult<TContext>;
+
+  constructor(
+    initiator: D20TestResult<TContext>,
+    opponent: D20TestResult<TContext>,
+    flags: OpposedOriginFlags,
+    override?: OutcomeOverride,
+  ) {
+    super(flags, override);
+    this.initiator = initiator;
+    this.opponent = opponent;
+    Object.freeze(this);
+  }
+
+  get margin(): number {
+    return this.initiator.total - this.opponent.total;
+  }
+
+  get naturalSucceeded(): boolean {
+    return this.margin >= 0;
+  }
+
+  withInitiator(initiator: D20TestResult<TContext>): RolledOpposedOutcome<TContext> {
+    return new RolledOpposedOutcome(initiator, this.opponent, this.originFlags, this.override);
+  }
+
+  withOpponent(opponent: D20TestResult<TContext>): RolledOpposedOutcome<TContext> {
+    return new RolledOpposedOutcome(this.initiator, opponent, this.originFlags, this.override);
+  }
+
+  override withOverride(succeeded: boolean, source?: string): RolledOpposedOutcome<TContext> {
+    return new RolledOpposedOutcome(
+      this.initiator,
+      this.opponent,
+      this.originFlags,
+      createOutcomeOverride(succeeded, source),
+    );
+  }
+}

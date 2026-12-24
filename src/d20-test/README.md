@@ -41,9 +41,11 @@ import {
 - `new D20TestResolver(rng?)`: Uses `SystemRandom` by default.
 - `await resolver.resolve(test, options?)`: Rolls the test asynchronously and returns `D20TestResult`.
 - `await resolver.resolveAgainst(test, target, options?)`: Evaluates the test against a target number (`DC`/`AC`), defaulting to meet-or-beat (`total >= target`) with an optional custom `TargetOutcomeEvaluator`.
+- `await resolver.resolveOpposed(initiator, opponent, options?)`: Resolves an opposed check (ties favor the initiator) accepting unrolled `D20Test`s and already-rolled `D20TestResult`s in any combination.
 
-### Target Outcomes
+### Target & Opposed Outcomes
 - `RolledTargetOutcome` (extends `TargetTestOutcome` / `D20TestOutcome`): exposes `rolled`, `result`, `target`, `margin`, `naturalSucceeded`, `succeeded`, `override`, `withResult(result)`, and `withOverride(succeeded, source?)`.
+- `RolledOpposedOutcome` (extends `OpposedTestOutcome` / `D20TestOutcome`): exposes `rolled`, `initiator`, `opponent`, `margin`, `isInitiatorPreRolled`, `isOpponentPreRolled`, `withInitiator(result)`, `withOpponent(result)`, and `withOverride(succeeded, source?)`.
 
 ## Examples
 
