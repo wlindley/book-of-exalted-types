@@ -1,44 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { D4, D6, RollResult } from "./index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
+import { D4, D6, RollResult, dice } from "./index.js";
 
 describe("RollResult", () => {
   it("computes diceTotal, modifierTotal, and total from groups and modifiers", () => {
-    const result = new RollResult(
-      [
-        { die: D6, rolls: [4, 6], sign: 1 },
-        { die: D4, rolls: [3], sign: 1 },
-      ],
-      [4, -1],
-    );
+    const result = dice(2, D6)
+      .plus(1, D4)
+      .plus(4)
+      .minus(1)
+      .roll(sequenceRng([4, 6, 3]));
 
+    expect(result).toBeInstanceOf(RollResult);
     expect(result.diceTotal).toBe(13);
     expect(result.modifierTotal).toBe(3);
     expect(result.total).toBe(16);
   });
 
   it("subtracts dice groups with sign -1 from diceTotal and total", () => {
-    const result = new RollResult(
-      [
-        { die: D6, rolls: [5], sign: 1 },
-        { die: D4, rolls: [3, 4], sign: -1 },
-      ],
-      [2],
-    );
+    const result = dice(1, D6)
+      .minus(2, D4)
+      .plus(2)
+      .roll(sequenceRng([5, 3, 4]));
 
     expect(result.diceTotal).toBe(-2);
     expect(result.modifierTotal).toBe(2);
     expect(result.total).toBe(0);
   });
 
-  it("returns positive zero for an empty subtracted group", () => {
-    const result = new RollResult([{ die: D6, rolls: [], sign: -1 }], []);
+  it("returns positive zero when added and subtracted dice cancel out", () => {
+    const result = dice(1, D6).minus(1, D6).roll(sequenceRng([4, 4]));
 
     expect(Object.is(result.diceTotal, 0)).toBe(true);
     expect(Object.is(result.total, 0)).toBe(true);
   });
 
-  it("returns zero totals for an empty result", () => {
-    const result = new RollResult([], []);
+  it("returns zero totals for an empty dice roll", () => {
+    const result = dice().roll(sequenceRng([]));
 
     expect(result.groups).toEqual([]);
     expect(result.modifiers).toEqual([]);
@@ -47,15 +44,8 @@ describe("RollResult", () => {
     expect(result.total).toBe(0);
   });
 
-  it("defensively copies and freezes groups, rolls, and modifiers", () => {
-    const rawRolls = [2, 5];
-    const rawGroups = [{ die: D6, rolls: rawRolls, sign: 1 as const }];
-    const rawModifiers = [3];
-
-    const result = new RollResult(rawGroups, rawModifiers);
-    rawRolls.push(99);
-    rawGroups.push({ die: D4, rolls: [4], sign: 1 });
-    rawModifiers.push(100);
+  it("freezes the result, groups, rolls, and modifiers", () => {
+    const result = dice(2, D6).plus(3).roll(sequenceRng([2, 5]));
 
     expect(result.groups).toEqual([{ die: D6, rolls: [2, 5], sign: 1 }]);
     expect(result.modifiers).toEqual([3]);
