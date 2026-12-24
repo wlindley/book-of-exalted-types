@@ -1,21 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { RandomGenerator } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20TestResolver,
   d20Test,
   type D20SelectionPolicy,
 } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index++];
-      if (value === undefined) throw new Error("Unexpected extra RNG call");
-      return value;
-    },
-  };
-}
 
 describe("d20-test advantage, disadvantage, and custom selection end-to-end", () => {
   it("rolls two d20s and keeps the higher under advantage", async () => {

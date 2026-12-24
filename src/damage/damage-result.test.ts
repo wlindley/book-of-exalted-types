@@ -1,20 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { D4, D6, D8, dice, type RandomGenerator } from "../dice/index.js";
+import { D4, D6, D8, dice } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import { damage, damageTag, damageType } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index];
-      if (value === undefined) {
-        throw new Error("Unexpected extra RNG call");
-      }
-      index += 1;
-      return value;
-    },
-  };
-}
 
 describe("DamageResult", () => {
   it("returns zero totals and empty collections for an empty damage roll", () => {

@@ -1,22 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { D4, D8, type RandomGenerator } from "../dice/index.js";
+import { D4, D8 } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   AppliedDiceModifier,
   AppliedFlatModifier,
   D20TestResolver,
   d20Test,
 } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index++];
-      if (value === undefined) throw new Error("Unexpected extra RNG call");
-      return value;
-    },
-  };
-}
 
 describe("d20-test modifiers end-to-end", () => {
   it("applies pre-roll labeled flat and dice modifiers in SRD order", async () => {

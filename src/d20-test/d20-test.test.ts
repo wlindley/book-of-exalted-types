@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RandomGenerator } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20RollSlot,
   D20Test,
@@ -8,17 +8,6 @@ import {
   InitialD20Step,
   d20Test,
 } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index++];
-      if (value === undefined) throw new Error("Unexpected extra RNG call");
-      return value;
-    },
-  };
-}
 
 describe("d20-test core end-to-end", () => {
   it("resolves a basic 1d20 test through D20TestResolver", async () => {
