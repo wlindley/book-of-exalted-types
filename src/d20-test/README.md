@@ -21,6 +21,9 @@ import {
 - `d20Test()` / `d20Test(context)`: Creates an immutable `D20Test` with optional caller-defined `context`.
 - `test.plus(modifier, source?)` / `test.minus(modifier, source?)`: Adds or subtracts a flat integer modifier with an optional `source` label (`0` is a no-op).
 - `test.plus(count, die, source?)` / `test.minus(count, die, source?)`: Adds or subtracts bonus/penalty dice with an optional `source` label (`0` is a no-op).
+- `test.withAdvantage(source?)` / `test.withAdvantage(count, source?)`: Adds an advantage source (default `count = 2`, max-wins per side).
+- `test.withDisadvantage(source?)` / `test.withDisadvantage(count, source?)`: Adds a disadvantage source; any advantage plus any disadvantage cancels to 1d20 while retaining both source lists.
+- `test.withSelectionPolicy(policy)`: Overrides advantage/disadvantage with a custom `D20SelectionPolicy` (`{ dieCount, selectSlot(values) }`).
 - `test.withContext(nextContext)`: Returns a new `D20Test` with updated context metadata.
 
 ### `D20TestResult<TContext>` & `D20RollSlot`

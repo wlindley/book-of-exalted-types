@@ -5,7 +5,12 @@ import {
   DiceModifierSpec,
   type AppliedModifier,
 } from "./modifiers.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "./validation.js";
+import type { D20SelectionPolicy } from "./selection-policy.js";
+import {
+  assertSafeInteger,
+  assertSafeIntegerAtLeast,
+  assertSlotIndex,
+} from "./validation.js";
 
 const defaultRandom = new SystemRandom();
 
@@ -16,24 +21,30 @@ export interface RollActionOptions {
 
 export interface D20TestResultInit<TContext> {
   readonly slots: readonly D20RollSlot[];
+  readonly selectionPolicy: D20SelectionPolicy;
   readonly modifiers: readonly AppliedModifier[];
   readonly context: TContext;
 }
 
 export class D20TestResult<TContext = undefined> {
   readonly slots: readonly D20RollSlot[];
+  readonly selectionPolicy: D20SelectionPolicy;
   readonly modifiers: readonly AppliedModifier[];
   readonly context: TContext;
 
   constructor(init: D20TestResultInit<TContext>) {
     this.slots = Object.freeze([...init.slots]);
+    this.selectionPolicy = init.selectionPolicy;
     this.modifiers = Object.freeze([...init.modifiers]);
     this.context = init.context;
     Object.freeze(this);
   }
 
   get selectedSlotIndex(): number {
-    return 0;
+    const values = this.slots.map((slot) => slot.value);
+    const index = this.selectionPolicy.selectSlot(values);
+    assertSlotIndex(index, this.slots.length);
+    return index;
   }
 
   get selectedSlot(): D20RollSlot {
@@ -68,6 +79,16 @@ export class D20TestResult<TContext = undefined> {
     return this.effectiveD20 + this.modifierTotal;
   }
 
+  #with(patch: Partial<D20TestResultInit<TContext>>): D20TestResult<TContext> {
+    return new D20TestResult({
+      slots: this.slots,
+      selectionPolicy: this.selectionPolicy,
+      modifiers: this.modifiers,
+      context: this.context,
+      ...patch,
+    });
+  }
+
   #addModifier(
     countOrModifier: number,
     dieOrSource: Die | string | undefined,
@@ -79,20 +100,12 @@ export class D20TestResult<TContext = undefined> {
       if (countOrModifier === 0) return this;
       const spec = new DiceModifierSpec(countOrModifier, dieOrSource, sign, options?.source);
       const applied = spec.roll(options?.rng ?? defaultRandom);
-      return new D20TestResult({
-        slots: this.slots,
-        modifiers: [...this.modifiers, applied],
-        context: this.context,
-      });
+      return this.#with({ modifiers: [...this.modifiers, applied] });
     }
     assertSafeInteger(countOrModifier, "modifier");
     if (countOrModifier === 0) return this;
     const applied = new AppliedFlatModifier(sign * countOrModifier, dieOrSource);
-    return new D20TestResult({
-      slots: this.slots,
-      modifiers: [...this.modifiers, applied],
-      context: this.context,
-    });
+    return this.#with({ modifiers: [...this.modifiers, applied] });
   }
 
   plus(modifier: number, source?: string): D20TestResult<TContext>;
