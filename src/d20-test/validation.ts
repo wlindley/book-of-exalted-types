@@ -23,3 +23,11 @@ export function assertSlotIndex(index: number, length: number): void {
     );
   }
 }
+
+export function assertD20Face(value: number, name: string): void {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 20) {
+    throw new RangeError(
+      `${name} must be an integer between 1 and 20, received ${value}`,
+    );
+  }
+}

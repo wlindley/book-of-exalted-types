@@ -1,19 +1,26 @@
 import { Die } from "../dice/index.js";
-import {
-  DiceModifierSpec,
-  FlatModifierSpec,
-  type ModifierSpec,
-} from "./modifiers.js";
+import { DiceModifierSpec, FlatModifierSpec, type ModifierSpec } from "./modifiers.js";
+import type { D20RerollRule } from "./reroll-rule.js";
 import {
   HighestDiePolicy,
   LowestDiePolicy,
   SINGLE_D20_POLICY,
   type D20SelectionPolicy,
 } from "./selection-policy.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "./validation.js";
+import { assertD20Face, assertSafeInteger, assertSafeIntegerAtLeast } from "./validation.js";
 
 export interface AdvantageSource {
   readonly count: number;
+  readonly source?: string;
+}
+
+export interface D20Floor {
+  readonly minValue: number;
+  readonly source?: string;
+}
+
+export interface FixedD20 {
+  readonly value: number;
   readonly source?: string;
 }
 
@@ -23,20 +30,18 @@ interface D20TestInit<TContext> {
   readonly advantageSources: readonly AdvantageSource[];
   readonly disadvantageSources: readonly AdvantageSource[];
   readonly customSelectionPolicy: D20SelectionPolicy | undefined;
+  readonly floors: readonly D20Floor[];
+  readonly rerollRules: readonly D20RerollRule[];
+  readonly fixedD20: FixedD20 | undefined;
 }
 
 const modifierSpecsStore = new WeakMap<D20Test<unknown>, readonly ModifierSpec[]>();
 
-export function readModifierSpecs<TContext>(
-  test: D20Test<TContext>,
-): readonly ModifierSpec[] {
+export function readModifierSpecs<TContext>(test: D20Test<TContext>): readonly ModifierSpec[] {
   return modifierSpecsStore.get(test as D20Test<unknown>)!;
 }
 
-function createAdvantageSource(
-  countOrSource?: number | string,
-  source?: string,
-): AdvantageSource {
+function createAdvantageSource(countOrSource?: number | string, source?: string): AdvantageSource {
   const count = typeof countOrSource === "number" ? countOrSource : 2;
   const label = typeof countOrSource === "string" ? countOrSource : source;
   assertSafeIntegerAtLeast(count, 2, "count");
@@ -56,16 +61,19 @@ export class D20Test<TContext = undefined> {
   readonly advantageSources: readonly AdvantageSource[];
   readonly disadvantageSources: readonly AdvantageSource[];
   readonly customSelectionPolicy: D20SelectionPolicy | undefined;
+  readonly floors: readonly D20Floor[];
+  readonly rerollRules: readonly D20RerollRule[];
+  readonly fixedD20: FixedD20 | undefined;
 
   constructor(init: D20TestInit<TContext>) {
     this.context = init.context;
     this.advantageSources = Object.freeze([...init.advantageSources]);
     this.disadvantageSources = Object.freeze([...init.disadvantageSources]);
     this.customSelectionPolicy = init.customSelectionPolicy;
-    modifierSpecsStore.set(
-      this as D20Test<unknown>,
-      Object.freeze([...init.modifierSpecs]),
-    );
+    this.floors = Object.freeze([...init.floors]);
+    this.rerollRules = Object.freeze([...init.rerollRules]);
+    this.fixedD20 = init.fixedD20;
+    modifierSpecsStore.set(this as D20Test<unknown>, Object.freeze([...init.modifierSpecs]));
     Object.freeze(this);
   }
 
@@ -84,6 +92,14 @@ export class D20Test<TContext = undefined> {
     return SINGLE_D20_POLICY;
   }
 
+  get floor(): D20Floor | undefined {
+    let highest: D20Floor | undefined;
+    for (const entry of this.floors) {
+      if (highest === undefined || entry.minValue > highest.minValue) highest = entry;
+    }
+    return highest;
+  }
+
   #toInit(): D20TestInit<TContext> {
     return {
       context: this.context,
@@ -91,6 +107,9 @@ export class D20Test<TContext = undefined> {
       advantageSources: this.advantageSources,
       disadvantageSources: this.disadvantageSources,
       customSelectionPolicy: this.customSelectionPolicy,
+      floors: this.floors,
+      rerollRules: this.rerollRules,
+      fixedD20: this.fixedD20,
     };
   }
 
@@ -148,6 +167,24 @@ export class D20Test<TContext = undefined> {
     return this.#with({ customSelectionPolicy: policy });
   }
 
+  withFloor(minValue: number, source?: string): D20Test<TContext> {
+    assertD20Face(minValue, "minValue");
+    const entry: D20Floor = Object.freeze(
+      source !== undefined ? { minValue, source } : { minValue },
+    );
+    return this.#with({ floors: [...this.floors, entry] });
+  }
+
+  withRerollRule(rule: D20RerollRule): D20Test<TContext> {
+    return this.#with({ rerollRules: [...this.rerollRules, rule] });
+  }
+
+  withFixedD20(value: number, source?: string): D20Test<TContext> {
+    assertD20Face(value, "value");
+    const fixed: FixedD20 = Object.freeze(source !== undefined ? { value, source } : { value });
+    return this.#with({ fixedD20: fixed });
+  }
+
   withContext<U>(context: U): D20Test<U> {
     return new D20Test<U>({ ...this.#toInit(), context });
   }
@@ -162,5 +199,8 @@ export function d20Test<TContext = undefined>(context?: TContext): D20Test<TCont
     advantageSources: [],
     disadvantageSources: [],
     customSelectionPolicy: undefined,
+    floors: [],
+    rerollRules: [],
+    fixedD20: undefined,
   });
 }
