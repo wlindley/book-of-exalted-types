@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RandomGenerator } from "../dice/index.js";
 import { d20Test } from "./d20-test.js";
+import { ContestBeforeRollEvent } from "./events.js";
 import {
   OpposedTestOutcome,
   RolledOpposedOutcome,
@@ -10,6 +11,7 @@ import {
   MEET_OR_BEAT_EVALUATOR,
   type TargetOutcomeEvaluator,
 } from "./outcome-evaluator.js";
+import { D20TestResolver } from "./resolver.js";
 import { rollD20Test } from "./roll-core.js";
 import {
   RolledTargetOutcome,
@@ -21,78 +23,129 @@ function fixedRng(value: number): RandomGenerator {
   return { nextInt: () => value };
 }
 
-describe("TargetTestOutcome", () => {
-  it("evaluates rolled target checks with meet-or-beat and margin", () => {
-    const test = d20Test().plus(3);
-    const result = rollD20Test(test, fixedRng(12));
-    const outcome = new RolledTargetOutcome(test, 15, result);
+function sequenceRng(values: readonly number[]): RandomGenerator {
+  let index = 0;
+  return {
+    nextInt() {
+      const value = values[index++];
+      if (value === undefined) throw new Error("Unexpected extra RNG call");
+      return value;
+    },
+  };
+}
+
+describe("TargetTestOutcome via D20TestResolver", () => {
+  it("evaluates rolled target checks with meet-or-beat and margin", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([12])).resolveAgainst(
+      d20Test().plus(3),
+      15,
+    );
     expect(outcome).toBeInstanceOf(TargetTestOutcome);
+    expect(outcome).toBeInstanceOf(RolledTargetOutcome);
     expect(outcome.rolled).toBe(true);
-    expect(outcome.margin).toBe(0);
+    if (outcome.rolled) expect(outcome.margin).toBe(0);
     expect(outcome.naturalSucceeded).toBe(true);
     expect(outcome.succeeded).toBe(true);
     expect(outcome.evaluator).toBe(MEET_OR_BEAT_EVALUATOR);
   });
 
-  it("supports custom TargetOutcomeEvaluator (e.g., nat 20 auto-hit)", () => {
+  it("supports custom TargetOutcomeEvaluator (e.g., nat 20 auto-hit)", async () => {
     const attackEval: TargetOutcomeEvaluator = {
       evaluate: (roll, ac) =>
         roll.rawD20 === 20 ? true : roll.rawD20 === 1 ? false : roll.total >= ac,
     };
-    const test = d20Test();
-    const outcome = new RolledTargetOutcome(test, 25, rollD20Test(test, fixedRng(20)), attackEval);
-    expect(outcome.margin).toBe(-5);
+    const outcome = await new D20TestResolver(sequenceRng([20])).resolveAgainst(d20Test(), 25, {
+      evaluator: attackEval,
+    });
+    if (outcome.rolled) expect(outcome.margin).toBe(-5);
     expect(outcome.succeeded).toBe(true);
   });
 
-  it("preserves post-roll overrides across withResult updates", () => {
-    const test = d20Test();
-    const failed = new RolledTargetOutcome(test, 15, rollD20Test(test, fixedRng(10)));
-    const overridden = failed.withOverride(true, "Legendary Resistance");
-    const updated = overridden.withResult(rollD20Test(test, fixedRng(8)));
-    expect(overridden.naturalSucceeded).toBe(false);
-    expect(overridden.override).toEqual({ succeeded: true, source: "Legendary Resistance" });
-    expect(updated.succeeded).toBe(true);
-    expect(updated.margin).toBe(-7);
+  it("preserves post-roll overrides across withResult updates", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([10, 8])).resolveAgainst(d20Test(), 15, {
+      interceptors: [
+        {
+          priority: 10,
+          afterEvaluate: (e) =>
+            e.outcome instanceof RolledTargetOutcome
+              ? e.outcome.withOverride(true, "Legendary Resistance")
+              : undefined,
+        },
+        {
+          priority: 0,
+          afterEvaluate: (e) =>
+            e.outcome instanceof RolledTargetOutcome
+              ? e.outcome.withResult(e.roll(e.outcome.test))
+              : undefined,
+        },
+      ],
+    });
+    expect(outcome.naturalSucceeded).toBe(false);
+    expect(outcome.override).toEqual({ succeeded: true, source: "Legendary Resistance" });
+    expect(outcome.succeeded).toBe(true);
+    if (outcome.rolled) expect(outcome.margin).toBe(-7);
   });
 
-  it("models skipped target outcomes and supports override", () => {
-    const test = d20Test().plus(2);
-    const skipped = new SkippedTargetOutcome(test, 15, {
-      succeeded: false,
-      source: "Voluntary Failure",
-    });
-    expect(skipped).toBeInstanceOf(TargetTestOutcome);
+  it("models skipped target outcomes and supports override", async () => {
+    const skipped = await new D20TestResolver(sequenceRng([])).resolveAgainst(
+      d20Test().plus(2),
+      15,
+      {
+        interceptors: [
+          {
+            beforeRoll: (e) =>
+              e instanceof ContestBeforeRollEvent ? e.fail("Voluntary Failure") : undefined,
+          },
+        ],
+      },
+    );
+    expect(skipped).toBeInstanceOf(SkippedTargetOutcome);
     expect(skipped.rolled).toBe(false);
     expect(skipped.succeeded).toBe(false);
-    expect(skipped.source).toBe("Voluntary Failure");
+    if (!skipped.rolled) expect(skipped.source).toBe("Voluntary Failure");
 
     const overridden = skipped.withOverride(true, "Legendary Resistance");
     expect(overridden.naturalSucceeded).toBe(false);
     expect(overridden.succeeded).toBe(true);
   });
 
-  it("promotes a skipped target outcome to rolled while preserving overrides", () => {
-    const test = d20Test().plus(2);
-    const skipped = new SkippedTargetOutcome(test, 15, { succeeded: false }).withOverride(
-      true,
-      "Override",
+  it("promotes a skipped target outcome to rolled while preserving overrides", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([10])).resolveAgainst(
+      d20Test().plus(2),
+      15,
+      {
+        interceptors: [
+          {
+            priority: 10,
+            beforeRoll: (e) => (e instanceof ContestBeforeRollEvent ? e.fail() : undefined),
+            afterEvaluate: (e) =>
+              e.outcome instanceof SkippedTargetOutcome
+                ? e.outcome.withOverride(true, "Override")
+                : undefined,
+          },
+          {
+            priority: 0,
+            afterEvaluate: (e) =>
+              e.outcome instanceof SkippedTargetOutcome
+                ? e.outcome.withResult(e.roll(e.outcome.test))
+                : undefined,
+          },
+        ],
+      },
     );
-    const promoted = skipped.withResult(rollD20Test(test, fixedRng(10)));
-    expect(promoted).toBeInstanceOf(RolledTargetOutcome);
-    expect(promoted.margin).toBe(-3);
-    expect(promoted.succeeded).toBe(true);
+    expect(outcome).toBeInstanceOf(RolledTargetOutcome);
+    if (outcome.rolled) expect(outcome.margin).toBe(-3);
+    expect(outcome.succeeded).toBe(true);
   });
 
-  it("rejects non-integer target in RolledTargetOutcome", () => {
-    const test = d20Test();
-    expect(() => new RolledTargetOutcome(test, 12.5, rollD20Test(test, fixedRng(10)))).toThrow(
+  it("rejects non-integer target in resolveAgainst", async () => {
+    await expect(new D20TestResolver(sequenceRng([])).resolveAgainst(d20Test(), 12.5)).rejects.toThrow(
       RangeError,
     );
   });
 
-  it("rejects NaN target in SkippedTargetOutcome", () => {
-    expect(() => new SkippedTargetOutcome(d20Test(), NaN, { succeeded: false })).toThrow(
+  it("rejects NaN target in resolveAgainst", async () => {
+    await expect(new D20TestResolver(sequenceRng([])).resolveAgainst(d20Test(), NaN)).rejects.toThrow(
       RangeError,
     );
   });
