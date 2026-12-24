@@ -19,6 +19,11 @@ export {
   type AppliedModifier,
 } from "./modifiers.js";
 export {
+  OpposedTestOutcome,
+  RolledOpposedOutcome,
+  type OpposedOriginFlags,
+} from "./opposed-outcome.js";
+export {
   D20TestOutcome,
   type OutcomeOverride,
   type TargetOutcomeEvaluator,
