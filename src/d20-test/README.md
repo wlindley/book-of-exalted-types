@@ -24,14 +24,18 @@ import {
 - `test.withAdvantage(source?)` / `test.withAdvantage(count, source?)`: Adds an advantage source (default `count = 2`, max-wins per side).
 - `test.withDisadvantage(source?)` / `test.withDisadvantage(count, source?)`: Adds a disadvantage source; any advantage plus any disadvantage cancels to 1d20 while retaining both source lists.
 - `test.withSelectionPolicy(policy)`: Overrides advantage/disadvantage with a custom `D20SelectionPolicy` (`{ dieCount, selectSlot(values) }`).
+- `test.withFloor(minValue, source?)`: Sets a minimum d20 floor (`1–20`, e.g., Reliable Talent `10`); multiple floors resolve to the highest `minValue`.
+- `test.withRerollRule(rule)`: Registers an automatic pre-roll `D20RerollRule` (e.g., `new RerollFacesRule([1], { source: "Halfling Luck" })`).
+- `test.withFixedD20(value, source?)`: Sets a predetermined d20 face (`1–20`, e.g., Portent), bypassing d20 RNG and automatic reroll rules.
 - `test.withContext(nextContext)`: Returns a new `D20Test` with updated context metadata.
 
 ### `D20TestResult<TContext>` & `D20RollSlot`
-- `result.slots`: Frozen `readonly D20RollSlot[]` tracking per-slot `steps` (`InitialD20Step`), `initialValue`, and `value`.
+- `result.slots`: Frozen `readonly D20RollSlot[]` tracking per-slot `steps` (`InitialD20Step`, `RerollD20Step`, `ReplacedD20Step`), `initialValue`, `value`, `wasRerolled`, and `wasReplaced`.
 - `result.selectedSlotIndex` / `result.selectedSlot`: Selected d20 slot.
-- `result.rawD20` / `result.effectiveD20` / `result.isNatural1` / `result.isNatural20` / `result.modifiers` / `result.modifierTotal` / `result.total` / `result.context`.
+- `result.rawD20` / `result.effectiveD20` / `result.isFloorApplied` / `result.isNatural1` / `result.isNatural20` / `result.modifiers` / `result.modifierTotal` / `result.total` / `result.context`.
 - `result.plus(modifier, source?)` / `result.minus(modifier, source?)`: Returns a new result with a flat post-roll modifier.
 - `result.plus(count, die, options?)` / `result.minus(count, die, options?)`: Rolls and appends a post-roll dice modifier (`options?: { rng?, source? }`).
+- `result.rerollDie(slotIndex, options?)` / `result.replaceDie(slotIndex, value, source?)` / `result.rerollAll(options?)`: Post-roll immutable d20 transforms preserving audit history.
 
 ### `D20TestResolver<TContext>`
 - `new D20TestResolver(rng?)`: Uses `SystemRandom` by default.

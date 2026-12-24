@@ -1,5 +1,6 @@
-import { Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
-import type { D20RollSlot } from "./d20-slot.js";
+import { D20, Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
+import type { D20Floor } from "./d20-test.js";
+import { D20RollSlot, ReplacedD20Step, RerollD20Step } from "./d20-slot.js";
 import {
   AppliedFlatModifier,
   DiceModifierSpec,
@@ -7,6 +8,7 @@ import {
 } from "./modifiers.js";
 import type { D20SelectionPolicy } from "./selection-policy.js";
 import {
+  assertD20Face,
   assertSafeInteger,
   assertSafeIntegerAtLeast,
   assertSlotIndex,
@@ -22,6 +24,7 @@ export interface RollActionOptions {
 export interface D20TestResultInit<TContext> {
   readonly slots: readonly D20RollSlot[];
   readonly selectionPolicy: D20SelectionPolicy;
+  readonly floor: D20Floor | undefined;
   readonly modifiers: readonly AppliedModifier[];
   readonly context: TContext;
 }
@@ -29,12 +32,14 @@ export interface D20TestResultInit<TContext> {
 export class D20TestResult<TContext = undefined> {
   readonly slots: readonly D20RollSlot[];
   readonly selectionPolicy: D20SelectionPolicy;
+  readonly floor: D20Floor | undefined;
   readonly modifiers: readonly AppliedModifier[];
   readonly context: TContext;
 
   constructor(init: D20TestResultInit<TContext>) {
     this.slots = Object.freeze([...init.slots]);
     this.selectionPolicy = init.selectionPolicy;
+    this.floor = init.floor;
     this.modifiers = Object.freeze([...init.modifiers]);
     this.context = init.context;
     Object.freeze(this);
@@ -56,7 +61,14 @@ export class D20TestResult<TContext = undefined> {
   }
 
   get effectiveD20(): number {
+    if (this.floor !== undefined && this.rawD20 < this.floor.minValue) {
+      return this.floor.minValue;
+    }
     return this.rawD20;
+  }
+
+  get isFloorApplied(): boolean {
+    return this.effectiveD20 > this.rawD20;
   }
 
   get isNatural1(): boolean {
@@ -83,6 +95,7 @@ export class D20TestResult<TContext = undefined> {
     return new D20TestResult({
       slots: this.slots,
       selectionPolicy: this.selectionPolicy,
+      floor: this.floor,
       modifiers: this.modifiers,
       context: this.context,
       ...patch,
@@ -126,5 +139,33 @@ export class D20TestResult<TContext = undefined> {
     options?: RollActionOptions,
   ): D20TestResult<TContext> {
     return this.#addModifier(countOrModifier, dieOrSource, options, -1);
+  }
+
+  rerollDie(slotIndex: number, options?: RollActionOptions): D20TestResult<TContext> {
+    assertSlotIndex(slotIndex, this.slots.length);
+    const rng = options?.rng ?? defaultRandom;
+    const step = new RerollD20Step(D20.roll(rng), options?.source);
+    const slots = this.slots.map((slot, index) =>
+      index === slotIndex ? slot.withStep(step) : slot,
+    );
+    return this.#with({ slots });
+  }
+
+  replaceDie(slotIndex: number, value: number, source?: string): D20TestResult<TContext> {
+    assertSlotIndex(slotIndex, this.slots.length);
+    assertD20Face(value, "value");
+    const step = new ReplacedD20Step(value, source);
+    const slots = this.slots.map((slot, index) =>
+      index === slotIndex ? slot.withStep(step) : slot,
+    );
+    return this.#with({ slots });
+  }
+
+  rerollAll(options?: RollActionOptions): D20TestResult<TContext> {
+    const rng = options?.rng ?? defaultRandom;
+    const slots = this.slots.map((slot) =>
+      slot.withStep(new RerollD20Step(D20.roll(rng), options?.source)),
+    );
+    return this.#with({ slots });
   }
 }
