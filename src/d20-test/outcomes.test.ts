@@ -12,16 +12,11 @@ import {
   type TargetOutcomeEvaluator,
 } from "./outcome-evaluator.js";
 import { D20TestResolver } from "./resolver.js";
-import { rollD20Test } from "./roll-core.js";
 import {
   RolledTargetOutcome,
   SkippedTargetOutcome,
   TargetTestOutcome,
 } from "./target-outcome.js";
-
-function fixedRng(value: number): RandomGenerator {
-  return { nextInt: () => value };
-}
 
 function sequenceRng(values: readonly number[]): RandomGenerator {
   let index = 0;
@@ -151,69 +146,73 @@ describe("TargetTestOutcome via D20TestResolver", () => {
   });
 });
 
-describe("OpposedTestOutcome", () => {
-  it("favors initiator on ties (meets-it-beats-it)", () => {
-    const init = rollD20Test(d20Test().plus(3), fixedRng(10));
-    const opp = rollD20Test(d20Test().plus(5), fixedRng(8));
-    const tied = new RolledOpposedOutcome(init, opp, {
-      isInitiatorPreRolled: false,
-      isOpponentPreRolled: true,
-    });
+describe("OpposedTestOutcome via D20TestResolver", () => {
+  it("favors initiator on ties (meets-it-beats-it)", async () => {
+    const resolver = new D20TestResolver(sequenceRng([8, 10]));
+    const preOpp = await resolver.resolve(d20Test().plus(5));
+    const tied = await resolver.resolveOpposed(d20Test().plus(3), preOpp);
     expect(tied).toBeInstanceOf(OpposedTestOutcome);
+    expect(tied).toBeInstanceOf(RolledOpposedOutcome);
     expect(tied.rolled).toBe(true);
-    expect(tied.margin).toBe(0);
+    if (tied.rolled) expect(tied.margin).toBe(0);
     expect(tied.succeeded).toBe(true);
     expect(tied.isInitiatorPreRolled).toBe(false);
     expect(tied.isOpponentPreRolled).toBe(true);
   });
 
-  it("recomputes opposed outcome on withOpponent and withInitiator", () => {
-    const init = rollD20Test(d20Test().plus(3), fixedRng(10));
-    const opp = rollD20Test(d20Test().plus(5), fixedRng(8));
-    const tied = new RolledOpposedOutcome(init, opp, {
-      isInitiatorPreRolled: false,
-      isOpponentPreRolled: false,
+  it("recomputes opposed outcome on withOpponent and withInitiator", async () => {
+    const resolver = new D20TestResolver(sequenceRng([10, 8]));
+    const tied = await resolver.resolveOpposed(d20Test().plus(3), d20Test().plus(5));
+    expect(tied.rolled).toBe(true);
+    if (tied.rolled) {
+      const losing = tied.withOpponent(tied.opponent.plus(2, "Situational"));
+      const recovered = losing.withInitiator(tied.initiator.plus(4, "Bardic Inspiration"));
+      expect(losing.margin).toBe(-2);
+      expect(losing.succeeded).toBe(false);
+      expect(recovered.margin).toBe(2);
+      expect(recovered.succeeded).toBe(true);
+    }
+  });
+
+  it("applies overrides on RolledOpposedOutcome", async () => {
+    const resolver = new D20TestResolver(sequenceRng([8, 15]));
+    const outcome = await resolver.resolveOpposed(d20Test(), d20Test(), {
+      interceptors: [
+        {
+          afterEvaluate: (e) =>
+            e.outcome instanceof RolledOpposedOutcome
+              ? e.outcome.withOverride(true, "Override")
+              : undefined,
+        },
+      ],
     });
-    const losing = tied.withOpponent(opp.plus(2, "Situational"));
-    const recovered = losing.withInitiator(init.plus(4, "Bardic Inspiration"));
-    expect(losing.margin).toBe(-2);
-    expect(losing.succeeded).toBe(false);
-    expect(recovered.margin).toBe(2);
-    expect(recovered.succeeded).toBe(true);
+    expect(outcome.naturalSucceeded).toBe(false);
+    expect(outcome.succeeded).toBe(true);
   });
 
-  it("applies overrides on RolledOpposedOutcome", () => {
-    const init = rollD20Test(d20Test(), fixedRng(8));
-    const opp = rollD20Test(d20Test(), fixedRng(15));
-    const overridden = new RolledOpposedOutcome(init, opp, {
-      isInitiatorPreRolled: false,
-      isOpponentPreRolled: false,
-    }).withOverride(true, "Override");
-    expect(overridden.naturalSucceeded).toBe(false);
-    expect(overridden.succeeded).toBe(true);
-  });
-
-  it("models skipped opposed outcomes with override and promotion to rolled", () => {
-    const initTest = d20Test();
-    const oppResult = rollD20Test(d20Test(), fixedRng(14));
-    const skipped = new SkippedOpposedOutcome(
-      initTest,
-      oppResult,
-      { succeeded: false, source: "Blinded" },
-      { isInitiatorPreRolled: false, isOpponentPreRolled: true },
-    );
-    expect(skipped).toBeInstanceOf(OpposedTestOutcome);
+  it("models skipped opposed outcomes with override and promotion to rolled", async () => {
+    const resolver = new D20TestResolver(sequenceRng([14, 10]));
+    const oppResult = await resolver.resolve(d20Test());
+    const skipped = await resolver.resolveOpposed(d20Test(), oppResult, {
+      interceptors: [
+        {
+          beforeRoll: (e) => (e instanceof ContestBeforeRollEvent ? e.fail("Blinded") : undefined),
+        },
+      ],
+    });
+    expect(skipped).toBeInstanceOf(SkippedOpposedOutcome);
     expect(skipped.rolled).toBe(false);
     expect(skipped.succeeded).toBe(false);
-    expect(skipped.source).toBe("Blinded");
-
-    const overridden = skipped.withOverride(true);
-    expect(overridden.override).toEqual({ succeeded: true });
-    expect(overridden.succeeded).toBe(true);
-
-    const promoted = overridden.withResults(rollD20Test(initTest, fixedRng(10)), oppResult);
-    expect(promoted).toBeInstanceOf(RolledOpposedOutcome);
-    expect(promoted.margin).toBe(-4);
-    expect(promoted.succeeded).toBe(true);
+    if (!skipped.rolled) {
+      expect(skipped.source).toBe("Blinded");
+      const overridden = skipped.withOverride(true);
+      expect(overridden.override).toEqual({ succeeded: true });
+      expect(overridden.succeeded).toBe(true);
+      const initResult = await resolver.resolve(d20Test());
+      const promoted = overridden.withResults(initResult, oppResult);
+      expect(promoted).toBeInstanceOf(RolledOpposedOutcome);
+      expect(promoted.margin).toBe(-4);
+      expect(promoted.succeeded).toBe(true);
+    }
   });
 });
