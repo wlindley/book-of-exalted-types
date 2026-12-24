@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RandomGenerator } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20TestOutcome,
   D20TestResolver,
@@ -8,17 +8,6 @@ import {
   d20Test,
   type TargetOutcomeEvaluator,
 } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index++];
-      if (value === undefined) throw new Error("Unexpected extra RNG call");
-      return value;
-    },
-  };
-}
 
 describe("d20-test target resolution end-to-end", () => {
   it("succeeds when total meets target DC with margin 0", async () => {

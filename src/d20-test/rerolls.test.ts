@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { RandomGenerator } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20TestResolver,
   RerollD20Step,
   RerollFacesRule,
   d20Test,
 } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index++];
-      if (value === undefined) throw new Error("Unexpected extra RNG call");
-      return value;
-    },
-  };
-}
 
 describe("d20-test automatic and post-roll rerolls end-to-end", () => {
   it("automatically rerolls a forced 1 with RerollFacesRule", async () => {

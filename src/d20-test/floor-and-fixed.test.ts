@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RandomGenerator } from "../dice/index.js";
+import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20TestResolver,
   ReplacedD20Step,
@@ -7,17 +7,6 @@ import {
   d20Test,
   type D20SelectionPolicy,
 } from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index++];
-      if (value === undefined) throw new Error("Unexpected extra RNG call");
-      return value;
-    },
-  };
-}
 
 describe("d20-test floor and fixed d20 end-to-end", () => {
   it("applies the highest floor while keeping raw natural 1 distinct", async () => {

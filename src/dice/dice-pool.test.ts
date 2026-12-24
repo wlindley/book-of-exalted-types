@@ -1,27 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  D4,
-  D6,
-  D8,
-  Die,
-  DicePool,
-  dice,
-  type RandomGenerator,
-} from "./index.js";
-
-function sequenceRng(values: readonly number[]): RandomGenerator {
-  let index = 0;
-  return {
-    nextInt() {
-      const value = values[index];
-      if (value === undefined) {
-        throw new Error("Unexpected extra RNG call");
-      }
-      index += 1;
-      return value;
-    },
-  };
-}
+import { sequenceRng } from "../testing/sequence-rng.js";
+import { D4, D6, D8, Die, DicePool, dice } from "./index.js";
 
 describe("DicePool and dice()", () => {
   it("returns a frozen DicePool instance", () => {
