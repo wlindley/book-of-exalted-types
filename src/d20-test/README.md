@@ -19,12 +19,16 @@ import {
 
 ### `d20Test()` & `D20Test<TContext>`
 - `d20Test()` / `d20Test(context)`: Creates an immutable `D20Test` with optional caller-defined `context`.
+- `test.plus(modifier, source?)` / `test.minus(modifier, source?)`: Adds or subtracts a flat integer modifier with an optional `source` label (`0` is a no-op).
+- `test.plus(count, die, source?)` / `test.minus(count, die, source?)`: Adds or subtracts bonus/penalty dice with an optional `source` label (`0` is a no-op).
 - `test.withContext(nextContext)`: Returns a new `D20Test` with updated context metadata.
 
 ### `D20TestResult<TContext>` & `D20RollSlot`
 - `result.slots`: Frozen `readonly D20RollSlot[]` tracking per-slot `steps` (`InitialD20Step`), `initialValue`, and `value`.
 - `result.selectedSlotIndex` / `result.selectedSlot`: Selected d20 slot.
-- `result.rawD20` / `result.effectiveD20` / `result.isNatural1` / `result.isNatural20` / `result.total` / `result.context`.
+- `result.rawD20` / `result.effectiveD20` / `result.isNatural1` / `result.isNatural20` / `result.modifiers` / `result.modifierTotal` / `result.total` / `result.context`.
+- `result.plus(modifier, source?)` / `result.minus(modifier, source?)`: Returns a new result with a flat post-roll modifier.
+- `result.plus(count, die, options?)` / `result.minus(count, die, options?)`: Rolls and appends a post-roll dice modifier (`options?: { rng?, source? }`).
 
 ### `D20TestResolver<TContext>`
 - `new D20TestResolver(rng?)`: Uses `SystemRandom` by default.
@@ -33,10 +37,15 @@ import {
 ## Examples
 
 ```ts
+import { D4 } from "book-of-exalted-types/dice";
 import { D20TestResolver, d20Test } from "book-of-exalted-types/d20-test";
 
 const resolver = new D20TestResolver();
-const result = await resolver.resolve(d20Test({ actorId: "rogue-1" }));
-result.rawD20;
+const test = d20Test({ actorId: "rogue-1" })
+  .plus(5, "Dexterity")
+  .plus(1, D4, "Guidance")
+  .minus(1, D4, "Bane");
+const result = await resolver.resolve(test);
+result.modifierTotal;
 result.total;
 ```
