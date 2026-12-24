@@ -17,18 +17,6 @@ function sequenceRng(values: readonly number[]): RandomGenerator {
   };
 }
 
-class FurthestFromPolicy implements D20SelectionPolicy {
-  readonly dieCount = 2;
-  constructor(readonly pivot: number) {
-    Object.freeze(this);
-  }
-  selectSlot(values: readonly number[]): number {
-    return Math.abs(values[1]! - this.pivot) > Math.abs(values[0]! - this.pivot)
-      ? 1
-      : 0;
-  }
-}
-
 describe("d20-test advantage, disadvantage, and custom selection end-to-end", () => {
   it("rolls two d20s and keeps the higher under advantage", async () => {
     const test = d20Test().withAdvantage("Help");
@@ -42,6 +30,20 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
     expect(first.rawD20).toBe(17);
     expect(second.selectedSlotIndex).toBe(0);
     expect(second.rawD20).toBe(17);
+  });
+
+  it("rolls two d20s and keeps the lower under disadvantage", async () => {
+    const test = d20Test().withDisadvantage("Prone");
+    expect(test.hasAdvantage).toBe(false);
+    expect(test.hasDisadvantage).toBe(true);
+    expect(test.disadvantageSources).toEqual([{ count: 2, source: "Prone" }]);
+
+    const first = await new D20TestResolver(sequenceRng([4, 17])).resolve(test);
+    const second = await new D20TestResolver(sequenceRng([17, 4])).resolve(test);
+    expect(first.selectedSlotIndex).toBe(0);
+    expect(first.rawD20).toBe(4);
+    expect(second.selectedSlotIndex).toBe(1);
+    expect(second.rawD20).toBe(4);
   });
 
   it("rolls max die count across multiple advantage sources and breaks ties to first slot", async () => {
@@ -89,11 +91,19 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
   });
 
   it("lets a custom selection policy override advantage and disadvantage", async () => {
-    const policy = new FurthestFromPolicy(10);
+    let seenValues: readonly number[] | undefined;
+    const policy: D20SelectionPolicy = {
+      dieCount: 2,
+      selectSlot(values) {
+        seenValues = values;
+        return 1;
+      },
+    };
     const test = d20Test().withAdvantage("Help").withSelectionPolicy(policy);
     expect(test.customSelectionPolicy).toBe(policy);
     const result = await new D20TestResolver(sequenceRng([8, 2])).resolve(test);
     expect(result.selectedSlotIndex).toBe(1);
+    expect(seenValues).toEqual([8, 2]);
     expect(result.rawD20).toBe(2);
   });
 
