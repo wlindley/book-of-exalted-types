@@ -1,0 +1,68 @@
+import type { D20Test } from "./d20-test.js";
+import type { D20TestResult } from "./d20-test-result.js";
+import {
+  D20TestOutcome,
+  createOutcomeOverride,
+  type OutcomeOverride,
+  type TargetOutcomeEvaluator,
+} from "./outcome-evaluator.js";
+
+export abstract class TargetTestOutcome<TContext = undefined> extends D20TestOutcome {
+  readonly test: D20Test<TContext>;
+  readonly target: number;
+  readonly evaluator: TargetOutcomeEvaluator;
+
+  protected constructor(
+    test: D20Test<TContext>,
+    target: number,
+    evaluator: TargetOutcomeEvaluator,
+    override: OutcomeOverride | undefined,
+  ) {
+    super(override);
+    this.test = test;
+    this.target = target;
+    this.evaluator = evaluator;
+  }
+
+  abstract withResult(result: D20TestResult<TContext>): RolledTargetOutcome<TContext>;
+  abstract override withOverride(succeeded: boolean, source?: string): TargetTestOutcome<TContext>;
+}
+
+export class RolledTargetOutcome<TContext = undefined> extends TargetTestOutcome<TContext> {
+  readonly rolled = true as const;
+  readonly result: D20TestResult<TContext>;
+
+  constructor(
+    test: D20Test<TContext>,
+    target: number,
+    result: D20TestResult<TContext>,
+    evaluator: TargetOutcomeEvaluator,
+    override?: OutcomeOverride,
+  ) {
+    super(test, target, evaluator, override);
+    this.result = result;
+    Object.freeze(this);
+  }
+
+  get margin(): number {
+    return this.result.total - this.target;
+  }
+
+  get naturalSucceeded(): boolean {
+    return this.evaluator.evaluate(this.result, this.target);
+  }
+
+  withResult(result: D20TestResult<TContext>): RolledTargetOutcome<TContext> {
+    return new RolledTargetOutcome(this.test, this.target, result, this.evaluator, this.override);
+  }
+
+  override withOverride(succeeded: boolean, source?: string): RolledTargetOutcome<TContext> {
+    return new RolledTargetOutcome(
+      this.test,
+      this.target,
+      this.result,
+      this.evaluator,
+      createOutcomeOverride(succeeded, source),
+    );
+  }
+}

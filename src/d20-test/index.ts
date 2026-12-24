@@ -19,9 +19,20 @@ export {
   type AppliedModifier,
 } from "./modifiers.js";
 export {
+  D20TestOutcome,
+  type OutcomeOverride,
+  type TargetOutcomeEvaluator,
+  type TargetRollSnapshot,
+} from "./outcome-evaluator.js";
+export {
   RerollFacesRule,
   type D20RerollRule,
   type RerollFacesOptions,
 } from "./reroll-rule.js";
-export { D20TestResolver, type ResolveOptions } from "./resolver.js";
+export {
+  D20TestResolver,
+  type ResolveAgainstOptions,
+  type ResolveOptions,
+} from "./resolver.js";
 export type { D20SelectionPolicy } from "./selection-policy.js";
+export { RolledTargetOutcome, TargetTestOutcome } from "./target-outcome.js";

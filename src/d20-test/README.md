@@ -40,6 +40,10 @@ import {
 ### `D20TestResolver<TContext>`
 - `new D20TestResolver(rng?)`: Uses `SystemRandom` by default.
 - `await resolver.resolve(test, options?)`: Rolls the test asynchronously and returns `D20TestResult`.
+- `await resolver.resolveAgainst(test, target, options?)`: Evaluates the test against a target number (`DC`/`AC`), defaulting to meet-or-beat (`total >= target`) with an optional custom `TargetOutcomeEvaluator`.
+
+### Target Outcomes
+- `RolledTargetOutcome` (extends `TargetTestOutcome` / `D20TestOutcome`): exposes `rolled`, `result`, `target`, `margin`, `naturalSucceeded`, `succeeded`, `override`, `withResult(result)`, and `withOverride(succeeded, source?)`.
 
 ## Examples
 
