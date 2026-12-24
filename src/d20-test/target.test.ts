@@ -46,24 +46,34 @@ describe("d20-test target resolution end-to-end", () => {
     expect(outcome.succeeded).toBe(false);
   });
 
-  it("supports custom TargetOutcomeEvaluator (e.g., nat 20 auto-hit and nat 1 auto-miss)", async () => {
-    const attackEval: TargetOutcomeEvaluator = {
-      evaluate: (roll, ac) =>
-        roll.rawD20 === 20 ? true : roll.rawD20 === 1 ? false : roll.total >= ac,
+  it("delegates success evaluation to a custom TargetOutcomeEvaluator", async () => {
+    let seenTotal: number | undefined;
+    let seenTarget: number | undefined;
+    const alwaysSucceed: TargetOutcomeEvaluator = {
+      evaluate(result, target) {
+        seenTotal = result.total;
+        seenTarget = target;
+        return true;
+      },
     };
-    const nat20 = await new D20TestResolver(sequenceRng([20])).resolveAgainst(d20Test(), 25, {
-      evaluator: attackEval,
-    });
-    expect(nat20.margin).toBe(-5);
-    expect(nat20.succeeded).toBe(true);
-
-    const nat1 = await new D20TestResolver(sequenceRng([1])).resolveAgainst(
-      d20Test().plus(15),
-      10,
-      { evaluator: attackEval },
+    const forcedPass = await new D20TestResolver(sequenceRng([5])).resolveAgainst(
+      d20Test(),
+      25,
+      { evaluator: alwaysSucceed },
     );
-    expect(nat1.margin).toBe(6);
-    expect(nat1.succeeded).toBe(false);
+    expect(forcedPass.margin).toBe(-20);
+    expect(forcedPass.succeeded).toBe(true);
+    expect(seenTotal).toBe(5);
+    expect(seenTarget).toBe(25);
+
+    const alwaysFail: TargetOutcomeEvaluator = { evaluate: () => false };
+    const forcedFail = await new D20TestResolver(sequenceRng([18])).resolveAgainst(
+      d20Test().plus(5),
+      10,
+      { evaluator: alwaysFail },
+    );
+    expect(forcedFail.margin).toBe(13);
+    expect(forcedFail.succeeded).toBe(false);
   });
 
   it("recomputes outcome on withResult and preserves post-roll overrides", async () => {
