@@ -1,0 +1,97 @@
+import { dice, type Die, type RandomGenerator } from "../dice/index.js";
+
+export interface AppliedModifier {
+  readonly source?: string;
+  readonly total: number;
+}
+
+export interface ModifierSpec {
+  readonly source?: string;
+  roll(rng: RandomGenerator): AppliedModifier;
+}
+
+export class AppliedFlatModifier implements AppliedModifier {
+  readonly value: number;
+  readonly source?: string;
+
+  constructor(value: number, source?: string) {
+    this.value = value + 0;
+    if (source !== undefined) {
+      this.source = source;
+    }
+    Object.freeze(this);
+  }
+
+  get total(): number {
+    return this.value;
+  }
+}
+
+export class AppliedDiceModifier implements AppliedModifier {
+  readonly die: Die;
+  readonly rolls: readonly number[];
+  readonly sign: 1 | -1;
+  readonly source?: string;
+
+  constructor(die: Die, rolls: readonly number[], sign: 1 | -1, source?: string) {
+    this.die = die;
+    this.rolls = Object.freeze([...rolls]);
+    this.sign = sign;
+    if (source !== undefined) {
+      this.source = source;
+    }
+    Object.freeze(this);
+  }
+
+  get total(): number {
+    let sum = 0;
+    for (const roll of this.rolls) {
+      sum += roll;
+    }
+    return this.sign * sum + 0;
+  }
+}
+
+export class FlatModifierSpec implements ModifierSpec {
+  readonly value: number;
+  readonly source?: string;
+
+  constructor(value: number, source?: string) {
+    this.value = value + 0;
+    if (source !== undefined) {
+      this.source = source;
+    }
+    Object.freeze(this);
+  }
+
+  roll(_rng: RandomGenerator): AppliedFlatModifier {
+    return new AppliedFlatModifier(this.value, this.source);
+  }
+}
+
+export class DiceModifierSpec implements ModifierSpec {
+  readonly count: number;
+  readonly die: Die;
+  readonly sign: 1 | -1;
+  readonly source?: string;
+
+  constructor(count: number, die: Die, sign: 1 | -1, source?: string) {
+    this.count = count;
+    this.die = die;
+    this.sign = sign;
+    if (source !== undefined) {
+      this.source = source;
+    }
+    Object.freeze(this);
+  }
+
+  roll(rng: RandomGenerator): AppliedDiceModifier {
+    const rolled = dice(this.count, this.die).roll(rng);
+    return new AppliedDiceModifier(
+      this.die,
+      rolled.groups[0]!.rolls,
+      this.sign,
+      this.source,
+    );
+  }
+}
