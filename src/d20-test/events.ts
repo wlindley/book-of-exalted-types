@@ -26,20 +26,26 @@ export class ShortCircuitDecision {
   }
 }
 
-export class BeforeRollEvent<TContext = unknown> {
+export abstract class BeforeRollEvent<TContext = unknown> {
   readonly test: D20Test<TContext>;
-  readonly canShortCircuit: boolean = false;
+  abstract readonly canShortCircuit: boolean;
+
+  protected constructor(test: D20Test<TContext>) {
+    this.test = test;
+  }
+}
+
+export class StandaloneBeforeRollEvent<TContext = unknown> extends BeforeRollEvent<TContext> {
+  readonly canShortCircuit = false as const;
 
   constructor(test: D20Test<TContext>) {
-    this.test = test;
-    if (new.target === BeforeRollEvent) {
-      Object.freeze(this);
-    }
+    super(test);
+    Object.freeze(this);
   }
 }
 
 export class ContestBeforeRollEvent<TContext = unknown> extends BeforeRollEvent<TContext> {
-  override readonly canShortCircuit = true as const;
+  readonly canShortCircuit = true as const;
 
   constructor(test: D20Test<TContext>) {
     super(test);
@@ -54,6 +60,10 @@ export class ContestBeforeRollEvent<TContext = unknown> extends BeforeRollEvent<
     return new ShortCircuitDecision(true, source);
   }
 }
+
+export type AnyBeforeRollEvent<TContext = unknown> =
+  | StandaloneBeforeRollEvent<TContext>
+  | ContestBeforeRollEvent<TContext>;
 
 export abstract class AfterRollEvent<TContext = unknown> {
   readonly test: D20Test<TContext>;
