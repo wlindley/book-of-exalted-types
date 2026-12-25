@@ -4,6 +4,7 @@ import { D20TestResolver } from "../d20-test/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   AbilityCheckProfile,
+  HalfProficiencyScope,
   ProficiencyTier,
   RawAbilityCheck,
   Skill,
@@ -198,6 +199,70 @@ describe("AbilityCheckProfile", () => {
     const profile = makeProfile([10, 10, 10, 10, 10, 10], 2);
 
     expect(() => profile.d20Test(skillCheck(skill("sailing")))).toThrow(RangeError);
+  });
+
+  it("adds rounded-down half proficiency bonus for a per-skill HALF tier", async () => {
+    const trained = skills().withProficiency(Skill.ATHLETICS, ProficiencyTier.HALF);
+    const profile = makeProfile([14, 10, 10, 10, 10, 10], 3, trained);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ATHLETICS)));
+
+    expect(result.total).toBe(13);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+  });
+
+  it("applies HalfProficiencyScope.SKILLS to unproficient skill checks", async () => {
+    const bard = skills().withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, bard);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
+
+    expect(result.total).toBe(14);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+  });
+
+  it("applies HalfProficiencyScope.SKILLS to unproficient custom skill checks", async () => {
+    const sailing = skill("sailing");
+    const bard = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+    const profile = makeProfile([10, 10, 10, 10, 14, 10], 5, bard);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(14);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+  });
+
+  it("does not apply HalfProficiencyScope.SKILLS to raw ability checks", async () => {
+    const bard = skills().withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, bard);
+    const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
+
+    expect(result.total).toBe(12);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.NONE);
+  });
+
+  it("applies HalfProficiencyScope.ALL_CHECKS to unproficient skill checks", async () => {
+    const generalist = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, generalist);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
+
+    expect(result.total).toBe(14);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+  });
+
+  it("applies HalfProficiencyScope.ALL_CHECKS to raw ability checks", async () => {
+    const generalist = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, generalist);
+    const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
+
+    expect(result.total).toBe(14);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+  });
+
+  it("omits zero half proficiency bonus when proficiency bonus is 1", () => {
+    const trained = skills().withProficiency(Skill.ATHLETICS, ProficiencyTier.HALF);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 1, trained);
+
+    expect(profile.d20Test(skillCheck(Skill.ATHLETICS)).modifiers).toEqual([]);
   });
 
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {

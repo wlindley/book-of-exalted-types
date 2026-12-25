@@ -1,7 +1,7 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
 import { assertAbility, skill, type Skill } from "./skill.js";
-import { ProficiencyTier, type Skills } from "./skills.js";
+import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
 
 export class RawAbilityCheck {
   readonly kind = "ability" as const;
@@ -64,6 +64,46 @@ function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability
   throw new RangeError(`No default ability registered for custom skill: ${target}`);
 }
 
+function buildCheckContext(check: AbilityCheck, skillSet: Skills): AbilityCheckContext {
+  if (check.kind === "skill") {
+    const normalizedSkill = skill(check.skill);
+    const ability = resolveSkillAbility(normalizedSkill, skillSet, check.ability);
+    return Object.freeze({
+      kind: "ability-check",
+      ability,
+      skill: normalizedSkill,
+      proficiencyTier: skillSet.proficiency(normalizedSkill),
+    });
+  }
+  assertAbility(check.ability);
+  const proficiencyTier =
+    skillSet.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
+      ? ProficiencyTier.HALF
+      : ProficiencyTier.NONE;
+  return Object.freeze({
+    kind: "ability-check",
+    ability: check.ability,
+    proficiencyTier,
+  });
+}
+
+function applyProficiencyBonus(
+  test: D20Test<AbilityCheckContext>,
+  tier: ProficiencyTier,
+  pb: ProficiencyBonus,
+): D20Test<AbilityCheckContext> {
+  switch (tier) {
+    case ProficiencyTier.PROFICIENT:
+      return test.plus(pb.value, "Proficiency");
+    case ProficiencyTier.EXPERTISE:
+      return test.plus(pb.doubled, "Expertise");
+    case ProficiencyTier.HALF:
+      return test.plus(pb.half, "Half Proficiency");
+    case ProficiencyTier.NONE:
+      return test;
+  }
+}
+
 export class AbilityCheckProfile implements AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -77,32 +117,8 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   }
 
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
-    let ability: Ability;
-    let context: AbilityCheckContext;
-    if (check.kind === "skill") {
-      const normalizedSkill = skill(check.skill);
-      ability = resolveSkillAbility(normalizedSkill, this.skills, check.ability);
-      context = Object.freeze({
-        kind: "ability-check",
-        ability,
-        skill: normalizedSkill,
-        proficiencyTier: this.skills.proficiency(normalizedSkill),
-      });
-    } else {
-      assertAbility(check.ability);
-      ability = check.ability;
-      context = Object.freeze({
-        kind: "ability-check",
-        ability,
-        proficiencyTier: ProficiencyTier.NONE,
-      });
-    }
-    let test = d20Test(context).plus(this.abilities.modifier(ability), ability);
-    if (context.proficiencyTier === ProficiencyTier.PROFICIENT) {
-      test = test.plus(this.proficiencyBonus.value, "Proficiency");
-    } else if (context.proficiencyTier === ProficiencyTier.EXPERTISE) {
-      test = test.plus(this.proficiencyBonus.doubled, "Expertise");
-    }
-    return test;
+    const context = buildCheckContext(check, this.skills);
+    const base = d20Test(context).plus(this.abilities.modifier(context.ability), context.ability);
+    return applyProficiencyBonus(base, context.proficiencyTier, this.proficiencyBonus);
   }
 }
