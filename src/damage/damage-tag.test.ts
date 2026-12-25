@@ -15,7 +15,7 @@ describe("DamageTag and damageTag()", () => {
       "magical",
       "silvered",
       "adamantine",
-      "sneak-attack",
+      "sneak attack",
     ]);
   });
 
@@ -35,7 +35,7 @@ describe("DamageTag and damageTag()", () => {
 
   it("normalizes built-in tag names to match standard literals", () => {
     expect(damageTag("Weapon") === "weapon").toBe(true);
-    expect(damageTag(" SNEAK-ATTACK ") === "sneak-attack").toBe(true);
+    expect(damageTag(" SNEAK ATTACK ") === "sneak attack").toBe(true);
   });
 
   it("preserves internal spaces and punctuation", () => {

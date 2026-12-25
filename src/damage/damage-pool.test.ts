@@ -168,7 +168,7 @@ describe("DamagePool and damage()", () => {
 
   it("doubles only components matching a DamageTag filter", () => {
     const result = damage(dice(1, D8).plus(3), "slashing", { tags: ["weapon"] })
-      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak attack"] })
       .doubleDice("weapon")
       .roll(sequenceRng([5, 6, 2, 4]));
 

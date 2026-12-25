@@ -43,7 +43,7 @@ Branded string union representing the 13 standard SRD 5.2.1 damage types plus va
 ### `DamageTag` & `damageTag()`
 Branded string union for tagging subsets of damage (for example, distinguishing weapon damage from other damage of the same type).
 
-- `STANDARD_DAMAGE_TAGS`: Frozen tuple of the 7 built-in lowercase damage tags: `"weapon"`, `"spell"`, `"unarmed"`, `"magical"`, `"silvered"`, `"adamantine"`, `"sneak-attack"`.
+- `STANDARD_DAMAGE_TAGS`: Frozen tuple of the 7 built-in lowercase damage tags: `"weapon"`, `"spell"`, `"unarmed"`, `"magical"`, `"silvered"`, `"adamantine"`, `"sneak attack"`.
 - `StandardDamageTag`: Union of the 7 built-in tag literals.
 - `CustomDamageTag`: Branded string type for custom damage tags.
 - `DamageTag`: `StandardDamageTag | CustomDamageTag`. Built-in literals can be used directly; unbranded strings and `DamageType` values are rejected at compile time.
@@ -95,7 +95,7 @@ const longsword = damage(dice(1, D8).plus(4), "slashing", {
   tags: ["weapon", "magical"],
 });
 const flameTongue = damage(dice(2, D6), "fire", { tags: ["weapon", "magical"] });
-const sneakAttack = damage(dice(3, D6), "slashing", { tags: ["sneak-attack"] });
+const sneakAttack = damage(dice(3, D6), "slashing", { tags: ["sneak attack"] });
 
 const attack = longsword
   .plus(flameTongue)
@@ -107,7 +107,7 @@ const attack = longsword
 const critAll = attack.doubleDice();
 const critWeaponOnly = attack.doubleDice("weapon");
 const critCustom = attack.doubleDice(
-  (c) => c.type === "slashing" && !c.tags.includes("sneak-attack"),
+  (c) => c.type === "slashing" && !c.tags.includes("sneak attack"),
 );
 
 // Inspecting rolled results
@@ -130,5 +130,5 @@ const custom = damage(dice(2, D10).plus(3), hellfire, { tags: [cursed] }).roll()
 
 // Enumerating standard values
 STANDARD_DAMAGE_TYPES; // readonly ["acid", ..., "thunder"]
-STANDARD_DAMAGE_TAGS;  // readonly ["weapon", ..., "sneak-attack"]
+STANDARD_DAMAGE_TAGS;  // readonly ["weapon", ..., "sneak attack"]
 ```
