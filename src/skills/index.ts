@@ -15,9 +15,12 @@ export {
   type SkillsInit,
 } from "./skills.js";
 export {
+  AbilityCheckProfile,
   RawAbilityCheck,
   SkillCheck,
   abilityCheck,
   skillCheck,
   type AbilityCheck,
+  type AbilityCheckContext,
+  type AbilityCheckSubject,
 } from "./ability-check.js";

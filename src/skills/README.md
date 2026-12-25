@@ -1,6 +1,6 @@
 # `book-of-exalted-types/skills`
 
-Immutable, serializable D&D 5e (SRD 5.2.1) skills and proficiency tiers.
+Immutable, serializable D&D 5e (SRD 5.2.1) skills, proficiency tiers, and ability check builders producing `D20Test` specifications.
 
 ## Imports
 
@@ -14,10 +14,18 @@ import {
   ProficiencyTier,
   Skills,
   skills,
+  RawAbilityCheck,
+  SkillCheck,
+  abilityCheck,
+  skillCheck,
+  AbilityCheckProfile,
   type StandardSkill,
   type CustomSkill,
   type SkillProficiencyEntry,
   type SkillsInit,
+  type AbilityCheck,
+  type AbilityCheckContext,
+  type AbilityCheckSubject,
 } from "book-of-exalted-types/skills";
 ```
 
@@ -42,26 +50,47 @@ Immutable, JSON-serializable proficiency configuration usable for both player ch
 - `skillSet.proficiency(target: Skill): ProficiencyTier`: Returns the proficiency tier for `target` (default `ProficiencyTier.NONE`). Throws `RangeError` for an empty skill name.
 - `skillSet.withProficiency(target: Skill, tier: ProficiencyTier): Skills`: Returns a new `Skills` with `target` updated to `tier` (removing the entry on `NONE`), or returns the same frozen instance if unchanged. Throws `RangeError` for an empty skill name or unknown runtime tier.
 
+### `AbilityCheck` & `AbilityCheckProfile`
+Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` into `D20Test<AbilityCheckContext>` specs for async resolution via `D20TestResolver`.
+
+- `abilityCheck(ability: Ability): RawAbilityCheck`: Creates a frozen raw ability check (`kind: "ability"`). Throws `RangeError` for an unknown runtime ability.
+- `skillCheck(target: Skill, ability?: Ability): SkillCheck`: Creates a frozen skill check (`kind: "skill"`) using `target`'s default ability unless `ability` overrides it directly. Throws `RangeError` for an empty skill name or unknown runtime ability.
+- `AbilityCheck`: Discriminated union `RawAbilityCheck | SkillCheck`.
+- `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
+- `AbilityCheckContext`: Serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier }`.
+- `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
+- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, proficiency/expertise bonus, and structured context. Throws `RangeError` if a custom skill has no registered default ability and no explicit `ability`.
+
 ## Examples
 
 ```ts
+import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/abilities";
+import { D20TestResolver } from "book-of-exalted-types/d20-test";
 import {
+  AbilityCheckProfile,
   ProficiencyTier,
   Skill,
-  defaultAbilityOf,
+  abilityCheck,
   skill,
+  skillCheck,
   skills,
 } from "book-of-exalted-types/skills";
 
-defaultAbilityOf(Skill.STEALTH); // Ability.DEX
+const profile = new AbilityCheckProfile({
+  abilities: new AbilityScores({
+    [Ability.STR]: 16, [Ability.DEX]: 18, [Ability.CON]: 14,
+    [Ability.INT]: 12, [Ability.WIS]: 15, [Ability.CHA]: 10,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromLevel(5),
+  skills: skills()
+    .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+    .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT),
+});
 
-const sailing = skill("Sailing"); // "sailing"
+const stealth = profile.d20Test(skillCheck(Skill.STEALTH));
+const primalStealth = profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR));
+const initiative = profile.d20Test(abilityCheck(Ability.DEX));
+const sailing = profile.d20Test(skillCheck(skill("Sailing"), Ability.WIS));
 
-const rogueSkills = skills()
-  .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
-  .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
-  .withProficiency(sailing, ProficiencyTier.PROFICIENT);
-
-rogueSkills.proficiency(Skill.STEALTH);    // ProficiencyTier.EXPERTISE
-rogueSkills.proficiency(Skill.ATHLETICS);  // ProficiencyTier.NONE
+const outcome = await new D20TestResolver().resolveAgainst(stealth, 15);
 ```
