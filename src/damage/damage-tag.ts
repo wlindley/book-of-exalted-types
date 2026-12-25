@@ -23,3 +23,21 @@ export type DamageTag = StandardDamageTag | CustomDamageTag;
 export function damageTag(name: string): DamageTag {
   return normalizeName(name, "DamageTag") as DamageTag;
 }
+
+export type TaggedFilter<T extends { readonly tags: readonly DamageTag[] }> =
+  | DamageTag
+  | ((item: T) => boolean);
+
+export function dedupeTags(tags: readonly DamageTag[]): readonly DamageTag[] {
+  return Object.freeze([...new Set(tags)]);
+}
+
+export function matchesTagFilter<T extends { readonly tags: readonly DamageTag[] }>(
+  item: T,
+  filter: TaggedFilter<T>,
+): boolean {
+  if (typeof filter === "function") {
+    return filter(item);
+  }
+  return item.tags.includes(filter);
+}

@@ -1,9 +1,14 @@
 import { dice, type DicePool, type RandomGenerator } from "../dice/index.js";
-import type { DamageTag } from "./damage-tag.js";
+import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import {
+  dedupeTags,
+  matchesTagFilter,
+  type DamageTag,
+  type TaggedFilter,
+} from "./damage-tag.js";
 import type { DamageType } from "./damage-type.js";
 import {
   DamageResult,
-  dedupeTags,
   type DamageComponentResult,
   type DamageReductionResult,
 } from "./damage-result.js";
@@ -22,15 +27,7 @@ export interface DamageReduction {
   readonly pool: DicePool;
 }
 
-export type DamageComponentFilter =
-  | DamageTag
-  | ((component: DamageComponent) => boolean);
-
-function assertNonNegativeSafeInteger(value: number, name: string): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new RangeError(`${name} must be a non-negative safe integer, received ${value}`);
-  }
-}
+export type DamageComponentFilter = TaggedFilter<DamageComponent>;
 
 function freezeComponent(component: DamageComponent): DamageComponent {
   return Object.freeze({
@@ -42,16 +39,6 @@ function freezeComponent(component: DamageComponent): DamageComponent {
 
 function freezeReduction(reduction: DamageReduction): DamageReduction {
   return Object.freeze({ pool: reduction.pool });
-}
-
-function matchesComponentFilter(
-  component: DamageComponent,
-  filter: DamageComponentFilter,
-): boolean {
-  if (typeof filter === "function") {
-    return filter(component);
-  }
-  return component.tags.includes(filter);
 }
 
 export class DamagePool {
@@ -97,7 +84,7 @@ export class DamagePool {
 
   minus(reduction: DicePool | number): DamagePool {
     if (typeof reduction === "number") {
-      assertNonNegativeSafeInteger(reduction, "reduction");
+      assertSafeIntegerAtLeast(reduction, 0, "reduction");
       if (reduction === 0) {
         return this;
       }
@@ -112,7 +99,7 @@ export class DamagePool {
   doubleDice(filter?: DamageComponentFilter): DamagePool {
     let changed = false;
     const components = this.components.map((component) => {
-      if (filter !== undefined && !matchesComponentFilter(component, filter)) {
+      if (filter !== undefined && !matchesTagFilter(component, filter)) {
         return component;
       }
       const doubled = component.pool.doubleDice();
@@ -141,6 +128,8 @@ export class DamagePool {
   }
 }
 
+const EMPTY_DAMAGE_POOL = new DamagePool();
+
 export function damage(): DamagePool;
 export function damage(
   pool: DicePool,
@@ -152,9 +141,8 @@ export function damage(
   type?: DamageType,
   options?: DamageComponentOptions,
 ): DamagePool {
-  const empty = new DamagePool();
   if (pool !== undefined && type !== undefined) {
-    return empty.plus(pool, type, options);
+    return EMPTY_DAMAGE_POOL.plus(pool, type, options);
   }
-  return empty;
+  return EMPTY_DAMAGE_POOL;
 }

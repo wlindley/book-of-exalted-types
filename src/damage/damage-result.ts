@@ -1,5 +1,10 @@
 import type { RollResult } from "../dice/index.js";
-import type { DamageTag } from "./damage-tag.js";
+import {
+  dedupeTags,
+  matchesTagFilter,
+  type DamageTag,
+  type TaggedFilter,
+} from "./damage-tag.js";
 import type { DamageType } from "./damage-type.js";
 
 export interface DamageComponentResult {
@@ -12,13 +17,7 @@ export interface DamageReductionResult {
   readonly roll: RollResult;
 }
 
-export type DamageResultFilter =
-  | DamageTag
-  | ((component: DamageComponentResult) => boolean);
-
-export function dedupeTags(tags: readonly DamageTag[]): readonly DamageTag[] {
-  return Object.freeze([...new Set(tags)]);
-}
+export type DamageResultFilter = TaggedFilter<DamageComponentResult>;
 
 function freezeComponent(component: DamageComponentResult): DamageComponentResult {
   return Object.freeze({
@@ -32,16 +31,6 @@ function freezeReduction(reduction: DamageReductionResult): DamageReductionResul
   return Object.freeze({
     roll: reduction.roll,
   });
-}
-
-function matchesFilter(
-  component: DamageComponentResult,
-  filter: DamageResultFilter,
-): boolean {
-  if (typeof filter === "function") {
-    return filter(component);
-  }
-  return component.tags.includes(filter);
 }
 
 export class DamageResult {
@@ -93,7 +82,7 @@ export class DamageResult {
 
   filter(filter: DamageResultFilter): DamageResult {
     const matched = this.components.filter((component) =>
-      matchesFilter(component, filter),
+      matchesTagFilter(component, filter),
     );
     if (matched.length === this.components.length && this.reductions.length === 0) {
       return this;
