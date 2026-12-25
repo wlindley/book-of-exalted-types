@@ -28,10 +28,8 @@ export {
   SkippedAfterRollEvent,
   type AnyAfterRollEvent,
   type ContestOutcome,
-  type OpposedOutcome,
   type ResolvedOutcome,
   type ShortCircuitDecision,
-  type TargetOutcome,
 } from "./events.js";
 export {
   AppliedDiceModifier,
@@ -46,13 +44,9 @@ export {
   RolledOpposedOutcome,
   SkippedOpposedOutcome,
   type OpposedOriginFlags,
+  type OpposedOutcome,
 } from "./opposed-outcome.js";
-export {
-  D20TestOutcome,
-  type OutcomeOverride,
-  type TargetOutcomeEvaluator,
-  type TargetRollSnapshot,
-} from "./outcome-evaluator.js";
+export { D20TestOutcome, type OutcomeOverride } from "./outcome.js";
 export type {
   AfterEvaluateReturn,
   AfterRollReturn,
@@ -75,4 +69,7 @@ export {
   RolledTargetOutcome,
   SkippedTargetOutcome,
   TargetTestOutcome,
+  type TargetOutcome,
+  type TargetOutcomeEvaluator,
+  type TargetRollSnapshot,
 } from "./target-outcome.js";

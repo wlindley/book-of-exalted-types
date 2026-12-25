@@ -39,7 +39,7 @@ describe("d20-test target short-circuit lifecycle end-to-end", () => {
     expect(outcome.rolled).toBe(false);
     expect(outcome.naturalSucceeded).toBe(true);
     expect(outcome.succeeded).toBe(false);
-    if (!outcome.rolled) expect(outcome.source).toBe("Divine");
+    if (!outcome.rolled) expect(outcome.forced.source).toBe("Divine");
   });
 
   it("promotes a skipped target outcome in afterRoll", async () => {

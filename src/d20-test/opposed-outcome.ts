@@ -4,7 +4,7 @@ import {
   D20TestOutcome,
   createOutcomeOverride,
   type OutcomeOverride,
-} from "./outcome-evaluator.js";
+} from "./outcome.js";
 
 export interface OpposedOriginFlags {
   readonly isInitiatorPreRolled: boolean;
@@ -98,10 +98,6 @@ export class SkippedOpposedOutcome<TContext = undefined> extends OpposedTestOutc
     return this.forced.succeeded;
   }
 
-  get source(): string | undefined {
-    return this.forced.source;
-  }
-
   withResults(
     initiator: D20TestResult<TContext>,
     opponent: D20TestResult<TContext>,
@@ -119,3 +115,7 @@ export class SkippedOpposedOutcome<TContext = undefined> extends OpposedTestOutc
     );
   }
 }
+
+export type OpposedOutcome<TContext = undefined> =
+  | RolledOpposedOutcome<TContext>
+  | SkippedOpposedOutcome<TContext>;

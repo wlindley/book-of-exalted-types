@@ -1,17 +1,9 @@
 import type { RandomGenerator } from "../dice/index.js";
 import type { D20Test } from "./d20-test.js";
 import type { D20TestResult } from "./d20-test-result.js";
-import type { RolledOpposedOutcome, SkippedOpposedOutcome } from "./opposed-outcome.js";
+import type { OpposedOutcome } from "./opposed-outcome.js";
 import { rollD20Test } from "./roll-core.js";
-import type { RolledTargetOutcome, SkippedTargetOutcome } from "./target-outcome.js";
-
-export type TargetOutcome<TContext = unknown> =
-  | RolledTargetOutcome<TContext>
-  | SkippedTargetOutcome<TContext>;
-
-export type OpposedOutcome<TContext = unknown> =
-  | RolledOpposedOutcome<TContext>
-  | SkippedOpposedOutcome<TContext>;
+import type { TargetOutcome } from "./target-outcome.js";
 
 export type ContestOutcome<TContext = unknown> =
   | TargetOutcome<TContext>
