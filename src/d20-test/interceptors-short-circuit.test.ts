@@ -79,4 +79,27 @@ describe("d20-test target short-circuit lifecycle end-to-end", () => {
     if (outcome.rolled) expect(outcome.margin).toBe(-3);
     expect(outcome.succeeded).toBe(true);
   });
+
+  it("serializes SkippedTargetOutcome cleanly to JSON", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([])).resolveAgainst(
+      d20Test({ actorId: "guard" }),
+      15,
+      { interceptors: [{ beforeRoll: (e) => (e.canShortCircuit ? e.fail("Blinded") : undefined) }] },
+    );
+
+    expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      rolled: false,
+      target: 15,
+      evaluator: {},
+      forced: { succeeded: false, source: "Blinded" },
+      test: {
+        context: { actorId: "guard" },
+        modifiers: [],
+        advantageSources: [],
+        disadvantageSources: [],
+        floors: [],
+        rerollRules: [],
+      },
+    });
+  });
 });
