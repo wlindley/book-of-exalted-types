@@ -15,3 +15,11 @@ export const ALL_ABILITIES = Object.freeze([
   Ability.WIS,
   Ability.CHA,
 ] as const);
+
+const ABILITY_SET: ReadonlySet<string> = new Set(ALL_ABILITIES);
+
+export function assertAbility(value: Ability): void {
+  if (!ABILITY_SET.has(value)) {
+    throw new RangeError(`Unknown ability: ${String(value)}`);
+  }
+}
