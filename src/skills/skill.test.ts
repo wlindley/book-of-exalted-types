@@ -26,20 +26,32 @@ describe("Skill and skill()", () => {
     expect(skill("Sailing")).toBe("sailing");
   });
 
-  it("throws RangeError for empty or whitespace-only skill names", () => {
-    expect(() => skill("")).toThrow(RangeError);
-    expect(() => skill("   ")).toThrow(RangeError);
+  it.each(["", "   "])("throws RangeError for blank skill name %j", (input) => {
+    expect(() => skill(input)).toThrow(RangeError);
   });
 
-  it("identifies standard skills and resolves their SRD default abilities", () => {
-    const custom = skill("sailing");
+  it("distinguishes standard and custom skills", () => {
     expect(isStandardSkill(Skill.STEALTH)).toBe(true);
-    expect(isStandardSkill(custom)).toBe(false);
-    expect(defaultAbilityOf(Skill.ATHLETICS)).toBe(Ability.STR);
-    expect(defaultAbilityOf(Skill.SLEIGHT_OF_HAND)).toBe(Ability.DEX);
-    expect(defaultAbilityOf(Skill.ARCANA)).toBe(Ability.INT);
-    expect(defaultAbilityOf(Skill.PERCEPTION)).toBe(Ability.WIS);
-    expect(defaultAbilityOf(Skill.PERSUASION)).toBe(Ability.CHA);
-    expect(() => defaultAbilityOf(custom as never)).toThrow(RangeError);
+    expect(isStandardSkill(skill("sailing"))).toBe(false);
+    expect(isStandardSkill(skill("toString"))).toBe(false);
+  });
+
+  it.each([
+    [Skill.ATHLETICS, Ability.STR], [Skill.ACROBATICS, Ability.DEX],
+    [Skill.SLEIGHT_OF_HAND, Ability.DEX], [Skill.STEALTH, Ability.DEX],
+    [Skill.ARCANA, Ability.INT], [Skill.HISTORY, Ability.INT],
+    [Skill.INVESTIGATION, Ability.INT], [Skill.NATURE, Ability.INT],
+    [Skill.RELIGION, Ability.INT], [Skill.ANIMAL_HANDLING, Ability.WIS],
+    [Skill.INSIGHT, Ability.WIS], [Skill.MEDICINE, Ability.WIS],
+    [Skill.PERCEPTION, Ability.WIS], [Skill.SURVIVAL, Ability.WIS],
+    [Skill.DECEPTION, Ability.CHA], [Skill.INTIMIDATION, Ability.CHA],
+    [Skill.PERFORMANCE, Ability.CHA], [Skill.PERSUASION, Ability.CHA],
+  ] as const)("maps %s to default ability %s", (stdSkill, expected) => {
+    expect(defaultAbilityOf(stdSkill)).toBe(expected);
+  });
+
+  it("throws RangeError from defaultAbilityOf for non-standard skills", () => {
+    expect(() => defaultAbilityOf(skill("sailing") as never)).toThrow(RangeError);
+    expect(() => defaultAbilityOf(skill("constructor") as never)).toThrow(RangeError);
   });
 });
