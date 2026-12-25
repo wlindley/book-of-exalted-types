@@ -20,6 +20,10 @@
     "./d20-test": {
       "types": "./dist/d20-test/index.d.ts",
       "import": "./dist/d20-test/index.js"
+    },
+    "./abilities": {
+      "types": "./dist/abilities/index.d.ts",
+      "import": "./dist/abilities/index.js"
     }
   },
   "engines": {
