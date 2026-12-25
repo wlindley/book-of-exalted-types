@@ -1,4 +1,6 @@
-import { skill, type Skill } from "./skill.js";
+import type { Ability } from "../abilities/index.js";
+import { assertOneOf } from "../internal/validation.js";
+import { assertAbility, defaultAbilityOf, isStandardSkill, skill, type Skill } from "./skill.js";
 
 export enum ProficiencyTier {
   NONE = "none",
@@ -13,14 +15,14 @@ export interface SkillProficiencyEntry {
   readonly tier: ProficiencyTier;
 }
 
-export interface SkillsInit {
-  readonly proficiencies?: readonly SkillProficiencyEntry[];
+export interface CustomSkillEntry {
+  readonly skill: Skill;
+  readonly defaultAbility: Ability;
 }
 
-function assertProficiencyTier(tier: ProficiencyTier): void {
-  if (!PROFICIENCY_TIERS.has(tier)) {
-    throw new RangeError(`Unknown proficiency tier: ${String(tier)}`);
-  }
+export interface SkillsInit {
+  readonly proficiencies?: readonly SkillProficiencyEntry[];
+  readonly customSkills?: readonly CustomSkillEntry[];
 }
 
 function normalizeProficiencies(
@@ -30,7 +32,7 @@ function normalizeProficiencies(
   const normalized: SkillProficiencyEntry[] = [];
   for (const entry of entries) {
     const id = skill(entry.skill);
-    assertProficiencyTier(entry.tier);
+    assertOneOf(entry.tier, PROFICIENCY_TIERS, "proficiency tier");
     if (seen.has(id)) {
       throw new RangeError(`Duplicate skill proficiency entry: ${id}`);
     }
@@ -42,11 +44,38 @@ function normalizeProficiencies(
   return Object.freeze(normalized);
 }
 
+function validateCustomSkillEntry(target: Skill, defaultAbility: Ability): CustomSkillEntry {
+  const id = skill(target);
+  if (isStandardSkill(id)) {
+    throw new RangeError(`Cannot register standard skill as custom skill: ${id}`);
+  }
+  assertAbility(defaultAbility);
+  return Object.freeze({ skill: id, defaultAbility });
+}
+
+function normalizeCustomSkills(
+  entries: readonly CustomSkillEntry[],
+): readonly CustomSkillEntry[] {
+  const seen = new Set<Skill>();
+  const normalized: CustomSkillEntry[] = [];
+  for (const entry of entries) {
+    const valid = validateCustomSkillEntry(entry.skill, entry.defaultAbility);
+    if (seen.has(valid.skill)) {
+      throw new RangeError(`Duplicate custom skill entry: ${valid.skill}`);
+    }
+    seen.add(valid.skill);
+    normalized.push(valid);
+  }
+  return Object.freeze(normalized);
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
+  readonly customSkills: readonly CustomSkillEntry[];
 
   constructor(init: SkillsInit = {}) {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
+    this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     Object.freeze(this);
   }
 
@@ -56,9 +85,17 @@ export class Skills {
     return entry?.tier ?? ProficiencyTier.NONE;
   }
 
+  defaultAbility(target: Skill): Ability | undefined {
+    const id = skill(target);
+    if (isStandardSkill(id)) {
+      return defaultAbilityOf(id);
+    }
+    return this.customSkills.find((item) => item.skill === id)?.defaultAbility;
+  }
+
   withProficiency(target: Skill, tier: ProficiencyTier): Skills {
     const id = skill(target);
-    assertProficiencyTier(tier);
+    assertOneOf(tier, PROFICIENCY_TIERS, "proficiency tier");
     if (this.proficiency(id) === tier) {
       return this;
     }
@@ -69,7 +106,26 @@ export class Skills {
         : exists
           ? this.proficiencies.map((item) => (item.skill === id ? { skill: id, tier } : item))
           : [...this.proficiencies, { skill: id, tier }];
-    return new Skills({ proficiencies: next });
+    return this.#with({ proficiencies: next });
+  }
+
+  withCustomSkill(target: Skill, defaultAbility: Ability): Skills {
+    const entry = validateCustomSkillEntry(target, defaultAbility);
+    const existing = this.customSkills.find((item) => item.skill === entry.skill);
+    if (existing?.defaultAbility === entry.defaultAbility) {
+      return this;
+    }
+    const next = existing
+      ? this.customSkills.map((item) => (item.skill === entry.skill ? entry : item))
+      : [...this.customSkills, entry];
+    return this.#with({ customSkills: next });
+  }
+
+  #with(patch: Partial<SkillsInit>): Skills {
+    return new Skills({
+      proficiencies: patch.proficiencies ?? this.proficiencies,
+      customSkills: patch.customSkills ?? this.customSkills,
+    });
   }
 }
 

@@ -11,6 +11,7 @@ export {
   ProficiencyTier,
   Skills,
   skills,
+  type CustomSkillEntry,
   type SkillProficiencyEntry,
   type SkillsInit,
 } from "./skills.js";
