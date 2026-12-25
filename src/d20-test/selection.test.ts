@@ -107,4 +107,23 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
       new D20TestResolver(sequenceRng([10])).resolve(d20Test().withSelectionPolicy(bad)),
     ).rejects.toThrow(RangeError);
   });
+
+  it("evaluates selectionPolicy once per effectiveD20 or isFloorApplied read", async () => {
+    let calls = 0;
+    const policy: D20SelectionPolicy = {
+      dieCount: 2,
+      selectSlot() {
+        calls += 1;
+        return 0;
+      },
+    };
+    const result = await new D20TestResolver(sequenceRng([4, 15])).resolve(
+      d20Test().withSelectionPolicy(policy).withFloor(10),
+    );
+    calls = 0;
+    expect(result.effectiveD20).toBe(10);
+    expect(calls).toBe(1);
+    expect(result.isFloorApplied).toBe(true);
+    expect(calls).toBe(2);
+  });
 });

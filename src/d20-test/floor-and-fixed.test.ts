@@ -50,7 +50,6 @@ describe("d20-test floor and fixed d20 end-to-end", () => {
       .withFixedD20(1, "Portent")
       .plus(3);
     expect(test.fixedD20).toEqual({ value: 1, source: "Portent" });
-    expect(d20Test().withFixedD20(12).fixedD20).toEqual({ value: 12 });
 
     const result = await new D20TestResolver(sequenceRng([])).resolve(test);
     expect(result.slots).toHaveLength(1);
@@ -60,6 +59,10 @@ describe("d20-test floor and fixed d20 end-to-end", () => {
     expect(result.slots[0]?.steps[0]?.source).toBe("Portent");
     expect(result.rawD20).toBe(1);
     expect(result.total).toBe(4);
+  });
+
+  it("supports unlabeled fixedD20 values", () => {
+    expect(d20Test().withFixedD20(12).fixedD20).toEqual({ value: 12 });
   });
 
   it("rejects fixed d20 below 1", () => {

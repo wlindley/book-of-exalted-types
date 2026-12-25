@@ -114,4 +114,24 @@ describe("d20-test modifiers end-to-end", () => {
     expect(withDie.total).toBeGreaterThanOrEqual(11);
     expect(withDie.total).toBeLessThanOrEqual(14);
   });
+
+  it("rejects negative dice count in post-roll plus", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.plus(-1, D4)).toThrow(RangeError);
+  });
+
+  it("rejects negative dice count in post-roll minus", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.minus(-1, D4)).toThrow(RangeError);
+  });
+
+  it("rejects non-integer flat modifier in post-roll plus", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.plus(1.5)).toThrow(RangeError);
+  });
+
+  it("rejects non-integer flat modifier in post-roll minus", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.minus(Number.NaN)).toThrow(RangeError);
+  });
 });
