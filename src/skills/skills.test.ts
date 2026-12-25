@@ -9,33 +9,58 @@ import {
 } from "./index.js";
 
 describe("Skills", () => {
-  it("defaults every skill to NONE and deeply freezes instances", () => {
-    const empty = skills();
-    const trained = empty.withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+  it("defaults unconfigured skills to NONE", () => {
+    expect(skills().proficiency(Skill.STEALTH)).toBe(ProficiencyTier.NONE);
+  });
 
-    expect(empty.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.NONE);
-    expect(Object.isFrozen(empty)).toBe(true);
+  it("deeply freezes Skills and its proficiency entries", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(Object.isFrozen(trained)).toBe(true);
     expect(Object.isFrozen(trained.proficiencies)).toBe(true);
     expect(Object.isFrozen(trained.proficiencies[0])).toBe(true);
   });
 
-  it("upgrades, downgrades, and removes overrides while preserving entry order", () => {
+  it("sets proficiency for standard and custom skills", () => {
     const sailing = skill("sailing");
     const trained = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
-      .withProficiency(Skill.PERCEPTION, ProficiencyTier.EXPERTISE)
-      .withProficiency(sailing, ProficiencyTier.PROFICIENT);
-    const upgraded = trained.withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE);
-    const downgraded = upgraded.withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
-    const removed = downgraded.withProficiency(Skill.STEALTH, ProficiencyTier.NONE);
+      .withProficiency(sailing, ProficiencyTier.EXPERTISE);
 
-    expect(upgraded.proficiencies.map((e) => e.skill)).toEqual([
-      Skill.STEALTH, Skill.PERCEPTION, sailing,
-    ]);
+    expect(trained.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.PROFICIENT);
+    expect(trained.proficiency(sailing)).toBe(ProficiencyTier.EXPERTISE);
+  });
+
+  it("upgrades an existing proficiency tier while preserving entry order", () => {
+    const trained = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+    const upgraded = trained.withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE);
+
     expect(upgraded.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.EXPERTISE);
-    expect(downgraded.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.PROFICIENT);
+    expect(upgraded.proficiencies.map((e) => e.skill)).toEqual([Skill.STEALTH, Skill.PERCEPTION]);
+  });
+
+  it("downgrades an existing proficiency tier while preserving entry order", () => {
+    const trained = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+    const downgraded = trained.withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(downgraded.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.PROFICIENT);
+    expect(downgraded.proficiencies.map((e) => e.skill)).toEqual([Skill.STEALTH, Skill.PERCEPTION]);
+  });
+
+  it("removes a proficiency entry when set back to NONE", () => {
+    const trained = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.EXPERTISE);
+    const removed = trained.withProficiency(Skill.STEALTH, ProficiencyTier.NONE);
+
     expect(removed.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.NONE);
-    expect(removed.proficiencies).toHaveLength(2);
+    expect(removed.proficiencies).toEqual([
+      { skill: Skill.PERCEPTION, tier: ProficiencyTier.EXPERTISE },
+    ]);
   });
 
   it("strips NONE entries passed to the Skills constructor", () => {
