@@ -255,19 +255,19 @@ describe("DicePool and dice()", () => {
     expect(result.total).toBe(14);
   });
 
-  it("returns the same instance when doubling an empty pool", () => {
+  it("treats doubling an empty pool as a no-op (returns the same frozen instance)", () => {
     const empty = dice();
 
     expect(empty.doubleDice()).toBe(empty);
   });
 
-  it("returns the same instance when doubling a modifier-only pool", () => {
+  it("treats doubling a modifier-only pool as a no-op (returns the same frozen instance)", () => {
     const pool = dice().plus(5);
 
     expect(pool.doubleDice()).toBe(pool);
   });
 
-  it("returns the same instance when doubling a negative-dice-only pool", () => {
+  it("treats doubling a negative-dice-only pool as a no-op (returns the same frozen instance)", () => {
     const pool = dice().minus(1, D6);
 
     expect(pool.doubleDice()).toBe(pool);
