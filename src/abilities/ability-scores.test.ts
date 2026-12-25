@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { Ability, AbilityScores, type AbilityScoresInit } from "./index.js";
 
-const SAMPLE_INIT: AbilityScoresInit = {
-  [Ability.STR]: 10, [Ability.DEX]: 18, [Ability.CON]: 14,
-  [Ability.INT]: 8, [Ability.WIS]: 15, [Ability.CHA]: 1,
-};
+function abilityScoresInit(
+  str = 10, dex = 10, con = 10, int = 10, wis = 10, cha = 10,
+): AbilityScoresInit {
+  return {
+    [Ability.STR]: str, [Ability.DEX]: dex, [Ability.CON]: con,
+    [Ability.INT]: int, [Ability.WIS]: wis, [Ability.CHA]: cha,
+  };
+}
+
+function abilityScores(
+  str = 10, dex = 10, con = 10, int = 10, wis = 10, cha = 10,
+): AbilityScores {
+  return new AbilityScores(abilityScoresInit(str, dex, con, int, wis, cha));
+}
 
 describe("AbilityScores", () => {
   it("stores all six scores as readonly properties", () => {
-    const scores = new AbilityScores(SAMPLE_INIT);
+    const scores = abilityScores(10, 18, 14, 8, 15, 1);
 
     expect(scores.strength).toBe(10);
     expect(scores.dexterity).toBe(18);
@@ -19,7 +29,7 @@ describe("AbilityScores", () => {
   });
 
   it("freezes AbilityScores instances", () => {
-    expect(Object.isFrozen(new AbilityScores(SAMPLE_INIT))).toBe(true);
+    expect(Object.isFrozen(abilityScores())).toBe(true);
   });
 
   it("accepts plain lowercase ability names in init", () => {
@@ -31,31 +41,29 @@ describe("AbilityScores", () => {
   });
 
   it("supports uncapped scores above 30", () => {
-    const scores = new AbilityScores({ ...SAMPLE_INIT, [Ability.STR]: 40 });
-    expect(scores.scoreOf(Ability.STR)).toBe(40);
+    expect(abilityScores(40).value(Ability.STR)).toBe(40);
   });
 
   it("looks up scores by Ability enum key", () => {
-    const scores = new AbilityScores(SAMPLE_INIT);
+    const scores = abilityScores(10, 18, 14, 8, 15, 1);
 
-    expect(scores.scoreOf(Ability.STR)).toBe(10);
-    expect(scores.scoreOf(Ability.DEX)).toBe(18);
-    expect(scores.scoreOf(Ability.CON)).toBe(14);
-    expect(scores.scoreOf(Ability.INT)).toBe(8);
-    expect(scores.scoreOf(Ability.WIS)).toBe(15);
-    expect(scores.scoreOf(Ability.CHA)).toBe(1);
+    expect(scores.value(Ability.STR)).toBe(10);
+    expect(scores.value(Ability.DEX)).toBe(18);
+    expect(scores.value(Ability.CON)).toBe(14);
+    expect(scores.value(Ability.INT)).toBe(8);
+    expect(scores.value(Ability.WIS)).toBe(15);
+    expect(scores.value(Ability.CHA)).toBe(1);
   });
 
   it.each([
     [1, -5], [2, -4], [3, -4], [8, -1], [9, -1], [10, 0],
     [11, 0], [12, 1], [15, 2], [18, 4], [20, 5], [30, 10], [40, 15],
   ])("computes modifier %i -> %i per SRD 5.2.1", (score, expected) => {
-    const scores = new AbilityScores({ ...SAMPLE_INIT, [Ability.STR]: score });
-    expect(scores.modifierOf(Ability.STR)).toBe(expected);
+    expect(abilityScores(score).modifier(Ability.STR)).toBe(expected);
   });
 
   it("returns a new AbilityScores when updating an ability with a different score", () => {
-    const original = new AbilityScores(SAMPLE_INIT);
+    const original = abilityScores(10, 18, 14, 8, 15, 1);
     const updated = original.with(Ability.STR, 19);
 
     expect(updated).not.toBe(original);
@@ -65,12 +73,12 @@ describe("AbilityScores", () => {
   });
 
   it("returns the same frozen instance when updating an ability with its current score", () => {
-    const original = new AbilityScores(SAMPLE_INIT);
+    const original = abilityScores(10, 18, 14, 8, 15, 1);
     expect(original.with(Ability.DEX, 18)).toBe(original);
   });
 
   it("round-trips cleanly through JSON serialization", () => {
-    const original = new AbilityScores(SAMPLE_INIT);
+    const original = abilityScores(10, 18, 14, 8, 15, 1);
     const parsed = JSON.parse(JSON.stringify(original)) as AbilityScoresInit;
     expect(new AbilityScores(parsed)).toEqual(original);
   });
@@ -88,25 +96,25 @@ describe("AbilityScores", () => {
     ["infinite", Ability.WIS, Number.POSITIVE_INFINITY],
     ["unsafe integer", Ability.CHA, Number.MAX_SAFE_INTEGER + 1],
   ])("throws RangeError for %s score", (_label, ability, score) => {
-    expect(() => new AbilityScores({ ...SAMPLE_INIT, [ability]: score })).toThrow(RangeError);
+    expect(() => new AbilityScores({ ...abilityScoresInit(), [ability]: score })).toThrow(RangeError);
   });
 
   it.each(["luck", "toString", "constructor", "__proto__"])(
-    "throws RangeError when scoreOf receives unknown runtime ability %j",
+    "throws RangeError when value receives unknown runtime ability %j",
     (unknown) => {
-      expect(() => new AbilityScores(SAMPLE_INIT).scoreOf(unknown as Ability)).toThrow(RangeError);
+      expect(() => abilityScores().value(unknown as Ability)).toThrow(RangeError);
     },
   );
 
-  it("throws RangeError when modifierOf receives an unknown runtime ability", () => {
-    expect(() => new AbilityScores(SAMPLE_INIT).modifierOf("luck" as Ability)).toThrow(RangeError);
+  it("throws RangeError when modifier receives an unknown runtime ability", () => {
+    expect(() => abilityScores().modifier("luck" as Ability)).toThrow(RangeError);
   });
 
   it("throws RangeError when with receives an unknown runtime ability", () => {
-    expect(() => new AbilityScores(SAMPLE_INIT).with("luck" as Ability, 12)).toThrow(RangeError);
+    expect(() => abilityScores().with("luck" as Ability, 12)).toThrow(RangeError);
   });
 
   it("throws RangeError when with receives an invalid score", () => {
-    expect(() => new AbilityScores(SAMPLE_INIT).with(Ability.STR, 0)).toThrow(RangeError);
+    expect(() => abilityScores().with(Ability.STR, 0)).toThrow(RangeError);
   });
 });

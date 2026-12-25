@@ -24,13 +24,13 @@ export class AbilityScores {
     Object.freeze(this);
   }
 
-  scoreOf(ability: Ability): number {
+  value(ability: Ability): number {
     assertAbility(ability);
     return this[ability];
   }
 
-  modifierOf(ability: Ability): number {
-    return Math.floor((this.scoreOf(ability) - 10) / 2);
+  modifier(ability: Ability): number {
+    return Math.floor((this.value(ability) - 10) / 2);
   }
 
   with(ability: Ability, score: number): AbilityScores {
