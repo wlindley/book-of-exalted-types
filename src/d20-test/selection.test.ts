@@ -103,9 +103,8 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
 
   it("rejects custom selection policy returning an out-of-range slot index", async () => {
     const bad: D20SelectionPolicy = { dieCount: 1, selectSlot: () => 5 };
-    const result = await new D20TestResolver(sequenceRng([10])).resolve(
-      d20Test().withSelectionPolicy(bad),
-    );
-    expect(() => result.selectedSlotIndex).toThrow(RangeError);
+    await expect(
+      new D20TestResolver(sequenceRng([10])).resolve(d20Test().withSelectionPolicy(bad)),
+    ).rejects.toThrow(RangeError);
   });
 });

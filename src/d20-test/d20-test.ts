@@ -1,4 +1,5 @@
 import { Die } from "../dice/index.js";
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { DiceModifierSpec, FlatModifierSpec, type ModifierSpec } from "./modifiers.js";
 import type { D20RerollRule } from "./reroll-rule.js";
 import {
@@ -7,7 +8,7 @@ import {
   SINGLE_D20_POLICY,
   type D20SelectionPolicy,
 } from "./selection-policy.js";
-import { assertD20Face, assertSafeInteger, assertSafeIntegerAtLeast } from "./validation.js";
+import { assertD20Face } from "./validation.js";
 
 export interface AdvantageSource {
   readonly count: number;
@@ -24,9 +25,9 @@ export interface FixedD20 {
   readonly source?: string;
 }
 
-interface D20TestInit<TContext> {
+export interface D20TestInit<TContext = undefined> {
   readonly context: TContext;
-  readonly modifierSpecs: readonly ModifierSpec[];
+  readonly modifiers: readonly ModifierSpec[];
   readonly advantageSources: readonly AdvantageSource[];
   readonly disadvantageSources: readonly AdvantageSource[];
   readonly customSelectionPolicy: D20SelectionPolicy | undefined;
@@ -35,17 +36,33 @@ interface D20TestInit<TContext> {
   readonly fixedD20: FixedD20 | undefined;
 }
 
-const modifierSpecsStore = new WeakMap<D20Test<unknown>, readonly ModifierSpec[]>();
+function freezeAdvantageSource(entry: AdvantageSource): AdvantageSource {
+  assertSafeIntegerAtLeast(entry.count, 2, "count");
+  return Object.freeze(
+    entry.source !== undefined ? { count: entry.count, source: entry.source } : { count: entry.count },
+  );
+}
 
-export function readModifierSpecs<TContext>(test: D20Test<TContext>): readonly ModifierSpec[] {
-  return modifierSpecsStore.get(test as D20Test<unknown>)!;
+export function freezeFloor(entry: D20Floor): D20Floor {
+  assertD20Face(entry.minValue, "minValue");
+  return Object.freeze(
+    entry.source !== undefined
+      ? { minValue: entry.minValue, source: entry.source }
+      : { minValue: entry.minValue },
+  );
+}
+
+function freezeFixedD20(entry: FixedD20): FixedD20 {
+  assertD20Face(entry.value, "value");
+  return Object.freeze(
+    entry.source !== undefined ? { value: entry.value, source: entry.source } : { value: entry.value },
+  );
 }
 
 function createAdvantageSource(countOrSource?: number | string, source?: string): AdvantageSource {
   const count = typeof countOrSource === "number" ? countOrSource : 2;
   const label = typeof countOrSource === "string" ? countOrSource : source;
-  assertSafeIntegerAtLeast(count, 2, "count");
-  return Object.freeze(label !== undefined ? { count, source: label } : { count });
+  return label !== undefined ? { count, source: label } : { count };
 }
 
 function maxDieCount(sources: readonly AdvantageSource[]): number {
@@ -58,6 +75,7 @@ function maxDieCount(sources: readonly AdvantageSource[]): number {
 
 export class D20Test<TContext = undefined> {
   readonly context: TContext;
+  readonly modifiers: readonly ModifierSpec[];
   readonly advantageSources: readonly AdvantageSource[];
   readonly disadvantageSources: readonly AdvantageSource[];
   readonly customSelectionPolicy: D20SelectionPolicy | undefined;
@@ -66,14 +84,17 @@ export class D20Test<TContext = undefined> {
   readonly fixedD20: FixedD20 | undefined;
 
   constructor(init: D20TestInit<TContext>) {
+    if (init.customSelectionPolicy !== undefined) {
+      assertSafeIntegerAtLeast(init.customSelectionPolicy.dieCount, 1, "policy.dieCount");
+    }
     this.context = init.context;
-    this.advantageSources = Object.freeze([...init.advantageSources]);
-    this.disadvantageSources = Object.freeze([...init.disadvantageSources]);
+    this.modifiers = Object.freeze([...init.modifiers]);
+    this.advantageSources = Object.freeze(init.advantageSources.map(freezeAdvantageSource));
+    this.disadvantageSources = Object.freeze(init.disadvantageSources.map(freezeAdvantageSource));
     this.customSelectionPolicy = init.customSelectionPolicy;
-    this.floors = Object.freeze([...init.floors]);
+    this.floors = Object.freeze(init.floors.map(freezeFloor));
     this.rerollRules = Object.freeze([...init.rerollRules]);
-    this.fixedD20 = init.fixedD20;
-    modifierSpecsStore.set(this as D20Test<unknown>, Object.freeze([...init.modifierSpecs]));
+    this.fixedD20 = init.fixedD20 !== undefined ? freezeFixedD20(init.fixedD20) : undefined;
     Object.freeze(this);
   }
 
@@ -103,7 +124,7 @@ export class D20Test<TContext = undefined> {
   #toInit(): D20TestInit<TContext> {
     return {
       context: this.context,
-      modifierSpecs: readModifierSpecs(this),
+      modifiers: this.modifiers,
       advantageSources: this.advantageSources,
       disadvantageSources: this.disadvantageSources,
       customSelectionPolicy: this.customSelectionPolicy,
@@ -123,17 +144,16 @@ export class D20Test<TContext = undefined> {
     source: string | undefined,
     sign: 1 | -1,
   ): D20Test<TContext> {
-    const existing = readModifierSpecs(this);
     if (dieOrSource instanceof Die) {
       assertSafeIntegerAtLeast(countOrModifier, 0, "count");
       if (countOrModifier === 0) return this;
       const spec = new DiceModifierSpec(countOrModifier, dieOrSource, sign, source);
-      return this.#with({ modifierSpecs: [...existing, spec] });
+      return this.#with({ modifiers: [...this.modifiers, spec] });
     }
     assertSafeInteger(countOrModifier, "modifier");
     if (countOrModifier === 0) return this;
     const spec = new FlatModifierSpec(sign * countOrModifier, dieOrSource);
-    return this.#with({ modifierSpecs: [...existing, spec] });
+    return this.#with({ modifiers: [...this.modifiers, spec] });
   }
 
   plus(modifier: number, source?: string): D20Test<TContext>;
@@ -163,15 +183,11 @@ export class D20Test<TContext = undefined> {
   }
 
   withSelectionPolicy(policy: D20SelectionPolicy): D20Test<TContext> {
-    assertSafeIntegerAtLeast(policy.dieCount, 1, "policy.dieCount");
     return this.#with({ customSelectionPolicy: policy });
   }
 
   withFloor(minValue: number, source?: string): D20Test<TContext> {
-    assertD20Face(minValue, "minValue");
-    const entry: D20Floor = Object.freeze(
-      source !== undefined ? { minValue, source } : { minValue },
-    );
+    const entry: D20Floor = source !== undefined ? { minValue, source } : { minValue };
     return this.#with({ floors: [...this.floors, entry] });
   }
 
@@ -180,8 +196,7 @@ export class D20Test<TContext = undefined> {
   }
 
   withFixedD20(value: number, source?: string): D20Test<TContext> {
-    assertD20Face(value, "value");
-    const fixed: FixedD20 = Object.freeze(source !== undefined ? { value, source } : { value });
+    const fixed: FixedD20 = source !== undefined ? { value, source } : { value };
     return this.#with({ fixedD20: fixed });
   }
 
@@ -195,7 +210,7 @@ export function d20Test<TContext>(context: TContext): D20Test<TContext>;
 export function d20Test<TContext = undefined>(context?: TContext): D20Test<TContext> {
   return new D20Test<TContext>({
     context: context as TContext,
-    modifierSpecs: [],
+    modifiers: [],
     advantageSources: [],
     disadvantageSources: [],
     customSelectionPolicy: undefined,

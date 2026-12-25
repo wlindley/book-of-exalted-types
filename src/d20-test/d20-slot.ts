@@ -35,6 +35,9 @@ export class D20RollSlot {
   readonly steps: readonly D20RollStep[];
 
   constructor(steps: readonly D20RollStep[]) {
+    if (steps.length === 0) {
+      throw new RangeError("steps must contain at least one D20RollStep");
+    }
     this.steps = Object.freeze([...steps]);
     Object.freeze(this);
   }
@@ -54,8 +57,8 @@ export class D20RollSlot {
   get wasReplaced(): boolean {
     return this.steps.some((step) => step instanceof ReplacedD20Step);
   }
+}
 
-  withStep(step: D20RollStep): D20RollSlot {
-    return new D20RollSlot([...this.steps, step]);
-  }
+export function appendRollStep(slot: D20RollSlot, step: D20RollStep): D20RollSlot {
+  return new D20RollSlot([...slot.steps, step]);
 }

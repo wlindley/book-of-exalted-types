@@ -10,9 +10,14 @@ export {
   d20Test,
   type AdvantageSource,
   type D20Floor,
+  type D20TestInit,
   type FixedD20,
 } from "./d20-test.js";
-export { D20TestResult, type RollActionOptions } from "./d20-test-result.js";
+export {
+  D20TestResult,
+  type D20TestResultInit,
+  type RollActionOptions,
+} from "./d20-test-result.js";
 export {
   AfterEvaluateEvent,
   AfterRollEvent,
@@ -31,7 +36,10 @@ export {
 export {
   AppliedDiceModifier,
   AppliedFlatModifier,
+  DiceModifierSpec,
+  FlatModifierSpec,
   type AppliedModifier,
+  type ModifierSpec,
 } from "./modifiers.js";
 export {
   OpposedTestOutcome,

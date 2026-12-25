@@ -1,6 +1,7 @@
-import { SystemRandom, type RandomGenerator } from "../dice/index.js";
+import type { RandomGenerator } from "../dice/index.js";
+import { assertSafeInteger } from "../internal/validation.js";
 import type { D20Test } from "./d20-test.js";
-import { D20TestResult } from "./d20-test-result.js";
+import { D20TestResult, defaultRandom } from "./d20-test-result.js";
 import type { OpposedOutcome, TargetOutcome } from "./events.js";
 import {
   RolledOpposedOutcome,
@@ -23,9 +24,7 @@ import {
 } from "./pipeline.js";
 import { rollD20Test } from "./roll-core.js";
 import { RolledTargetOutcome, SkippedTargetOutcome } from "./target-outcome.js";
-import { assertSafeInteger, assertValidPriority } from "./validation.js";
-
-const defaultRandom = new SystemRandom();
+import { assertValidPriority } from "./validation.js";
 
 export type Unsubscribe = () => void;
 
