@@ -8,6 +8,7 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1).
 - [`book-of-exalted-types/damage`](./src/damage/README.md) — Branded damage types/tags, multi-type damage pools, roll-level reductions, and filtered damage results.
 - [`book-of-exalted-types/d20-test`](./src/d20-test/README.md) — Serializable D20 Test specifications, results, target/opposed outcomes, and async interceptor-driven resolution.
 - [`book-of-exalted-types/abilities`](./src/abilities/README.md) — The six D&D abilities, immutable ability scores with modifier computation, and level/CR-derived proficiency bonuses.
+- [`book-of-exalted-types/skills`](./src/skills/README.md) — Branded standard and custom skills, proficiency tiers, and immutable skill profiles.
 
 ## License
 

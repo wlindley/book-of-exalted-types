@@ -7,3 +7,10 @@ export {
   type CustomSkill,
   type StandardSkill,
 } from "./skill.js";
+export {
+  ProficiencyTier,
+  Skills,
+  skills,
+  type SkillProficiencyEntry,
+  type SkillsInit,
+} from "./skills.js";
