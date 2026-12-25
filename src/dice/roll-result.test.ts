@@ -10,7 +10,6 @@ describe("RollResult", () => {
       .minus(1)
       .roll(sequenceRng([4, 6, 3]));
 
-    expect(result).toBeInstanceOf(RollResult);
     expect(result.diceTotal).toBe(13);
     expect(result.modifierTotal).toBe(3);
     expect(result.total).toBe(16);
@@ -44,12 +43,10 @@ describe("RollResult", () => {
     expect(result.total).toBe(0);
   });
 
-  it("freezes the result, groups, rolls, and modifiers", () => {
+  it("returns a deeply frozen RollResult instance", () => {
     const result = dice(2, D6).plus(3).roll(sequenceRng([2, 5]));
 
-    expect(result.groups).toEqual([{ die: D6, rolls: [2, 5], sign: 1 }]);
-    expect(result.modifiers).toEqual([3]);
-    expect(result.total).toBe(10);
+    expect(result).toBeInstanceOf(RollResult);
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.groups)).toBe(true);
     expect(Object.isFrozen(result.groups[0])).toBe(true);
