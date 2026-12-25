@@ -9,6 +9,7 @@ import {
   DiceModifierSpec,
   FlatModifierSpec,
   InitialD20Step,
+  RerollFacesRule,
   d20Test,
   type D20SelectionPolicy,
 } from "./index.js";
@@ -100,15 +101,45 @@ describe("d20-test core end-to-end", () => {
     expect(result.rawD20).toBeLessThanOrEqual(20);
   });
 
+  it("serializes a populated D20Test cleanly to JSON", () => {
+    const test = d20Test({ actorId: "a1" })
+      .plus(4, "Dexterity")
+      .withAdvantage(3, "Elven Accuracy")
+      .withDisadvantage("Poisoned")
+      .withFloor(10, "Reliable Talent")
+      .withRerollRule(new RerollFacesRule([1], { source: "Halfling Luck" }))
+      .withFixedD20(18, "Portent");
+
+    expect(JSON.parse(JSON.stringify(test))).toEqual({
+      context: { actorId: "a1" },
+      modifiers: [{ value: 4, source: "Dexterity" }],
+      advantageSources: [{ count: 3, source: "Elven Accuracy" }],
+      disadvantageSources: [{ count: 2, source: "Poisoned" }],
+      floors: [{ minValue: 10, source: "Reliable Talent" }],
+      rerollRules: [{ faces: [1], maxRerolls: 1, source: "Halfling Luck" }],
+      fixedD20: { value: 18, source: "Portent" },
+    });
+  });
+
   it("serializes D20TestResult cleanly to JSON", async () => {
     const test = d20Test({ actorId: "a1" })
       .plus(4, "Dexterity")
       .plus(1, D4, "Guidance")
       .withFloor(10, "Reliable Talent");
-    const result = await new D20TestResolver(sequenceRng([7, 3])).resolve(test);
+    const result = (await new D20TestResolver(sequenceRng([7, 3])).resolve(test))
+      .rerollDie(0, { rng: sequenceRng([12]), source: "Heroic Inspiration" })
+      .replaceDie(0, 18, "Portent");
 
     expect(JSON.parse(JSON.stringify(result))).toEqual({
-      slots: [{ steps: [{ value: 7 }] }],
+      slots: [
+        {
+          steps: [
+            { value: 7 },
+            { value: 12, source: "Heroic Inspiration" },
+            { value: 18, source: "Portent" },
+          ],
+        },
+      ],
       selectionPolicy: { dieCount: 1 },
       floor: { minValue: 10, source: "Reliable Talent" },
       modifiers: [

@@ -160,4 +160,35 @@ describe("d20-test opposed interceptors end-to-end", () => {
       }),
     ).rejects.toThrow(TypeError);
   });
+
+  it("serializes SkippedOpposedOutcome cleanly to JSON", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([])).resolveOpposed(
+      d20Test("rogue"),
+      d20Test("guard"),
+      { interceptors: [{ beforeRoll: (e) => (e.canShortCircuit ? e.fail("Incapacitated") : undefined) }] },
+    );
+
+    expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      rolled: false,
+      isInitiatorPreRolled: false,
+      isOpponentPreRolled: false,
+      forced: { succeeded: false, source: "Incapacitated" },
+      initiator: {
+        context: "rogue",
+        modifiers: [],
+        advantageSources: [],
+        disadvantageSources: [],
+        floors: [],
+        rerollRules: [],
+      },
+      opponent: {
+        context: "guard",
+        modifiers: [],
+        advantageSources: [],
+        disadvantageSources: [],
+        floors: [],
+        rerollRules: [],
+      },
+    });
+  });
 });
