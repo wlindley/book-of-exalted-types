@@ -12,6 +12,7 @@ import {
   isStandardSkill,
   defaultAbilityOf,
   ProficiencyTier,
+  HalfProficiencyScope,
   Skills,
   skills,
   RawAbilityCheck,
@@ -41,18 +42,21 @@ Branded string union covering all 18 SRD 5.2.1 standard skills (space-separated 
 - `isStandardSkill(value: Skill): value is StandardSkill`: Type guard checking whether `value` is one of the 18 SRD 5.2.1 skills.
 - `defaultAbilityOf(value: StandardSkill): Ability`: Returns the SRD default `Ability` for a standard skill. Throws `RangeError` for an unknown runtime skill.
 
-### `ProficiencyTier` & `Skills`
+### `ProficiencyTier`, `HalfProficiencyScope`, & `Skills`
 Immutable, JSON-serializable proficiency and custom-skill configuration usable for both player characters and monsters.
 
-- `ProficiencyTier`: Closed string enum with `NONE` (`"none"`), `PROFICIENT` (`"proficient"`), and `EXPERTISE` (`"expertise"`).
+- `ProficiencyTier`: Closed string enum with `NONE` (`"none"`), `HALF` (`"half"`), `PROFICIENT` (`"proficient"`), and `EXPERTISE` (`"expertise"`).
+- `HalfProficiencyScope`: Closed string enum controlling default half proficiency: `NONE` (`"none"`), `SKILLS` (`"skills"`, SRD 5.2.1 Jack of All Trades), and `ALL_CHECKS` (`"all-checks"`, also applies to raw ability checks).
 - `skills()`: Returns an empty frozen `Skills` instance.
-- `new Skills(init?: SkillsInit)`: Constructs a deeply frozen `Skills` instance (`SkillsInit`: `{ readonly proficiencies?: readonly SkillProficiencyEntry[]; readonly customSkills?: readonly CustomSkillEntry[] }`). Throws `RangeError` for duplicate skills, invalid tiers/abilities, standard skills in `customSkills`, or empty skill names; omits `NONE` proficiency entries.
+- `new Skills(init?: SkillsInit)`: Constructs a deeply frozen `Skills` instance (`SkillsInit`: `{ readonly proficiencies?: readonly SkillProficiencyEntry[]; readonly customSkills?: readonly CustomSkillEntry[]; readonly defaultHalfProficiency?: HalfProficiencyScope }`). Throws `RangeError` for duplicate skills, invalid tiers/abilities/scopes, standard skills in `customSkills`, or empty skill names; omits `NONE` proficiency entries.
 - `skillSet.proficiencies: readonly SkillProficiencyEntry[]`: Frozen list of non-`NONE` `{ skill, tier }` entries.
 - `skillSet.customSkills: readonly CustomSkillEntry[]`: Frozen list of registered `{ skill, defaultAbility }` custom skill entries.
-- `skillSet.proficiency(target: Skill): ProficiencyTier`: Returns the proficiency tier for `target` (default `ProficiencyTier.NONE`). Throws `RangeError` for an empty skill name.
+- `skillSet.defaultHalfProficiency: HalfProficiencyScope`: Default half-proficiency scope (defaults to `HalfProficiencyScope.NONE`).
+- `skillSet.proficiency(target: Skill): ProficiencyTier`: Returns the effective proficiency tier for `target`: its explicit entry if set, otherwise `ProficiencyTier.HALF` when `defaultHalfProficiency` is not `NONE`, otherwise `ProficiencyTier.NONE`. Throws `RangeError` for an empty skill name.
 - `skillSet.defaultAbility(target: Skill): Ability | undefined`: Returns the SRD default `Ability` for a standard skill, the registered `defaultAbility` for a custom skill, or `undefined` if unregistered. Throws `RangeError` for an empty skill name.
-- `skillSet.withProficiency(target: Skill, tier: ProficiencyTier): Skills`: Returns a new `Skills` with `target` updated to `tier` (removing the entry on `NONE`), or returns the same frozen instance if unchanged. Throws `RangeError` for an empty skill name or unknown runtime tier.
+- `skillSet.withProficiency(target: Skill, tier: ProficiencyTier): Skills`: Updates or removes the explicit proficiency entry for `target` (setting `NONE` removes any explicit entry, falling back to `HALF` if `defaultHalfProficiency` is enabled), or returns the same frozen instance if the explicit entry is unchanged. Throws `RangeError` for an empty skill name or unknown runtime tier.
 - `skillSet.withCustomSkill(target: Skill, defaultAbility: Ability): Skills`: Registers or updates a custom skill's default `Ability` (preserving entry order, or returning the same frozen instance if unchanged). Throws `RangeError` if `target` is empty, a standard skill, or `defaultAbility` is invalid.
+- `skillSet.withDefaultHalfProficiency(scope?: HalfProficiencyScope): Skills`: Sets `defaultHalfProficiency` (defaults to `HalfProficiencyScope.SKILLS`), or returns the same frozen instance if unchanged. Throws `RangeError` for an unknown runtime scope.
 
 ### `AbilityCheck` & `AbilityCheckProfile`
 Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` into `D20Test<AbilityCheckContext>` specs for async resolution via `D20TestResolver`.
@@ -63,7 +67,7 @@ Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` 
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
 - `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier }`.
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
-- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, proficiency/expertise bonus, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
+- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise proficiency bonus, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
 
 ## Examples
 
@@ -72,6 +76,7 @@ import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/
 import { D20TestResolver } from "book-of-exalted-types/d20-test";
 import {
   AbilityCheckProfile,
+  HalfProficiencyScope,
   ProficiencyTier,
   Skill,
   abilityCheck,
@@ -91,11 +96,13 @@ const profile = new AbilityCheckProfile({
   skills: skills()
     .withCustomSkill(sailing, Ability.WIS)
     .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
-    .withProficiency(sailing, ProficiencyTier.PROFICIENT),
+    .withProficiency(sailing, ProficiencyTier.PROFICIENT)
+    .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS),
 });
 
 const stealth = profile.d20Test(skillCheck(Skill.STEALTH));
 const primalStealth = profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR));
+const athletics = profile.d20Test(skillCheck(Skill.ATHLETICS)); // receives half PB (+1)
 const initiative = profile.d20Test(abilityCheck(Ability.DEX));
 const sailTest = profile.d20Test(skillCheck(sailing)); // uses registered Ability.WIS
 
