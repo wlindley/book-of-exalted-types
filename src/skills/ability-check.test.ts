@@ -67,18 +67,21 @@ describe("AbilityCheck prompts", () => {
     });
   });
 
-  it("throws RangeError for unknown runtime abilities on checks", () => {
+  it("throws RangeError for unknown runtime abilities or empty skill names", () => {
     expect(() => abilityCheck("luck" as Ability)).toThrow(RangeError);
-    expect(() => skillCheck(Skill.STEALTH, "luck" as Ability)).toThrow(RangeError);
+    expect(() => skillCheck(Skill.STEALTH, "toString" as Ability)).toThrow(RangeError);
+    expect(() => skillCheck("" as Skill)).toThrow(RangeError);
   });
 });
 
 describe("AbilityCheckProfile", () => {
-  it("resolves a raw ability check asynchronously through D20TestResolver", async () => {
+  it("resolves a raw ability check asynchronously with frozen context omitting skill", async () => {
     const profile = makeProfile([10, 16, 10, 10, 10, 10], 3);
     const result = await resolver([11]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(14);
+    expect(Object.isFrozen(result.context)).toBe(true);
+    expect("skill" in result.context).toBe(false);
     expect(result.context).toEqual({
       kind: "ability-check",
       ability: Ability.DEX,
@@ -104,6 +107,16 @@ describe("AbilityCheckProfile", () => {
     expect(history.context.proficiencyTier).toBe(ProficiencyTier.EXPERTISE);
   });
 
+  it("handles negative modifiers and omits zero ability or proficiency bonuses", async () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+    const zeroProfile = makeProfile([10, 10, 10, 8, 10, 10], 0, trained);
+    const stealthTest = zeroProfile.d20Test(skillCheck(Skill.STEALTH));
+    const arcanaResult = await resolver([10]).resolve(zeroProfile.d20Test(skillCheck(Skill.ARCANA)));
+
+    expect(stealthTest.modifiers).toEqual([]);
+    expect(arcanaResult.total).toBe(9);
+  });
+
   it("overrides a skill check's default ability directly", async () => {
     const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
     const profile = makeProfile([18, 10, 10, 10, 10, 10], 3, trained);
@@ -124,14 +137,22 @@ describe("AbilityCheckProfile", () => {
     expect(() => profile.d20Test(skillCheck(sailing))).toThrow(RangeError);
   });
 
-  it("freezes and serializes AbilityCheckProfile cleanly to JSON", () => {
+  it("freezes and serializes AbilityCheckProfile and produced D20Test context cleanly to JSON", () => {
     const profile = makeProfile(
       [10, 18, 14, 12, 15, 8],
       3,
       skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT),
     );
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
 
     expect(Object.isFrozen(profile)).toBe(true);
+    expect(Object.isFrozen(test.context)).toBe(true);
+    expect(JSON.parse(JSON.stringify(test.context))).toEqual({
+      kind: "ability-check",
+      ability: "dexterity",
+      skill: "stealth",
+      proficiencyTier: "proficient",
+    });
     expect(JSON.parse(JSON.stringify(profile))).toEqual({
       abilities: {
         strength: 10, dexterity: 18, constitution: 14,
