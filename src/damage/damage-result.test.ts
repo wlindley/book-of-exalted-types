@@ -219,4 +219,21 @@ describe("DamageResult", () => {
     expect(empty.components).toEqual([]);
     expect(empty.total).toBe(0);
   });
+
+  it("serializes components and reductions cleanly to JSON", () => {
+    const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
+      .minus(2)
+      .roll(sequenceRng([5]));
+
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      components: [
+        {
+          type: "slashing",
+          tags: ["weapon"],
+          roll: { groups: [{ die: { sides: 8 }, rolls: [5], sign: 1 }], modifiers: [4] },
+        },
+      ],
+      reductions: [{ roll: { groups: [], modifiers: [2] } }],
+    });
+  });
 });

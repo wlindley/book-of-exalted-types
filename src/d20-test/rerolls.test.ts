@@ -146,4 +146,14 @@ describe("d20-test automatic and post-roll rerolls end-to-end", () => {
     expect(all.rawD20).toBeGreaterThanOrEqual(1);
     expect(all.rawD20).toBeLessThanOrEqual(20);
   });
+
+  it("serializes RerollFacesRule cleanly to JSON", () => {
+    const rule = new RerollFacesRule([1, 2], { maxRerolls: 2, source: "Halfling Luck" });
+
+    expect(JSON.parse(JSON.stringify(rule))).toEqual({
+      faces: [1, 2],
+      maxRerolls: 2,
+      source: "Halfling Luck",
+    });
+  });
 });

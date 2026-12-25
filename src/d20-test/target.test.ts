@@ -115,4 +115,34 @@ describe("d20-test target resolution end-to-end", () => {
       new D20TestResolver(sequenceRng([])).resolveAgainst(d20Test(), NaN),
     ).rejects.toThrow(RangeError);
   });
+
+  it("serializes RolledTargetOutcome cleanly to JSON", async () => {
+    const outcome = (
+      await new D20TestResolver(sequenceRng([12])).resolveAgainst(
+        d20Test({ actorId: "a1" }).plus(3, "Dexterity"),
+        15,
+      )
+    ).withOverride(false, "Silvery Barbs");
+
+    expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      rolled: true,
+      target: 15,
+      evaluator: {},
+      override: { succeeded: false, source: "Silvery Barbs" },
+      test: {
+        context: { actorId: "a1" },
+        modifiers: [{ value: 3, source: "Dexterity" }],
+        advantageSources: [],
+        disadvantageSources: [],
+        floors: [],
+        rerollRules: [],
+      },
+      result: {
+        slots: [{ steps: [{ value: 12 }] }],
+        selectionPolicy: { dieCount: 1 },
+        modifiers: [{ value: 3, source: "Dexterity" }],
+        context: { actorId: "a1" },
+      },
+    });
+  });
 });

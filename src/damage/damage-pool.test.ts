@@ -212,4 +212,19 @@ describe("DamagePool and damage()", () => {
 
     expect(withDice.doubleDice("spell")).toBe(withDice);
   });
+
+  it("serializes components and reductions cleanly to JSON", () => {
+    const pool = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] }).minus(2);
+
+    expect(JSON.parse(JSON.stringify(pool))).toEqual({
+      components: [
+        {
+          pool: { groups: [{ count: 1, die: { sides: 8 }, sign: 1 }], modifiers: [4] },
+          type: "slashing",
+          tags: ["weapon"],
+        },
+      ],
+      reductions: [{ pool: { groups: [], modifiers: [2] } }],
+    });
+  });
 });
