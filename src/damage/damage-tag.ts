@@ -7,7 +7,7 @@ export const STANDARD_DAMAGE_TAGS = Object.freeze([
   "magical",
   "silvered",
   "adamantine",
-  "sneak-attack",
+  "sneak attack",
 ] as const);
 
 export type StandardDamageTag = (typeof STANDARD_DAMAGE_TAGS)[number];

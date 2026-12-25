@@ -17,7 +17,7 @@ describe("DamageResult", () => {
 
   it("sums components by damage type while keeping components distinct", () => {
     const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
-      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak attack"] })
       .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
       .roll(sequenceRng([5, 3, 4, 6]));
 
@@ -34,7 +34,7 @@ describe("DamageResult", () => {
 
   it("sums negative and positive components of the same type before clamping", () => {
     const result = damage(dice(1, D4).minus(4), "slashing", { tags: ["weapon"] })
-      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak attack"] })
       .roll(sequenceRng([1, 3, 4]));
 
     expect(result.components[0]?.roll.total).toBe(-3);
@@ -45,7 +45,7 @@ describe("DamageResult", () => {
 
   it("clamps a negative damage type subtotal to zero without clamping components or reducing other types", () => {
     const result = damage(dice(1, D4).minus(6), "slashing", { tags: ["weapon"] })
-      .plus(dice(1, D4), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(1, D4), "slashing", { tags: ["sneak attack"] })
       .plus(dice(1, D6), "fire", { tags: ["weapon"] })
       .roll(sequenceRng([1, 2, 5]));
 
@@ -147,7 +147,7 @@ describe("DamageResult", () => {
 
   it("filters components by tag and drops roll-level reductions", () => {
     const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
-      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak attack"] })
       .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
       .minus(3)
       .roll(sequenceRng([5, 3, 4, 4]));
@@ -165,7 +165,7 @@ describe("DamageResult", () => {
 
   it("clamps per-type totals across only the filtered component subset", () => {
     const result = damage(dice(1, D4).minus(5), "slashing", { tags: ["weapon"] })
-      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak attack"] })
       .roll(sequenceRng([1, 4, 5]));
 
     const weaponOnly = result.filter("weapon");
