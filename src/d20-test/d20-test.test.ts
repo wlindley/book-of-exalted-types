@@ -46,11 +46,11 @@ describe("d20-test core end-to-end", () => {
     ]);
   });
 
-  it("rejects empty steps in D20RollSlot constructor", () => {
+  it("rejects a D20RollSlot constructed with no roll steps", () => {
     expect(() => new D20RollSlot([])).toThrow(RangeError);
   });
 
-  it("rejects empty slots in D20TestResult constructor", () => {
+  it("rejects a D20TestResult constructed with no D20RollSlot entries", () => {
     const policy: D20SelectionPolicy = { dieCount: 1, selectSlot: () => 0 };
     expect(
       () =>
