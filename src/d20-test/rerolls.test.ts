@@ -33,9 +33,9 @@ describe("d20-test automatic and post-roll rerolls end-to-end", () => {
   });
 
   it("prioritizes the selected slot when multiple slots match RerollFacesRule", async () => {
-    const test = d20Test()
-      .withDisadvantage("Prone")
-      .withRerollRule(new RerollFacesRule([1, 1, 2]));
+    const rule = new RerollFacesRule([1, 1, 2]);
+    expect(rule.faces).toEqual([1, 2]);
+    const test = d20Test().withDisadvantage("Prone").withRerollRule(rule);
     const result = await new D20TestResolver(sequenceRng([2, 1, 14])).resolve(test);
     expect(result.slots[0]?.value).toBe(2);
     expect(result.slots[1]?.initialValue).toBe(1);
@@ -57,6 +57,15 @@ describe("d20-test automatic and post-roll rerolls end-to-end", () => {
     const test = d20Test().withAdvantage().withRerollRule(new RerollFacesRule([1]));
     const result = await new D20TestResolver(sequenceRng([7, 14])).resolve(test);
     expect(result.rawD20).toBe(14);
+  });
+
+  it("deduplicates slot indices returned by a custom reroll rule", async () => {
+    const duplicateRule = { selectSlotsToReroll: () => [0, 0] };
+    const result = await new D20TestResolver(sequenceRng([3, 16])).resolve(
+      d20Test().withRerollRule(duplicateRule),
+    );
+    expect(result.slots[0]?.steps).toHaveLength(2);
+    expect(result.rawD20).toBe(16);
   });
 
   it("rejects RerollFacesRule with empty faces", () => {

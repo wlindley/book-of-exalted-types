@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { D4 } from "../dice/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20RollSlot,
   D20Test,
   D20TestResolver,
   D20TestResult,
+  DiceModifierSpec,
+  FlatModifierSpec,
   InitialD20Step,
   d20Test,
+  type D20SelectionPolicy,
 } from "./index.js";
 
 describe("d20-test core end-to-end", () => {
@@ -26,6 +30,38 @@ describe("d20-test core end-to-end", () => {
     expect(result.isNatural20).toBe(false);
     expect(result.total).toBe(14);
     expect(result.context).toBeUndefined();
+  });
+
+  it("exposes inspectable, JSON-serializable modifiers on D20Test", () => {
+    const test = d20Test({ actorId: "a1" })
+      .plus(4, "Dexterity")
+      .plus(1, D4, "Guidance");
+
+    expect(test.modifiers).toHaveLength(2);
+    expect(test.modifiers[0]).toBeInstanceOf(FlatModifierSpec);
+    expect(test.modifiers[1]).toBeInstanceOf(DiceModifierSpec);
+    expect(JSON.parse(JSON.stringify(test)).modifiers).toEqual([
+      { value: 4, source: "Dexterity" },
+      { count: 1, die: { sides: 4 }, sign: 1, source: "Guidance" },
+    ]);
+  });
+
+  it("rejects empty steps in D20RollSlot constructor", () => {
+    expect(() => new D20RollSlot([])).toThrow(RangeError);
+  });
+
+  it("rejects empty slots in D20TestResult constructor", () => {
+    const policy: D20SelectionPolicy = { dieCount: 1, selectSlot: () => 0 };
+    expect(
+      () =>
+        new D20TestResult({
+          slots: [],
+          selectionPolicy: policy,
+          floor: undefined,
+          modifiers: [],
+          context: undefined,
+        }),
+    ).toThrow(RangeError);
   });
 
   it("detects natural 1", async () => {
