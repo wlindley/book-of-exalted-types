@@ -4,11 +4,19 @@ import { assertAbility, defaultAbilityOf, isStandardSkill, skill, type Skill } f
 
 export enum ProficiencyTier {
   NONE = "none",
+  HALF = "half",
   PROFICIENT = "proficient",
   EXPERTISE = "expertise",
 }
 
+export enum HalfProficiencyScope {
+  NONE = "none",
+  SKILLS = "skills",
+  ALL_CHECKS = "all-checks",
+}
+
 const PROFICIENCY_TIERS: ReadonlySet<string> = new Set(Object.values(ProficiencyTier));
+const HALF_PROFICIENCY_SCOPES: ReadonlySet<string> = new Set(Object.values(HalfProficiencyScope));
 
 export interface SkillProficiencyEntry {
   readonly skill: Skill;
@@ -23,6 +31,7 @@ export interface CustomSkillEntry {
 export interface SkillsInit {
   readonly proficiencies?: readonly SkillProficiencyEntry[];
   readonly customSkills?: readonly CustomSkillEntry[];
+  readonly defaultHalfProficiency?: HalfProficiencyScope;
 }
 
 function normalizeProficiencies(
@@ -72,17 +81,30 @@ function normalizeCustomSkills(
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
+  readonly defaultHalfProficiency: HalfProficiencyScope;
 
   constructor(init: SkillsInit = {}) {
+    const scope =
+      init.defaultHalfProficiency !== undefined
+        ? init.defaultHalfProficiency
+        : HalfProficiencyScope.NONE;
+    assertOneOf(scope, HALF_PROFICIENCY_SCOPES, "half proficiency scope");
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
+    this.defaultHalfProficiency = scope;
     Object.freeze(this);
   }
 
   proficiency(target: Skill): ProficiencyTier {
     const id = skill(target);
     const entry = this.proficiencies.find((item) => item.skill === id);
-    return entry?.tier ?? ProficiencyTier.NONE;
+    if (entry !== undefined) {
+      return entry.tier;
+    }
+    return this.defaultHalfProficiency === HalfProficiencyScope.SKILLS ||
+      this.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
+      ? ProficiencyTier.HALF
+      : ProficiencyTier.NONE;
   }
 
   defaultAbility(target: Skill): Ability | undefined {
@@ -96,14 +118,14 @@ export class Skills {
   withProficiency(target: Skill, tier: ProficiencyTier): Skills {
     const id = skill(target);
     assertOneOf(tier, PROFICIENCY_TIERS, "proficiency tier");
-    if (this.proficiency(id) === tier) {
+    const existing = this.proficiencies.find((item) => item.skill === id);
+    if ((existing?.tier ?? ProficiencyTier.NONE) === tier) {
       return this;
     }
-    const exists = this.proficiencies.some((item) => item.skill === id);
     const next =
       tier === ProficiencyTier.NONE
         ? this.proficiencies.filter((item) => item.skill !== id)
-        : exists
+        : existing
           ? this.proficiencies.map((item) => (item.skill === id ? { skill: id, tier } : item))
           : [...this.proficiencies, { skill: id, tier }];
     return this.#with({ proficiencies: next });
@@ -121,10 +143,19 @@ export class Skills {
     return this.#with({ customSkills: next });
   }
 
+  withDefaultHalfProficiency(scope: HalfProficiencyScope = HalfProficiencyScope.SKILLS): Skills {
+    assertOneOf(scope, HALF_PROFICIENCY_SCOPES, "half proficiency scope");
+    if (this.defaultHalfProficiency === scope) {
+      return this;
+    }
+    return this.#with({ defaultHalfProficiency: scope });
+  }
+
   #with(patch: Partial<SkillsInit>): Skills {
     return new Skills({
       proficiencies: patch.proficiencies ?? this.proficiencies,
       customSkills: patch.customSkills ?? this.customSkills,
+      defaultHalfProficiency: patch.defaultHalfProficiency ?? this.defaultHalfProficiency,
     });
   }
 }
