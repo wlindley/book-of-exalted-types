@@ -18,6 +18,7 @@ import {
   dice,
   RollResult,
   SystemRandom,
+  type DiceGroup,
   type DiceGroupResult,
   type RandomGenerator,
 } from "book-of-exalted-types/dice";
@@ -30,19 +31,22 @@ Immutable value object representing a die with a positive safe-integer face coun
 
 - `new Die(sides: number)`: Creates a die with `sides` faces. Throws `RangeError` if `sides` is not a positive safe integer.
 - `die.sides: number`: Number of faces on the die.
-- `die.roll(rng?: RandomGenerator): number`: Rolls the die using `rng` (defaults to `SystemRandom`) and returns an integer in `[1, sides]`. Throws `RangeError` if `rng` returns a value outside `[1, sides]`.
+- `die.roll(rng?: RandomGenerator): number`: Rolls the die using `rng` (defaults to `SystemRandom`) and returns an integer in `[1, sides]`. Throws `RangeError` if `rng` returns a value that is not a safe integer in `[1, sides]`.
 
 ### Standard Polyhedral Constants
 Pre-constructed `Die` instances for standard D&D dice: `D4`, `D6`, `D8`, `D10`, `D12`, `D20`, `D100`.
 
 ### `dice()` & `DicePool`
-Immutable fluent builder for rolling groups of dice, mixed dice, and static modifiers.
+Immutable, serializable fluent builder for rolling groups of dice, mixed dice, and static modifiers.
 
 - `dice()` / `dice(count: number, die: Die)`: Creates an empty `DicePool` or one initialized with `count` dice. `count === 0` is a no-op; negative or non-safe-integer `count` throws `RangeError`.
-- `pool.plus(count: number, die: Die): DicePool`: Returns a new pool with `count` dice added (`0` is a no-op).
-- `pool.plus(modifier: number): DicePool`: Returns a new pool with a static integer modifier added (positive or negative; `0` is a no-op).
+- `new DicePool(groups?: readonly DiceGroup[], modifiers?: readonly number[])`: Directly constructs a frozen `DicePool` from `{ count, die, sign }` groups (`count >= 1`) and safe-integer modifiers.
+- `pool.groups: readonly DiceGroup[]`: Frozen list of `{ count, die, sign }` dice groups in insertion order.
+- `pool.modifiers: readonly number[]`: Frozen list of static integer modifiers in insertion order.
+- `pool.plus(count: number, die: Die): DicePool`: Returns a new pool with `count` dice added (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
+- `pool.plus(modifier: number): DicePool`: Returns a new pool with a static integer modifier added (positive or negative; `0` is a no-op; non-safe-integer throws `RangeError`).
 - `pool.minus(count: number, die: Die): DicePool`: Returns a new pool with `count` dice subtracted (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
-- `pool.minus(modifier: number): DicePool`: Returns a new pool with a static integer modifier subtracted (`0` is a no-op).
+- `pool.minus(modifier: number): DicePool`: Returns a new pool with a static integer modifier subtracted (`0` is a no-op; non-safe-integer throws `RangeError`).
 - `pool.doubleDice(): DicePool`: Returns a new pool with each positive dice group's count doubled, leaving subtracted dice and flat modifiers untouched. Throws `RangeError` if a doubled count exceeds `Number.MAX_SAFE_INTEGER`.
 - `pool.roll(rng?: RandomGenerator): RollResult`: Evaluates all dice and modifiers using `rng` (defaults to `SystemRandom`). Empty pools return `total === 0`.
 

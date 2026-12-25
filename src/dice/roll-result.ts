@@ -37,7 +37,7 @@ export class RollResult {
     for (const group of this.groups) {
       total += group.sign * sum(group.rolls);
     }
-    return total + 0;
+    return total;
   }
 
   get modifierTotal(): number {

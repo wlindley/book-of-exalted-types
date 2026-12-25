@@ -1,34 +1,74 @@
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { Die } from "./die.js";
 import { defaultRandom, type RandomGenerator } from "./random.js";
 import { RollResult, type DiceGroupResult } from "./roll-result.js";
-import { DiceGroupTerm, ModifierTerm, type RollTerm } from "./roll-term.js";
 
-function assertNonNegativeSafeInteger(value: number, name: string): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new RangeError(`${name} must be a non-negative safe integer, received ${value}`);
-  }
+export interface DiceGroup {
+  readonly count: number;
+  readonly die: Die;
+  readonly sign: 1 | -1;
 }
 
-function assertSafeInteger(value: number, name: string): void {
-  if (!Number.isSafeInteger(value)) {
-    throw new RangeError(`${name} must be a safe integer, received ${value}`);
+function freezeGroup(group: DiceGroup): DiceGroup {
+  assertSafeIntegerAtLeast(group.count, 1, "count");
+  return Object.freeze({
+    count: group.count,
+    die: group.die,
+    sign: group.sign,
+  });
+}
+
+function validateModifier(modifier: number): number {
+  assertSafeInteger(modifier, "modifier");
+  return modifier + 0;
+}
+
+function doubleGroup(group: DiceGroup): DiceGroup {
+  if (group.sign < 0) {
+    return group;
   }
+  const doubled = group.count * 2;
+  if (!Number.isSafeInteger(doubled)) {
+    throw new RangeError(`doubled count must be a safe integer, received ${doubled}`);
+  }
+  return Object.freeze({ count: doubled, die: group.die, sign: 1 });
+}
+
+function rollGroup(group: DiceGroup, rng: RandomGenerator): DiceGroupResult {
+  const rolls: number[] = [];
+  for (let i = 0; i < group.count; i++) {
+    rolls.push(group.die.roll(rng));
+  }
+  return { die: group.die, rolls, sign: group.sign };
 }
 
 export class DicePool {
-  readonly #terms: readonly RollTerm[];
+  readonly groups: readonly DiceGroup[];
+  readonly modifiers: readonly number[];
 
-  constructor(terms: readonly RollTerm[] = []) {
-    this.#terms = Object.freeze([...terms]);
+  constructor(
+    groups: readonly DiceGroup[] = [],
+    modifiers: readonly number[] = [],
+  ) {
+    this.groups = Object.freeze(groups.map(freezeGroup));
+    this.modifiers = Object.freeze(modifiers.map(validateModifier));
     Object.freeze(this);
   }
 
   #addDice(count: number, die: Die, sign: 1 | -1): DicePool {
-    assertNonNegativeSafeInteger(count, "count");
+    assertSafeIntegerAtLeast(count, 0, "count");
     if (count === 0) {
       return this;
     }
-    return new DicePool([...this.#terms, new DiceGroupTerm(count, die, sign)]);
+    return new DicePool([...this.groups, { count, die, sign }], this.modifiers);
+  }
+
+  #addModifier(modifier: number, sign: 1 | -1): DicePool {
+    assertSafeInteger(modifier, "modifier");
+    if (modifier === 0) {
+      return this;
+    }
+    return new DicePool(this.groups, [...this.modifiers, sign * modifier]);
   }
 
   plus(modifier: number): DicePool;
@@ -37,11 +77,7 @@ export class DicePool {
     if (die !== undefined) {
       return this.#addDice(countOrModifier, die, 1);
     }
-    assertSafeInteger(countOrModifier, "modifier");
-    if (countOrModifier === 0) {
-      return this;
-    }
-    return new DicePool([...this.#terms, new ModifierTerm(countOrModifier + 0)]);
+    return this.#addModifier(countOrModifier, 1);
   }
 
   minus(modifier: number): DicePool;
@@ -50,37 +86,30 @@ export class DicePool {
     if (die !== undefined) {
       return this.#addDice(countOrModifier, die, -1);
     }
-    assertSafeInteger(countOrModifier, "modifier");
-    if (countOrModifier === 0) {
-      return this;
-    }
-    return this.plus(-countOrModifier);
+    return this.#addModifier(countOrModifier, -1);
   }
 
   doubleDice(): DicePool {
-    const doubled = this.#terms.map((term) => term.doubleDice());
-    if (doubled.every((term, index) => term === this.#terms[index])) {
+    const doubled = this.groups.map(doubleGroup);
+    if (doubled.every((group, index) => group === this.groups[index])) {
       return this;
     }
-    return new DicePool(doubled);
+    return new DicePool(doubled, this.modifiers);
   }
 
   roll(rng: RandomGenerator = defaultRandom): RollResult {
-    const groups: DiceGroupResult[] = [];
-    const modifiers: number[] = [];
-    for (const term of this.#terms) {
-      term.apply(rng, groups, modifiers);
-    }
-    return new RollResult(groups, modifiers);
+    const groups = this.groups.map((group) => rollGroup(group, rng));
+    return new RollResult(groups, this.modifiers);
   }
 }
+
+const EMPTY_DICE_POOL = new DicePool();
 
 export function dice(): DicePool;
 export function dice(count: number, die: Die): DicePool;
 export function dice(count?: number, die?: Die): DicePool {
-  const empty = new DicePool();
   if (count !== undefined && die !== undefined) {
-    return empty.plus(count, die);
+    return EMPTY_DICE_POOL.plus(count, die);
   }
-  return empty;
+  return EMPTY_DICE_POOL;
 }

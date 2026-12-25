@@ -1,12 +1,11 @@
+import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { defaultRandom, type RandomGenerator } from "./random.js";
 
 export class Die {
   readonly sides: number;
 
   constructor(sides: number) {
-    if (!Number.isSafeInteger(sides) || sides < 1) {
-      throw new RangeError(`Die sides must be a positive safe integer, received ${sides}`);
-    }
+    assertSafeIntegerAtLeast(sides, 1, "sides");
     this.sides = sides;
     Object.freeze(this);
   }

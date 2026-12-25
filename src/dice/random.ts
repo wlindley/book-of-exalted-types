@@ -1,11 +1,7 @@
+import { assertSafeInteger } from "../internal/validation.js";
+
 export interface RandomGenerator {
   nextInt(min: number, max: number): number;
-}
-
-function assertSafeInteger(value: number, name: string): void {
-  if (!Number.isSafeInteger(value)) {
-    throw new RangeError(`${name} must be a safe integer, received ${value}`);
-  }
 }
 
 export class SystemRandom implements RandomGenerator {
@@ -19,8 +15,7 @@ export class SystemRandom implements RandomGenerator {
     if (!Number.isSafeInteger(span)) {
       throw new RangeError(`range [${min}, ${max}] exceeds safe integer span`);
     }
-    const value = Math.floor(Math.random() * span) + min;
-    return value + 0;
+    return Math.floor(Math.random() * span) + min;
   }
 }
 
