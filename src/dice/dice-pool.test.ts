@@ -3,11 +3,39 @@ import { sequenceRng } from "../testing/sequence-rng.js";
 import { D4, D6, D8, Die, DicePool, dice } from "./index.js";
 
 describe("DicePool and dice()", () => {
-  it("returns a frozen DicePool instance", () => {
+  it("freezes the DicePool, its groups, and its modifiers", () => {
     const pool = dice(2, D6).plus(4);
 
     expect(pool).toBeInstanceOf(DicePool);
     expect(Object.isFrozen(pool)).toBe(true);
+    expect(Object.isFrozen(pool.groups)).toBe(true);
+    expect(Object.isFrozen(pool.groups[0])).toBe(true);
+    expect(Object.isFrozen(pool.modifiers)).toBe(true);
+  });
+
+  it("exposes inspectable, JSON-serializable groups and modifiers", () => {
+    const pool = dice(2, D6).minus(1, D4).plus(3);
+
+    expect(pool.groups).toEqual([
+      { count: 2, die: D6, sign: 1 },
+      { count: 1, die: D4, sign: -1 },
+    ]);
+    expect(pool.modifiers).toEqual([3]);
+    expect(JSON.parse(JSON.stringify(pool))).toEqual({
+      groups: [
+        { count: 2, die: { sides: 6 }, sign: 1 },
+        { count: 1, die: { sides: 4 }, sign: -1 },
+      ],
+      modifiers: [3],
+    });
+  });
+
+  it("rejects zero dice count on direct DicePool construction", () => {
+    expect(() => new DicePool([{ count: 0, die: D6, sign: 1 }])).toThrow(RangeError);
+  });
+
+  it("rejects non-integer modifier on direct DicePool construction", () => {
+    expect(() => new DicePool([], [1.5])).toThrow(RangeError);
   });
 
   it("rolls an empty pool to zero", () => {
@@ -98,25 +126,30 @@ describe("DicePool and dice()", () => {
     expect(result.total).toBe(8);
   });
 
-  it("treats zero dice count as a no-op", () => {
-    const result = dice(0, D6).plus(0, D8).roll(sequenceRng([]));
-
-    expect(result.groups).toEqual([]);
-    expect(result.total).toBe(0);
+  it("treats dice(0, die) as an empty pool", () => {
+    expect(dice(0, D6)).toBe(dice());
   });
 
-  it("treats zero subtracted dice count as a no-op", () => {
-    const result = dice().minus(0, D6).minus(-0, D8).roll(sequenceRng([]));
-
-    expect(result.groups).toEqual([]);
-    expect(result.total).toBe(0);
+  it("treats plus(0, die) as a no-op on a non-empty pool", () => {
+    const base = dice(1, D6).plus(2);
+    expect(base.plus(0, D8)).toBe(base);
   });
 
-  it("treats zero modifiers as a no-op", () => {
-    const result = dice().plus(0).plus(-0).minus(0).minus(-0).roll(sequenceRng([]));
+  it("treats minus(0, die) as a no-op on a non-empty pool", () => {
+    const base = dice(1, D6).plus(2);
+    expect(base.minus(0, D8)).toBe(base);
+  });
 
-    expect(result.modifiers).toEqual([]);
-    expect(result.total).toBe(0);
+  it("treats plus(0) as a no-op on a non-empty pool", () => {
+    const base = dice(1, D6).plus(2);
+    expect(base.plus(0)).toBe(base);
+    expect(base.plus(-0)).toBe(base);
+  });
+
+  it("treats minus(0) as a no-op on a non-empty pool", () => {
+    const base = dice(1, D6).plus(2);
+    expect(base.minus(0)).toBe(base);
+    expect(base.minus(-0)).toBe(base);
   });
 
   it("is immutable and reusable across multiple rolls", () => {
@@ -137,37 +170,37 @@ describe("DicePool and dice()", () => {
     expect(result.total).toBeLessThanOrEqual(13);
   });
 
-  it("throws when dice count is negative", () => {
+  it("throws when dice(count, die) count is negative", () => {
     expect(() => dice(-1, D6)).toThrow(RangeError);
-    expect(() => dice().plus(-1, D6)).toThrow(RangeError);
   });
 
-  it("throws when subtracted dice count is negative", () => {
-    expect(() => dice().minus(-1, D6)).toThrow(RangeError);
-  });
+  it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "throws when plus(%s, die) count is invalid",
+    (badCount) => {
+      expect(() => dice().plus(badCount, D6)).toThrow(RangeError);
+    },
+  );
 
-  it("throws when dice count is not a safe integer", () => {
-    expect(() => dice().plus(1.5, D6)).toThrow(RangeError);
-    expect(() => dice().plus(Number.NaN, D6)).toThrow(RangeError);
-    expect(() => dice().plus(Number.MAX_SAFE_INTEGER + 1, D6)).toThrow(RangeError);
-  });
+  it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "throws when minus(%s, die) count is invalid",
+    (badCount) => {
+      expect(() => dice().minus(badCount, D6)).toThrow(RangeError);
+    },
+  );
 
-  it("throws when subtracted dice count is not a safe integer", () => {
-    expect(() => dice().minus(1.5, D6)).toThrow(RangeError);
-    expect(() => dice().minus(Number.NaN, D6)).toThrow(RangeError);
-    expect(() => dice().minus(Number.MAX_SAFE_INTEGER + 1, D6)).toThrow(RangeError);
-  });
+  it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "throws when plus(%s) modifier is invalid",
+    (badModifier) => {
+      expect(() => dice().plus(badModifier)).toThrow(RangeError);
+    },
+  );
 
-  it("throws when plus modifier is not a safe integer", () => {
-    expect(() => dice().plus(1.5)).toThrow(RangeError);
-    expect(() => dice().plus(Number.NaN)).toThrow(RangeError);
-    expect(() => dice().plus(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-  });
-
-  it("throws when minus modifier is not a safe integer", () => {
-    expect(() => dice().minus(1.5)).toThrow(RangeError);
-    expect(() => dice().minus(Number.NaN)).toThrow(RangeError);
-  });
+  it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "throws when minus(%s) modifier is invalid",
+    (badModifier) => {
+      expect(() => dice().minus(badModifier)).toThrow(RangeError);
+    },
+  );
 
   it("doubles positive dice counts while leaving modifiers untouched", () => {
     const result = dice(1, D8)
@@ -222,26 +255,22 @@ describe("DicePool and dice()", () => {
     expect(result.total).toBe(14);
   });
 
-  it("leaves an empty pool unchanged when doubling", () => {
-    const result = dice().doubleDice().roll(sequenceRng([]));
+  it("returns the same instance when doubling an empty pool", () => {
+    const empty = dice();
 
-    expect(result.groups).toEqual([]);
-    expect(result.total).toBe(0);
+    expect(empty.doubleDice()).toBe(empty);
   });
 
-  it("leaves a modifier-only pool unchanged when doubling", () => {
-    const result = dice().plus(5).doubleDice().roll(sequenceRng([]));
+  it("returns the same instance when doubling a modifier-only pool", () => {
+    const pool = dice().plus(5);
 
-    expect(result.groups).toEqual([]);
-    expect(result.modifiers).toEqual([5]);
-    expect(result.total).toBe(5);
+    expect(pool.doubleDice()).toBe(pool);
   });
 
-  it("leaves a negative-dice-only pool unchanged when doubling", () => {
-    const result = dice().minus(1, D6).doubleDice().roll(sequenceRng([4]));
+  it("returns the same instance when doubling a negative-dice-only pool", () => {
+    const pool = dice().minus(1, D6);
 
-    expect(result.groups).toEqual([{ die: D6, rolls: [4], sign: -1 }]);
-    expect(result.total).toBe(-4);
+    expect(pool.doubleDice()).toBe(pool);
   });
 
   it("allows doubling the largest count whose double is a safe integer", () => {

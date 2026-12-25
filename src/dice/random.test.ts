@@ -31,17 +31,35 @@ describe("SystemRandom", () => {
     }
   });
 
-  it("throws when min is not a safe integer", () => {
+  it("throws when min is not an integer", () => {
     expect(() => rng.nextInt(1.5, 6)).toThrow(RangeError);
+  });
+
+  it("throws when min is NaN", () => {
     expect(() => rng.nextInt(Number.NaN, 6)).toThrow(RangeError);
+  });
+
+  it("throws when min is infinite", () => {
     expect(() => rng.nextInt(Number.NEGATIVE_INFINITY, 6)).toThrow(RangeError);
+  });
+
+  it("throws when min is below MIN_SAFE_INTEGER", () => {
     expect(() => rng.nextInt(Number.MIN_SAFE_INTEGER - 1, 6)).toThrow(RangeError);
   });
 
-  it("throws when max is not a safe integer", () => {
+  it("throws when max is not an integer", () => {
     expect(() => rng.nextInt(1, 6.5)).toThrow(RangeError);
+  });
+
+  it("throws when max is NaN", () => {
     expect(() => rng.nextInt(1, Number.NaN)).toThrow(RangeError);
+  });
+
+  it("throws when max is infinite", () => {
     expect(() => rng.nextInt(1, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it("throws when max exceeds MAX_SAFE_INTEGER", () => {
     expect(() => rng.nextInt(1, Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
 
@@ -50,6 +68,6 @@ describe("SystemRandom", () => {
   });
 
   it("throws when the range span exceeds safe integer precision", () => {
-    expect(() => rng.nextInt(-1, Number.MAX_SAFE_INTEGER)).toThrow(RangeError);
+    expect(() => rng.nextInt(0, Number.MAX_SAFE_INTEGER)).toThrow(RangeError);
   });
 });

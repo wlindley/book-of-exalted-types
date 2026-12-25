@@ -12,13 +12,13 @@ import {
 } from "./index.js";
 
 describe("Die", () => {
-  it("stores sides for arbitrary positive integers and freezes the instance", () => {
-    const d1 = new Die(1);
-    const d7 = new Die(7);
+  it("stores sides for arbitrary positive integers", () => {
+    expect(new Die(1).sides).toBe(1);
+    expect(new Die(7).sides).toBe(7);
+  });
 
-    expect(d1.sides).toBe(1);
-    expect(d7.sides).toBe(7);
-    expect(Object.isFrozen(d7)).toBe(true);
+  it("freezes Die instances", () => {
+    expect(Object.isFrozen(new Die(7))).toBe(true);
   });
 
   it("throws when sides is zero", () => {
