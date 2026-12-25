@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Ability } from "../abilities/index.js";
 import {
   ProficiencyTier,
   Skill,
@@ -76,8 +77,68 @@ describe("Skills", () => {
     expect(trained.withProficiency(Skill.ARCANA, ProficiencyTier.NONE)).toBe(trained);
   });
 
-  it("round-trips standard and custom skills cleanly through JSON serialization", () => {
+  it("returns SRD default ability for standard skills", () => {
+    expect(skills().defaultAbility(Skill.STEALTH)).toBe(Ability.DEX);
+  });
+
+  it("returns undefined default ability for unregistered custom skills", () => {
+    expect(skills().defaultAbility(skill("sailing"))).toBeUndefined();
+  });
+
+  it("registers a custom skill's default ability", () => {
+    const sailing = skill("Sailing");
+    const registered = skills().withCustomSkill(sailing, Ability.WIS);
+
+    expect(registered.defaultAbility(sailing)).toBe(Ability.WIS);
+  });
+
+  it("deeply freezes registered customSkills entries", () => {
+    const registered = skills().withCustomSkill(skill("sailing"), Ability.WIS);
+
+    expect(Object.isFrozen(registered)).toBe(true);
+    expect(Object.isFrozen(registered.customSkills)).toBe(true);
+    expect(Object.isFrozen(registered.customSkills[0])).toBe(true);
+  });
+
+  it("updates an existing custom skill default ability in place while preserving entry order", () => {
+    const sailing = skill("sailing");
+    const streetwise = skill("streetwise");
+    const updated = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withCustomSkill(streetwise, Ability.CHA)
+      .withCustomSkill(sailing, Ability.INT);
+
+    expect(updated.defaultAbility(sailing)).toBe(Ability.INT);
+    expect(updated.customSkills.map((e) => e.skill)).toEqual([sailing, streetwise]);
+  });
+
+  it("returns the same frozen instance when re-registering the same custom skill ability", () => {
+    const sailing = skill("sailing");
+    const registered = skills().withCustomSkill(sailing, Ability.WIS);
+
+    expect(registered.withCustomSkill(sailing, Ability.WIS)).toBe(registered);
+  });
+
+  it("preserves proficiencies across withCustomSkill updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withCustomSkill(skill("sailing"), Ability.WIS);
+
+    expect(updated.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.EXPERTISE);
+  });
+
+  it("preserves customSkills across withProficiency updates", () => {
+    const sailing = skill("sailing");
+    const updated = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(updated.defaultAbility(sailing)).toBe(Ability.WIS);
+  });
+
+  it("round-trips proficiencies and customSkills cleanly through JSON serialization", () => {
     const original = skills()
+      .withCustomSkill(skill("sailing"), Ability.WIS)
       .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
       .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT);
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
@@ -86,6 +147,7 @@ describe("Skills", () => {
         { skill: "stealth", tier: "expertise" },
         { skill: "tostring", tier: "proficient" },
       ],
+      customSkills: [{ skill: "sailing", defaultAbility: "wisdom" }],
     });
     expect(new Skills(parsed)).toEqual(original);
   });
@@ -99,6 +161,25 @@ describe("Skills", () => {
         ],
       }),
     ).toThrow(RangeError);
+  });
+
+  it("throws RangeError on duplicate customSkills in constructor", () => {
+    expect(() =>
+      new Skills({
+        customSkills: [
+          { skill: skill("sailing"), defaultAbility: Ability.WIS },
+          { skill: " Sailing " as Skill, defaultAbility: Ability.INT },
+        ],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when registering a standard skill via withCustomSkill", () => {
+    expect(() => skills().withCustomSkill(Skill.STEALTH, Ability.STR)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when registering a custom skill with an unknown runtime ability", () => {
+    expect(() => skills().withCustomSkill(skill("sailing"), "luck" as Ability)).toThrow(RangeError);
   });
 
   it("throws RangeError on invalid proficiency tier", () => {

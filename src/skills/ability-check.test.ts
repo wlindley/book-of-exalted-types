@@ -203,7 +203,10 @@ describe("AbilityCheckProfile", () => {
         intelligence: 12, wisdom: 15, charisma: 8,
       },
       proficiencyBonus: { value: 3 },
-      skills: { proficiencies: [{ skill: "stealth", tier: "proficient" }] },
+      skills: {
+        proficiencies: [{ skill: "stealth", tier: "proficient" }],
+        customSkills: [],
+      },
     });
   });
 });

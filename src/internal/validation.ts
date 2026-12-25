@@ -15,3 +15,13 @@ export function assertSafeIntegerAtLeast(
     );
   }
 }
+
+export function assertOneOf<T extends string>(
+  value: T,
+  allowed: ReadonlySet<string>,
+  label: string,
+): void {
+  if (!allowed.has(value)) {
+    throw new RangeError(`Unknown ${label}: ${String(value)}`);
+  }
+}
