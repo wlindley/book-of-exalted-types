@@ -1,20 +1,7 @@
-import {
-  ALL_ABILITIES,
-  Ability,
-  type AbilityScores,
-  type ProficiencyBonus,
-} from "../abilities/index.js";
+import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
-import { defaultAbilityOf, isStandardSkill, skill, type Skill } from "./skill.js";
+import { assertAbility, skill, type Skill } from "./skill.js";
 import { ProficiencyTier, type Skills } from "./skills.js";
-
-const ABILITY_SET: ReadonlySet<string> = new Set(ALL_ABILITIES);
-
-function assertAbility(value: Ability): void {
-  if (!ABILITY_SET.has(value)) {
-    throw new RangeError(`Unknown ability: ${String(value)}`);
-  }
-}
 
 export class RawAbilityCheck {
   readonly kind = "ability" as const;
@@ -65,15 +52,16 @@ export interface AbilityCheckSubject {
   readonly skills: Skills;
 }
 
-function resolveSkillAbility(target: Skill, override?: Ability): Ability {
+function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability): Ability {
   if (override !== undefined) {
     assertAbility(override);
     return override;
   }
-  if (isStandardSkill(target)) {
-    return defaultAbilityOf(target);
+  const resolved = skillSet.defaultAbility(target);
+  if (resolved !== undefined) {
+    return resolved;
   }
-  throw new RangeError(`No default ability for custom skill: ${target}`);
+  throw new RangeError(`No default ability registered for custom skill: ${target}`);
 }
 
 export class AbilityCheckProfile implements AbilityCheckSubject {
@@ -93,7 +81,7 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
     let context: AbilityCheckContext;
     if (check.kind === "skill") {
       const normalizedSkill = skill(check.skill);
-      ability = resolveSkillAbility(normalizedSkill, check.ability);
+      ability = resolveSkillAbility(normalizedSkill, this.skills, check.ability);
       context = Object.freeze({
         kind: "ability-check",
         ability,
