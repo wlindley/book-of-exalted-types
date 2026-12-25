@@ -53,13 +53,13 @@ Immutable, JSON-serializable proficiency configuration usable for both player ch
 ### `AbilityCheck` & `AbilityCheckProfile`
 Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` into `D20Test<AbilityCheckContext>` specs for async resolution via `D20TestResolver`.
 
-- `abilityCheck(ability: Ability): RawAbilityCheck`: Creates a frozen raw ability check (`kind: "ability"`). Throws `RangeError` for an unknown runtime ability.
-- `skillCheck(target: Skill, ability?: Ability): SkillCheck`: Creates a frozen skill check (`kind: "skill"`) using `target`'s default ability unless `ability` overrides it directly. Throws `RangeError` for an empty skill name or unknown runtime ability.
+- `new RawAbilityCheck(ability: Ability)` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`). Throws `RangeError` for an unknown runtime ability.
+- `new SkillCheck(target: Skill, ability?: Ability)` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override). Throws `RangeError` for an empty skill name or unknown runtime ability.
 - `AbilityCheck`: Discriminated union `RawAbilityCheck | SkillCheck`.
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
-- `AbilityCheckContext`: Serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier }`.
+- `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier }`.
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
-- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, proficiency/expertise bonus, and structured context. Throws `RangeError` if a custom skill has no registered default ability and no explicit `ability`.
+- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, proficiency/expertise bonus, and frozen structured context. Throws `RangeError` if a custom skill has no default ability and no explicit `ability`.
 
 ## Examples
 

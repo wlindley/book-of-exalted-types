@@ -65,17 +65,15 @@ export interface AbilityCheckSubject {
   readonly skills: Skills;
 }
 
-function resolveAbility(check: AbilityCheck): Ability {
-  if (check.kind === "ability") {
-    return check.ability;
+function resolveSkillAbility(target: Skill, override?: Ability): Ability {
+  if (override !== undefined) {
+    assertAbility(override);
+    return override;
   }
-  if (check.ability !== undefined) {
-    return check.ability;
+  if (isStandardSkill(target)) {
+    return defaultAbilityOf(target);
   }
-  if (isStandardSkill(check.skill)) {
-    return defaultAbilityOf(check.skill);
-  }
-  throw new RangeError(`No default ability registered for custom skill: ${check.skill}`);
+  throw new RangeError(`No default ability for custom skill: ${target}`);
 }
 
 export class AbilityCheckProfile implements AbilityCheckSubject {
@@ -91,17 +89,30 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   }
 
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
-    const ability = resolveAbility(check);
-    const tier =
-      check.kind === "skill" ? this.skills.proficiency(check.skill) : ProficiencyTier.NONE;
-    const context: AbilityCheckContext =
-      check.kind === "skill"
-        ? { kind: "ability-check", ability, skill: check.skill, proficiencyTier: tier }
-        : { kind: "ability-check", ability, proficiencyTier: tier };
+    let ability: Ability;
+    let context: AbilityCheckContext;
+    if (check.kind === "skill") {
+      const normalizedSkill = skill(check.skill);
+      ability = resolveSkillAbility(normalizedSkill, check.ability);
+      context = Object.freeze({
+        kind: "ability-check",
+        ability,
+        skill: normalizedSkill,
+        proficiencyTier: this.skills.proficiency(normalizedSkill),
+      });
+    } else {
+      assertAbility(check.ability);
+      ability = check.ability;
+      context = Object.freeze({
+        kind: "ability-check",
+        ability,
+        proficiencyTier: ProficiencyTier.NONE,
+      });
+    }
     let test = d20Test(context).plus(this.abilities.modifier(ability), ability);
-    if (tier === ProficiencyTier.PROFICIENT) {
+    if (context.proficiencyTier === ProficiencyTier.PROFICIENT) {
       test = test.plus(this.proficiencyBonus.value, "Proficiency");
-    } else if (tier === ProficiencyTier.EXPERTISE) {
+    } else if (context.proficiencyTier === ProficiencyTier.EXPERTISE) {
       test = test.plus(this.proficiencyBonus.doubled, "Expertise");
     }
     return test;
