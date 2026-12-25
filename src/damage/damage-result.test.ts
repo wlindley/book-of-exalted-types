@@ -77,7 +77,7 @@ describe("DamageResult", () => {
 
   it("freezes the result, components, tags, and reductions", () => {
     const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
-      .reduce(2)
+      .minus(2)
       .roll(sequenceRng([7]));
 
     expect(Object.isFrozen(result)).toBe(true);
@@ -101,8 +101,8 @@ describe("DamageResult", () => {
   it("applies combined roll-level reductions separately from per-type totals", () => {
     const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
       .plus(dice(1, D6), "fire", { tags: ["weapon"] })
-      .reduce(dice(1, D4))
-      .reduce(2)
+      .minus(dice(1, D4))
+      .minus(2)
       .roll(sequenceRng([6, 5, 4]));
 
     expect(result.totalOf("slashing")).toBe(6);
@@ -113,7 +113,7 @@ describe("DamageResult", () => {
 
   it("floors grand total at zero when reductions exceed component damage", () => {
     const result = damage(dice(1, D6), "piercing")
-      .reduce(10)
+      .minus(10)
       .roll(sequenceRng([4]));
 
     expect(result.reductionTotal).toBe(10);
@@ -122,8 +122,8 @@ describe("DamageResult", () => {
 
   it("floors combined negative roll-level reductions at zero", () => {
     const result = damage(dice(1, D8), "slashing")
-      .reduce(dice(1, D4).minus(5))
-      .reduce(2)
+      .minus(dice(1, D4).minus(5))
+      .minus(2)
       .roll(sequenceRng([6, 1]));
 
     expect(result.reductions[0]?.roll.total).toBe(-4);
@@ -134,8 +134,8 @@ describe("DamageResult", () => {
 
   it("lets a negative reduction roll offset another reduction before flooring", () => {
     const result = damage(dice(1, D8), "slashing")
-      .reduce(dice(1, D4).minus(3))
-      .reduce(5)
+      .minus(dice(1, D4).minus(3))
+      .minus(5)
       .roll(sequenceRng([6, 1]));
 
     expect(result.reductions[0]?.roll.total).toBe(-2);
@@ -148,7 +148,7 @@ describe("DamageResult", () => {
     const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
       .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
       .plus(dice(1, D6), "fire", { tags: ["weapon", "magical"] })
-      .reduce(3)
+      .minus(3)
       .roll(sequenceRng([5, 3, 4, 4]));
 
     const weaponOnly = result.filter("weapon");
@@ -187,7 +187,7 @@ describe("DamageResult", () => {
 
   it("drops reductions even when all components match the filter", () => {
     const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
-      .reduce(3)
+      .minus(3)
       .roll(sequenceRng([8]));
 
     const filtered = result.filter("weapon");

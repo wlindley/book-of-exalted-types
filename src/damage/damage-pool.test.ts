@@ -96,8 +96,8 @@ describe("DamagePool and damage()", () => {
 
   it("applies flat and DicePool roll-level reductions in order", () => {
     const pool = damage(dice(2, D6), "fire")
-      .reduce(dice(1, D8).plus(2))
-      .reduce(3);
+      .minus(dice(1, D8).plus(2))
+      .minus(3);
     const result = pool.roll(sequenceRng([5, 6, 4]));
 
     expect(Object.isFrozen(pool.reductions)).toBe(true);
@@ -108,8 +108,8 @@ describe("DamagePool and damage()", () => {
   });
 
   it("combines reductions when merging two DamagePools", () => {
-    const base = damage(dice(1, D8).plus(3), "slashing").reduce(2);
-    const extraReduction = damage().reduce(dice(1, D4));
+    const base = damage(dice(1, D8).plus(3), "slashing").minus(2);
+    const extraReduction = damage().minus(dice(1, D4));
     const result = base.plus(extraReduction).roll(sequenceRng([5, 3]));
 
     expect(result.totalOf("slashing")).toBe(8);
@@ -120,13 +120,13 @@ describe("DamagePool and damage()", () => {
   it("treats zero flat reduction as a no-op", () => {
     const base = damage(dice(1, D6), "fire");
 
-    expect(base.reduce(0)).toBe(base);
-    expect(base.reduce(-0)).toBe(base);
+    expect(base.minus(0)).toBe(base);
+    expect(base.minus(-0)).toBe(base);
   });
 
   it("keeps empty DicePool reductions as zero-total entries", () => {
     const result = damage(dice(1, D6), "fire")
-      .reduce(dice())
+      .minus(dice())
       .roll(sequenceRng([4]));
 
     expect(result.reductions).toHaveLength(1);
@@ -135,21 +135,21 @@ describe("DamagePool and damage()", () => {
   });
 
   it("throws RangeError when flat reduction is negative", () => {
-    expect(() => damage(dice(1, D6), "fire").reduce(-1)).toThrow(RangeError);
+    expect(() => damage(dice(1, D6), "fire").minus(-1)).toThrow(RangeError);
   });
 
   it("throws RangeError when flat reduction is not a safe integer", () => {
-    expect(() => damage(dice(1, D6), "fire").reduce(1.5)).toThrow(RangeError);
-    expect(() => damage(dice(1, D6), "fire").reduce(Number.NaN)).toThrow(RangeError);
+    expect(() => damage(dice(1, D6), "fire").minus(1.5)).toThrow(RangeError);
+    expect(() => damage(dice(1, D6), "fire").minus(Number.NaN)).toThrow(RangeError);
     expect(() =>
-      damage(dice(1, D6), "fire").reduce(Number.MAX_SAFE_INTEGER + 1),
+      damage(dice(1, D6), "fire").minus(Number.MAX_SAFE_INTEGER + 1),
     ).toThrow(RangeError);
   });
 
   it("doubles positive dice across all components without doubling modifiers or reductions", () => {
     const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
       .plus(dice(1, D6), "fire", { tags: ["magical"] })
-      .reduce(dice(1, D4))
+      .minus(dice(1, D4))
       .doubleDice()
       .roll(sequenceRng([5, 7, 3, 4, 2]));
 
