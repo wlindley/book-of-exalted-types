@@ -1,4 +1,4 @@
-import { normalizeName } from "./normalize.js";
+import { normalizeName } from "../internal/normalize.js";
 
 export const STANDARD_DAMAGE_TAGS = Object.freeze([
   "weapon",
