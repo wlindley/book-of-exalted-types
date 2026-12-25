@@ -92,4 +92,11 @@ describe("Die", () => {
     expect(D20.sides).toBe(20);
     expect(D100.sides).toBe(100);
   });
+
+  it("round-trips cleanly through JSON serialization", () => {
+    const original = new Die(12);
+    const parsed = JSON.parse(JSON.stringify(original)) as { sides: number };
+    expect(parsed).toEqual({ sides: 12 });
+    expect(new Die(parsed.sides)).toEqual(original);
+  });
 });

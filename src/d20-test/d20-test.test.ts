@@ -99,4 +99,23 @@ describe("d20-test core end-to-end", () => {
     expect(result.rawD20).toBeGreaterThanOrEqual(1);
     expect(result.rawD20).toBeLessThanOrEqual(20);
   });
+
+  it("serializes D20TestResult cleanly to JSON", async () => {
+    const test = d20Test({ actorId: "a1" })
+      .plus(4, "Dexterity")
+      .plus(1, D4, "Guidance")
+      .withFloor(10, "Reliable Talent");
+    const result = await new D20TestResolver(sequenceRng([7, 3])).resolve(test);
+
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      slots: [{ steps: [{ value: 7 }] }],
+      selectionPolicy: { dieCount: 1 },
+      floor: { minValue: 10, source: "Reliable Talent" },
+      modifiers: [
+        { value: 4, source: "Dexterity" },
+        { die: { sides: 4 }, rolls: [3], sign: 1, source: "Guidance" },
+      ],
+      context: { actorId: "a1" },
+    });
+  });
 });

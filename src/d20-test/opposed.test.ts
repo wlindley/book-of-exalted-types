@@ -87,4 +87,29 @@ describe("d20-test opposed resolution end-to-end", () => {
     });
     expect(outcome.succeeded).toBe(true);
   });
+
+  it("serializes RolledOpposedOutcome cleanly to JSON", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([14, 10])).resolveOpposed(
+      d20Test({ actorId: "rogue" }).plus(4, "Stealth"),
+      d20Test({ actorId: "guard" }).plus(2, "Perception"),
+    );
+
+    expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      rolled: true,
+      isInitiatorPreRolled: false,
+      isOpponentPreRolled: false,
+      initiator: {
+        slots: [{ steps: [{ value: 14 }] }],
+        selectionPolicy: { dieCount: 1 },
+        modifiers: [{ value: 4, source: "Stealth" }],
+        context: { actorId: "rogue" },
+      },
+      opponent: {
+        slots: [{ steps: [{ value: 10 }] }],
+        selectionPolicy: { dieCount: 1 },
+        modifiers: [{ value: 2, source: "Perception" }],
+        context: { actorId: "guard" },
+      },
+    });
+  });
 });

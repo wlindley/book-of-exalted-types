@@ -53,4 +53,13 @@ describe("RollResult", () => {
     expect(Object.isFrozen(result.groups[0]?.rolls)).toBe(true);
     expect(Object.isFrozen(result.modifiers)).toBe(true);
   });
+
+  it("serializes groups and modifiers cleanly to JSON", () => {
+    const result = dice(2, D6).plus(3).roll(sequenceRng([2, 5]));
+
+    expect(JSON.parse(JSON.stringify(result))).toEqual({
+      groups: [{ die: { sides: 6 }, rolls: [2, 5], sign: 1 }],
+      modifiers: [3],
+    });
+  });
 });
