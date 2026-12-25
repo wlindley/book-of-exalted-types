@@ -8,6 +8,7 @@ export {
   type StandardSkill,
 } from "./skill.js";
 export {
+  HalfProficiencyScope,
   ProficiencyTier,
   Skills,
   skills,

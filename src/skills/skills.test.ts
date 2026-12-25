@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
 import {
+  HalfProficiencyScope,
   ProficiencyTier,
   Skill,
   Skills,
@@ -136,11 +137,82 @@ describe("Skills", () => {
     expect(updated.defaultAbility(sailing)).toBe(Ability.WIS);
   });
 
-  it("round-trips proficiencies and customSkills cleanly through JSON serialization", () => {
+  it("defaults defaultHalfProficiency to NONE", () => {
+    expect(skills().defaultHalfProficiency).toBe(HalfProficiencyScope.NONE);
+  });
+
+  it("sets per-skill half proficiency via ProficiencyTier.HALF", () => {
+    const trained = skills().withProficiency(Skill.ATHLETICS, ProficiencyTier.HALF);
+
+    expect(trained.proficiency(Skill.ATHLETICS)).toBe(ProficiencyTier.HALF);
+  });
+
+  it("defaults withDefaultHalfProficiency with no argument to SKILLS", () => {
+    expect(skills().withDefaultHalfProficiency().defaultHalfProficiency).toBe(
+      HalfProficiencyScope.SKILLS,
+    );
+  });
+
+  it("applies default half proficiency to unproficient skills without downgrading higher tiers", () => {
+    const bard = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+
+    expect(bard.proficiency(Skill.ATHLETICS)).toBe(ProficiencyTier.HALF);
+    expect(bard.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.PROFICIENT);
+    expect(bard.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.EXPERTISE);
+  });
+
+  it("returns the same frozen instance when setting defaultHalfProficiency to its current scope", () => {
+    const bard = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
+
+    expect(bard.withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS)).toBe(bard);
+  });
+
+  it("stores an explicit HALF entry even when defaultHalfProficiency is enabled", () => {
+    const updated = skills()
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
+      .withProficiency(Skill.ATHLETICS, ProficiencyTier.HALF);
+
+    expect(updated.proficiencies).toEqual([{ skill: Skill.ATHLETICS, tier: ProficiencyTier.HALF }]);
+    expect(updated.withDefaultHalfProficiency(HalfProficiencyScope.NONE).proficiency(Skill.ATHLETICS)).toBe(
+      ProficiencyTier.HALF,
+    );
+  });
+
+  it("falls back to HALF when clearing an explicit proficiency under defaultHalfProficiency", () => {
+    const bard = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+    const cleared = bard.withProficiency(Skill.STEALTH, ProficiencyTier.NONE);
+
+    expect(cleared.proficiencies).toEqual([]);
+    expect(cleared.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.HALF);
+  });
+
+  it("reverts unproficient skills to NONE when disabling defaultHalfProficiency", () => {
+    const cleared = skills()
+      .withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS)
+      .withDefaultHalfProficiency(HalfProficiencyScope.NONE);
+
+    expect(cleared.proficiency(Skill.ATHLETICS)).toBe(ProficiencyTier.NONE);
+  });
+
+  it("preserves defaultHalfProficiency across withCustomSkill updates", () => {
+    const updated = skills()
+      .withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS)
+      .withCustomSkill(skill("sailing"), Ability.WIS);
+
+    expect(updated.defaultHalfProficiency).toBe(HalfProficiencyScope.ALL_CHECKS);
+  });
+
+  it("round-trips proficiencies, customSkills, and defaultHalfProficiency cleanly through JSON", () => {
     const original = skills()
       .withCustomSkill(skill("sailing"), Ability.WIS)
       .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
-      .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT);
+      .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT)
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
     expect(parsed).toEqual({
       proficiencies: [
@@ -148,6 +220,7 @@ describe("Skills", () => {
         { skill: "tostring", tier: "proficient" },
       ],
       customSkills: [{ skill: "sailing", defaultAbility: "wisdom" }],
+      defaultHalfProficiency: "skills",
     });
     expect(new Skills(parsed)).toEqual(original);
   });
@@ -186,6 +259,18 @@ describe("Skills", () => {
     expect(() => skills().withProficiency(Skill.STEALTH, "master" as ProficiencyTier)).toThrow(
       RangeError,
     );
+  });
+
+  it("throws RangeError on unknown runtime HalfProficiencyScope", () => {
+    expect(() =>
+      skills().withDefaultHalfProficiency("everything" as HalfProficiencyScope),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when Skills constructor receives null defaultHalfProficiency", () => {
+    expect(() =>
+      new Skills({ defaultHalfProficiency: null as unknown as HalfProficiencyScope }),
+    ).toThrow(RangeError);
   });
 
   it("throws RangeError on empty skill name", () => {
