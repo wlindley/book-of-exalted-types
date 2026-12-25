@@ -52,7 +52,7 @@ Branded string union for tagging subsets of damage (for example, distinguishing 
 ### `damage()` & `DamagePool`
 Immutable fluent builder for multi-type, tagged damage rolls and untyped roll-level reductions.
 
-- `damage()` / `damage(pool: DicePool, type: DamageType, options?: DamageComponentOptions)`: Creates an empty `DamagePool` or initializes one with a single component (`options?.tags` deduplicated in insertion order).
+- `damage()` / `damage(pool: DicePool, type: DamageType, options?: DamageComponentOptions)`: Creates an empty `DamagePool` or initializes one with a single component (`DamageComponentOptions`: `{ readonly tags?: readonly DamageTag[] }`, deduplicated in insertion order).
 - `pool.components: readonly DamageComponent[]`: Frozen list of `{ pool, type, tags }` entries in insertion order.
 - `pool.reductions: readonly DamageReduction[]`: Frozen list of `{ pool }` untyped roll-level reductions in insertion order.
 - `pool.plus(other: DamagePool): DamagePool`: Combines two `DamagePool`s, preserving all components and reductions in order.
