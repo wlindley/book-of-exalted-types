@@ -36,26 +36,36 @@ function resolver(rolls: readonly number[]): D20TestResolver<AbilityCheckContext
 }
 
 describe("AbilityCheck prompts", () => {
-  it("constructs frozen RawAbilityCheck and SkillCheck prompts", () => {
+  it("freezes RawAbilityCheck and SkillCheck prompts", () => {
     const raw = abilityCheck(Ability.INT);
-    const standard = skillCheck(Skill.STEALTH);
-    const overridden = skillCheck(Skill.STEALTH, Ability.STR);
-    const custom = skillCheck(skill("Sailing"), Ability.WIS);
+    const check = skillCheck(Skill.STEALTH);
 
     expect(raw).toBeInstanceOf(RawAbilityCheck);
-    expect(standard).toBeInstanceOf(SkillCheck);
+    expect(check).toBeInstanceOf(SkillCheck);
     expect(Object.isFrozen(raw)).toBe(true);
-    expect(Object.isFrozen(overridden)).toBe(true);
-    expect(standard.ability).toBeUndefined();
-    expect(overridden.ability).toBe(Ability.STR);
-    expect(custom.skill).toBe("sailing");
+    expect(Object.isFrozen(check)).toBe(true);
   });
 
-  it("serializes RawAbilityCheck and SkillCheck cleanly to JSON", () => {
+  it("leaves SkillCheck.ability undefined when no override is passed", () => {
+    expect(skillCheck(Skill.STEALTH).ability).toBeUndefined();
+  });
+
+  it("stores an explicit ability override on SkillCheck", () => {
+    expect(skillCheck(Skill.STEALTH, Ability.STR).ability).toBe(Ability.STR);
+  });
+
+  it("normalizes skill names on SkillCheck", () => {
+    expect(skillCheck(skill("  Sailing \t"), Ability.WIS).skill).toBe("sailing");
+  });
+
+  it("serializes RawAbilityCheck cleanly to JSON", () => {
     expect(JSON.parse(JSON.stringify(abilityCheck(Ability.INT)))).toEqual({
       kind: "ability",
       ability: "intelligence",
     });
+  });
+
+  it("serializes SkillCheck cleanly to JSON", () => {
     expect(JSON.parse(JSON.stringify(skillCheck(Skill.STEALTH)))).toEqual({
       kind: "skill",
       skill: "stealth",
@@ -67,9 +77,15 @@ describe("AbilityCheck prompts", () => {
     });
   });
 
-  it("throws RangeError for unknown runtime abilities or empty skill names", () => {
+  it("throws RangeError when abilityCheck receives an unknown runtime ability", () => {
     expect(() => abilityCheck("luck" as Ability)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when skillCheck receives an unknown runtime ability", () => {
     expect(() => skillCheck(Skill.STEALTH, "toString" as Ability)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when skillCheck receives an empty skill name", () => {
     expect(() => skillCheck("" as Skill)).toThrow(RangeError);
   });
 });
@@ -89,32 +105,49 @@ describe("AbilityCheckProfile", () => {
     });
   });
 
-  it("resolves unproficient, proficient, and expertise skill checks", async () => {
-    const trained = skills()
-      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
-      .withProficiency(Skill.HISTORY, ProficiencyTier.EXPERTISE);
-    const profile = makeProfile([10, 18, 10, 18, 14, 10], 4, trained);
+  it("resolves an unproficient skill check using its default ability", async () => {
+    const profile = makeProfile([10, 10, 10, 10, 14, 10], 4);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERCEPTION)));
 
-    const perception = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERCEPTION)));
-    const stealth = await resolver([10]).resolveAgainst(profile.d20Test(skillCheck(Skill.STEALTH)), 18);
-    const history = await resolver([5]).resolve(profile.d20Test(skillCheck(Skill.HISTORY)));
-
-    expect(perception.total).toBe(12);
-    expect(stealth.succeeded).toBe(true);
-    expect(stealth.rolled).toBe(true);
-    if (stealth.rolled) expect(stealth.result.total).toBe(18);
-    expect(history.total).toBe(17);
-    expect(history.context.proficiencyTier).toBe(ProficiencyTier.EXPERTISE);
+    expect(result.total).toBe(12);
+    expect(result.context).toEqual({
+      kind: "ability-check",
+      ability: Ability.WIS,
+      skill: Skill.PERCEPTION,
+      proficiencyTier: ProficiencyTier.NONE,
+    });
   });
 
-  it("handles negative modifiers and omits zero ability or proficiency bonuses", async () => {
+  it("adds proficiency bonus on a proficient skill check", async () => {
     const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
-    const zeroProfile = makeProfile([10, 10, 10, 8, 10, 10], 0, trained);
-    const stealthTest = zeroProfile.d20Test(skillCheck(Skill.STEALTH));
-    const arcanaResult = await resolver([10]).resolve(zeroProfile.d20Test(skillCheck(Skill.ARCANA)));
+    const profile = makeProfile([10, 18, 10, 10, 10, 10], 4, trained);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
 
-    expect(stealthTest.modifiers).toEqual([]);
-    expect(arcanaResult.total).toBe(9);
+    expect(result.total).toBe(18);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.PROFICIENT);
+  });
+
+  it("doubles proficiency bonus on an expertise skill check", async () => {
+    const expert = skills().withProficiency(Skill.HISTORY, ProficiencyTier.EXPERTISE);
+    const profile = makeProfile([10, 10, 10, 18, 10, 10], 4, expert);
+    const result = await resolver([5]).resolve(profile.d20Test(skillCheck(Skill.HISTORY)));
+
+    expect(result.total).toBe(17);
+    expect(result.context.proficiencyTier).toBe(ProficiencyTier.EXPERTISE);
+  });
+
+  it("applies negative ability modifiers to skill checks", async () => {
+    const profile = makeProfile([10, 10, 10, 8, 10, 10], 2);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
+
+    expect(result.total).toBe(9);
+  });
+
+  it("omits zero ability and proficiency modifiers from D20Test", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 0, trained);
+
+    expect(profile.d20Test(skillCheck(Skill.STEALTH)).modifiers).toEqual([]);
   });
 
   it("overrides a skill check's default ability directly", async () => {
@@ -126,7 +159,7 @@ describe("AbilityCheckProfile", () => {
     expect(result.context.ability).toBe(Ability.STR);
   });
 
-  it("resolves a custom skill with an explicit ability and rejects one without a default", async () => {
+  it("resolves a custom skill check with an explicit ability", async () => {
     const sailing = skill("sailing");
     const trained = skills().withProficiency(sailing, ProficiencyTier.PROFICIENT);
     const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, trained);
@@ -134,10 +167,23 @@ describe("AbilityCheckProfile", () => {
 
     expect(result.total).toBe(13);
     expect(result.context.skill).toBe(sailing);
-    expect(() => profile.d20Test(skillCheck(sailing))).toThrow(RangeError);
   });
 
-  it("freezes and serializes AbilityCheckProfile and produced D20Test context cleanly to JSON", () => {
+  it("throws RangeError when resolving a custom skill without an ability", () => {
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2);
+
+    expect(() => profile.d20Test(skillCheck(skill("sailing")))).toThrow(RangeError);
+  });
+
+  it("freezes AbilityCheckProfile and its produced D20Test context", () => {
+    const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+
+    expect(Object.isFrozen(profile)).toBe(true);
+    expect(Object.isFrozen(test.context)).toBe(true);
+  });
+
+  it("serializes AbilityCheckProfile and produced D20Test context cleanly to JSON", () => {
     const profile = makeProfile(
       [10, 18, 14, 12, 15, 8],
       3,
@@ -145,8 +191,6 @@ describe("AbilityCheckProfile", () => {
     );
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
 
-    expect(Object.isFrozen(profile)).toBe(true);
-    expect(Object.isFrozen(test.context)).toBe(true);
     expect(JSON.parse(JSON.stringify(test.context))).toEqual({
       kind: "ability-check",
       ability: "dexterity",
