@@ -3,29 +3,34 @@ import { D20Test } from "./d20-test.js";
 import { D20TestResult } from "./d20-test-result.js";
 import {
   AfterEvaluateEvent,
-  BeforeRollEvent,
   ContestBeforeRollEvent,
   ResolvedEvent,
   RolledAfterRollEvent,
   ShortCircuitDecision,
   SkippedAfterRollEvent,
+  StandaloneBeforeRollEvent,
   type AnyAfterRollEvent,
+  type AnyBeforeRollEvent,
   type ContestOutcome,
   type ResolvedOutcome,
 } from "./events.js";
-import { OpposedTestOutcome, type OpposedOutcome } from "./opposed-outcome.js";
 import { rollD20Test } from "./roll-core.js";
-import { TargetTestOutcome, type TargetOutcome } from "./target-outcome.js";
 
 type MaybePromise<T> = T | Promise<T>;
 
-export type BeforeRollReturn<TContext> = D20Test<TContext> | ShortCircuitDecision | void;
-export type AfterRollReturn<TContext> = D20TestResult<TContext> | ShortCircuitDecision | void;
-export type AfterEvaluateReturn<TContext> = ContestOutcome<TContext> | void;
+export type BeforeRollReturn<TContext = unknown> =
+  | D20Test<TContext>
+  | ShortCircuitDecision
+  | void;
+export type AfterRollReturn<TContext = unknown> =
+  | D20TestResult<TContext>
+  | ShortCircuitDecision
+  | void;
+export type AfterEvaluateReturn<TContext = unknown> = ContestOutcome<TContext> | void;
 
 export interface D20TestInterceptor<TContext = unknown> {
   readonly priority?: number;
-  beforeRoll?(event: BeforeRollEvent<TContext>): MaybePromise<BeforeRollReturn<TContext>>;
+  beforeRoll?(event: AnyBeforeRollEvent<TContext>): MaybePromise<BeforeRollReturn<TContext>>;
   afterRoll?(event: AnyAfterRollEvent<TContext>): MaybePromise<AfterRollReturn<TContext>>;
   afterEvaluate?(
     event: AfterEvaluateEvent<TContext>,
@@ -33,11 +38,19 @@ export interface D20TestInterceptor<TContext = unknown> {
   resolved?(event: ResolvedEvent<TContext>): MaybePromise<void>;
 }
 
-export interface ContestSideOutcome<TContext> {
+export interface RolledSide<TContext> {
+  readonly rolled: true;
   readonly test: D20Test<TContext>;
-  readonly result: D20TestResult<TContext> | undefined;
-  readonly forced: ShortCircuitDecision | undefined;
+  readonly result: D20TestResult<TContext>;
 }
+
+export interface SkippedSide<TContext> {
+  readonly rolled: false;
+  readonly test: D20Test<TContext>;
+  readonly forced: ShortCircuitDecision;
+}
+
+export type SideResolution<TContext> = RolledSide<TContext> | SkippedSide<TContext>;
 
 export async function runBeforeRoll<TContext>(
   test: D20Test<TContext>,
@@ -49,7 +62,7 @@ export async function runBeforeRoll<TContext>(
     if (interceptor.beforeRoll === undefined) continue;
     const event = canShortCircuit
       ? new ContestBeforeRollEvent(current)
-      : new BeforeRollEvent(current);
+      : new StandaloneBeforeRollEvent(current);
     const next = await interceptor.beforeRoll(event);
     if (next instanceof ShortCircuitDecision) {
       if (!canShortCircuit) {
@@ -65,73 +78,69 @@ export async function runBeforeRoll<TContext>(
 }
 
 export async function runAfterRoll<TContext>(
-  test: D20Test<TContext>,
-  initialResult: D20TestResult<TContext> | undefined,
-  initialForced: ShortCircuitDecision | undefined,
+  initial: RolledSide<TContext>,
   interceptors: readonly D20TestInterceptor<TContext>[],
   rng: RandomGenerator,
-): Promise<ContestSideOutcome<TContext>> {
-  let result = initialResult;
-  let forced = initialForced;
+): Promise<RolledSide<TContext>>;
+export async function runAfterRoll<TContext>(
+  initial: SideResolution<TContext>,
+  interceptors: readonly D20TestInterceptor<TContext>[],
+  rng: RandomGenerator,
+): Promise<SideResolution<TContext>>;
+export async function runAfterRoll<TContext>(
+  initial: SideResolution<TContext>,
+  interceptors: readonly D20TestInterceptor<TContext>[],
+  rng: RandomGenerator,
+): Promise<SideResolution<TContext>> {
+  let current = initial;
   for (const interceptor of interceptors) {
     if (interceptor.afterRoll === undefined) continue;
-    const event =
-      result !== undefined
-        ? new RolledAfterRollEvent(test, result, rng)
-        : new SkippedAfterRollEvent(test, forced!, rng);
+    const event = current.rolled
+      ? new RolledAfterRollEvent(current.test, current.result, rng)
+      : new SkippedAfterRollEvent(current.test, current.forced, rng);
     const next = await interceptor.afterRoll(event);
     if (next instanceof D20TestResult) {
-      result = next;
-      forced = undefined;
-    } else if (next instanceof ShortCircuitDecision && result === undefined) {
-      forced = next;
+      current = { rolled: true, test: current.test, result: next };
+    } else if (next instanceof ShortCircuitDecision) {
+      if (current.rolled) {
+        throw new TypeError("Cannot short-circuit a rolled D20Test in afterRoll");
+      }
+      current = { rolled: false, test: current.test, forced: next };
     }
   }
-  return { test, result, forced };
+  return current;
 }
 
 export async function runContestSide<TContext>(
   test: D20Test<TContext>,
   interceptors: readonly D20TestInterceptor<TContext>[],
   rng: RandomGenerator,
-): Promise<ContestSideOutcome<TContext>> {
+): Promise<SideResolution<TContext>> {
   const before = await runBeforeRoll(test, true, interceptors);
-  const rolled =
-    before.forced === undefined ? rollD20Test(before.test, rng) : undefined;
-  return runAfterRoll(before.test, rolled, before.forced, interceptors, rng);
+  const initial: SideResolution<TContext> =
+    before.forced === undefined
+      ? { rolled: true, test: before.test, result: rollD20Test(before.test, rng) }
+      : { rolled: false, test: before.test, forced: before.forced };
+  return runAfterRoll(initial, interceptors, rng);
 }
 
-export async function runTargetAfterEvaluate<TContext>(
-  initial: TargetOutcome<TContext>,
+export async function runAfterEvaluate<
+  TContext,
+  TOutcome extends ContestOutcome<TContext>,
+>(
+  initial: TOutcome,
+  isExpected: (outcome: ContestOutcome<TContext>) => outcome is TOutcome,
+  expectedName: string,
   interceptors: readonly D20TestInterceptor<TContext>[],
   rng: RandomGenerator,
-): Promise<TargetOutcome<TContext>> {
+): Promise<TOutcome> {
   let outcome = initial;
   for (const interceptor of interceptors) {
     if (interceptor.afterEvaluate === undefined) continue;
     const next = await interceptor.afterEvaluate(new AfterEvaluateEvent(outcome, rng));
     if (next !== undefined) {
-      if (!(next instanceof TargetTestOutcome)) {
-        throw new TypeError("afterEvaluate must return a TargetTestOutcome");
-      }
-      outcome = next;
-    }
-  }
-  return outcome;
-}
-
-export async function runOpposedAfterEvaluate<TContext>(
-  initial: OpposedOutcome<TContext>,
-  interceptors: readonly D20TestInterceptor<TContext>[],
-  rng: RandomGenerator,
-): Promise<OpposedOutcome<TContext>> {
-  let outcome = initial;
-  for (const interceptor of interceptors) {
-    if (interceptor.afterEvaluate === undefined) continue;
-    const next = await interceptor.afterEvaluate(new AfterEvaluateEvent(outcome, rng));
-    if (next !== undefined) {
-      if (!(next instanceof OpposedTestOutcome)) {
-        throw new TypeError("afterEvaluate must return an OpposedTestOutcome");
+      if (!isExpected(next)) {
+        throw new TypeError(`afterEvaluate must return ${expectedName}`);
       }
       outcome = next;
     }

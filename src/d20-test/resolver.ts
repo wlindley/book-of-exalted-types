@@ -2,7 +2,9 @@ import type { RandomGenerator } from "../dice/index.js";
 import { assertSafeInteger } from "../internal/validation.js";
 import type { D20Test } from "./d20-test.js";
 import { D20TestResult, defaultRandom } from "./d20-test-result.js";
+import type { ContestOutcome } from "./events.js";
 import {
+  OpposedTestOutcome,
   RolledOpposedOutcome,
   SkippedOpposedOutcome,
   type OpposedOriginFlags,
@@ -10,19 +12,20 @@ import {
 } from "./opposed-outcome.js";
 import { createOutcomeOverride } from "./outcome.js";
 import {
+  runAfterEvaluate,
   runAfterRoll,
   runBeforeRoll,
   runContestSide,
-  runOpposedAfterEvaluate,
   runResolved,
-  runTargetAfterEvaluate,
   type D20TestInterceptor,
+  type SkippedSide,
 } from "./pipeline.js";
 import { rollD20Test } from "./roll-core.js";
 import {
   MEET_OR_BEAT_EVALUATOR,
   RolledTargetOutcome,
   SkippedTargetOutcome,
+  TargetTestOutcome,
   type TargetOutcome,
   type TargetOutcomeEvaluator,
 } from "./target-outcome.js";
@@ -45,6 +48,19 @@ interface RegisteredEntry<TContext> {
   readonly order: number;
 }
 
+type OpposedSideOutcome<TContext> =
+  | { readonly rolled: true; readonly result: D20TestResult<TContext> }
+  | SkippedSide<TContext>;
+
+function createEntry<TContext>(
+  interceptor: D20TestInterceptor<TContext>,
+  order: number,
+): RegisteredEntry<TContext> {
+  const priority = interceptor.priority ?? 0;
+  assertValidPriority(priority);
+  return { interceptor, priority, order };
+}
+
 function compareEntries<TContext>(
   left: RegisteredEntry<TContext>,
   right: RegisteredEntry<TContext>,
@@ -53,6 +69,18 @@ function compareEntries<TContext>(
     return right.priority - left.priority;
   }
   return left.order - right.order;
+}
+
+function isTargetOutcome<TContext>(
+  outcome: ContestOutcome<TContext>,
+): outcome is TargetOutcome<TContext> {
+  return outcome instanceof TargetTestOutcome;
+}
+
+function isOpposedOutcome<TContext>(
+  outcome: ContestOutcome<TContext>,
+): outcome is OpposedOutcome<TContext> {
+  return outcome instanceof OpposedTestOutcome;
 }
 
 export class D20TestResolver<TContext = unknown> {
@@ -65,13 +93,7 @@ export class D20TestResolver<TContext = unknown> {
   }
 
   register(interceptor: D20TestInterceptor<TContext>): Unsubscribe {
-    const priority = interceptor.priority ?? 0;
-    assertValidPriority(priority);
-    const entry: RegisteredEntry<TContext> = {
-      interceptor,
-      priority,
-      order: this.#nextOrder++,
-    };
+    const entry = createEntry(interceptor, this.#nextOrder++);
     this.#entries.push(entry);
     return () => {
       const idx = this.#entries.indexOf(entry);
@@ -86,9 +108,7 @@ export class D20TestResolver<TContext = unknown> {
     if (perCall !== undefined) {
       let order = this.#nextOrder;
       for (const interceptor of perCall) {
-        const priority = interceptor.priority ?? 0;
-        assertValidPriority(priority);
-        combined.push({ interceptor, priority, order: order++ });
+        combined.push(createEntry(interceptor, order++));
       }
     }
     combined.sort(compareEntries);
@@ -103,10 +123,13 @@ export class D20TestResolver<TContext = unknown> {
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const before = await runBeforeRoll(test, false, interceptors);
     const rolled = rollD20Test(before.test, rng);
-    const after = await runAfterRoll(before.test, rolled, undefined, interceptors, rng);
-    const finalResult = after.result!;
-    await runResolved(finalResult, interceptors);
-    return finalResult;
+    const after = await runAfterRoll(
+      { rolled: true, test: before.test, result: rolled },
+      interceptors,
+      rng,
+    );
+    await runResolved(after.result, interceptors);
+    return after.result;
   }
 
   async resolveAgainst(
@@ -119,16 +142,16 @@ export class D20TestResolver<TContext = unknown> {
     const evaluator = options?.evaluator ?? MEET_OR_BEAT_EVALUATOR;
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const side = await runContestSide(test, interceptors, rng);
-    const initial: TargetOutcome<TContext> =
-      side.result !== undefined
-        ? new RolledTargetOutcome(side.test, target, side.result, evaluator)
-        : new SkippedTargetOutcome(
-            side.test,
-            target,
-            createOutcomeOverride(side.forced!.succeeded, side.forced!.source),
-            evaluator,
-          );
-    const outcome = await runTargetAfterEvaluate(initial, interceptors, rng);
+    const initial: TargetOutcome<TContext> = side.rolled
+      ? new RolledTargetOutcome(side.test, target, side.result, evaluator)
+      : new SkippedTargetOutcome(side.test, target, side.forced, evaluator);
+    const outcome = await runAfterEvaluate(
+      initial,
+      isTargetOutcome,
+      "a TargetTestOutcome",
+      interceptors,
+      rng,
+    );
     await runResolved(outcome, interceptors);
     return outcome;
   }
@@ -151,9 +174,26 @@ export class D20TestResolver<TContext = unknown> {
       interceptors,
       rng,
     );
-    const outcome = await runOpposedAfterEvaluate(initial, interceptors, rng);
+    const outcome = await runAfterEvaluate(
+      initial,
+      isOpposedOutcome,
+      "an OpposedTestOutcome",
+      interceptors,
+      rng,
+    );
     await runResolved(outcome, interceptors);
     return outcome;
+  }
+
+  async #resolveOpposedSide(
+    side: D20Test<TContext> | D20TestResult<TContext>,
+    interceptors: readonly D20TestInterceptor<TContext>[],
+    rng: RandomGenerator,
+  ): Promise<OpposedSideOutcome<TContext>> {
+    if (side instanceof D20TestResult) {
+      return { rolled: true, result: side };
+    }
+    return runContestSide(side, interceptors, rng);
   }
 
   async #buildOpposedOutcome(
@@ -163,31 +203,15 @@ export class D20TestResolver<TContext = unknown> {
     interceptors: readonly D20TestInterceptor<TContext>[],
     rng: RandomGenerator,
   ): Promise<OpposedOutcome<TContext>> {
-    let initResult: D20TestResult<TContext>;
-    if (initiator instanceof D20TestResult) {
-      initResult = initiator;
-    } else {
-      const initSide = await runContestSide(initiator, interceptors, rng);
-      if (initSide.result === undefined) {
-        const forced = createOutcomeOverride(
-          initSide.forced!.succeeded,
-          initSide.forced!.source,
-        );
-        return new SkippedOpposedOutcome(initSide.test, opponent, forced, flags);
-      }
-      initResult = initSide.result;
+    const initSide = await this.#resolveOpposedSide(initiator, interceptors, rng);
+    if (!initSide.rolled) {
+      return new SkippedOpposedOutcome(initSide.test, opponent, initSide.forced, flags);
     }
-    if (opponent instanceof D20TestResult) {
-      return new RolledOpposedOutcome(initResult, opponent, flags);
+    const oppSide = await this.#resolveOpposedSide(opponent, interceptors, rng);
+    if (!oppSide.rolled) {
+      const forced = createOutcomeOverride(!oppSide.forced.succeeded, oppSide.forced.source);
+      return new SkippedOpposedOutcome(initSide.result, oppSide.test, forced, flags);
     }
-    const oppSide = await runContestSide(opponent, interceptors, rng);
-    if (oppSide.result === undefined) {
-      const forced = createOutcomeOverride(
-        !oppSide.forced!.succeeded,
-        oppSide.forced!.source,
-      );
-      return new SkippedOpposedOutcome(initResult, oppSide.test, forced, flags);
-    }
-    return new RolledOpposedOutcome(initResult, oppSide.result, flags);
+    return new RolledOpposedOutcome(initSide.result, oppSide.result, flags);
   }
 }
