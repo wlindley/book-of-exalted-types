@@ -1,4 +1,5 @@
 import { dice, type Die, type RandomGenerator } from "../dice/index.js";
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export interface AppliedModifier {
   readonly source?: string;
@@ -57,6 +58,7 @@ export class FlatModifierSpec implements ModifierSpec {
   readonly source?: string;
 
   constructor(value: number, source?: string) {
+    assertSafeInteger(value, "modifier");
     this.value = value + 0;
     if (source !== undefined) {
       this.source = source;
@@ -76,6 +78,7 @@ export class DiceModifierSpec implements ModifierSpec {
   readonly source?: string;
 
   constructor(count: number, die: Die, sign: 1 | -1, source?: string) {
+    assertSafeIntegerAtLeast(count, 1, "count");
     this.count = count;
     this.die = die;
     this.sign = sign;

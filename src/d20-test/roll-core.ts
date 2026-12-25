@@ -1,10 +1,11 @@
 import { D20, type RandomGenerator } from "../dice/index.js";
-import { readModifierSpecs, type D20Test } from "./d20-test.js";
+import type { D20Test } from "./d20-test.js";
 import {
   D20RollSlot,
   InitialD20Step,
   ReplacedD20Step,
   RerollD20Step,
+  appendRollStep,
 } from "./d20-slot.js";
 import { D20TestResult } from "./d20-test-result.js";
 import { SINGLE_D20_POLICY, type D20SelectionPolicy } from "./selection-policy.js";
@@ -29,10 +30,11 @@ function applyRerollRules<TContext>(
     const values = current.map((slot) => slot.value);
     const selectedIndex = policy.selectSlot(values);
     assertSlotIndex(selectedIndex, current.length);
-    const toReroll = rule.selectSlotsToReroll(values, selectedIndex);
+    const toReroll = new Set(rule.selectSlotsToReroll(values, selectedIndex));
     for (const slotIndex of toReroll) {
       assertSlotIndex(slotIndex, current.length);
-      current[slotIndex] = current[slotIndex]!.withStep(
+      current[slotIndex] = appendRollStep(
+        current[slotIndex]!,
         new RerollD20Step(D20.roll(rng), rule.source),
       );
     }
@@ -40,30 +42,33 @@ function applyRerollRules<TContext>(
   return current;
 }
 
-export function rollD20Test<TContext>(
+function rollD20Slots<TContext>(
   test: D20Test<TContext>,
   rng: RandomGenerator,
-): D20TestResult<TContext> {
+): { readonly slots: readonly D20RollSlot[]; readonly selectionPolicy: D20SelectionPolicy } {
   if (test.fixedD20 !== undefined) {
     const fixedSlot = new D20RollSlot([
       new ReplacedD20Step(test.fixedD20.value, test.fixedD20.source),
     ]);
-    const modifiers = readModifierSpecs(test).map((spec) => spec.roll(rng));
-    return new D20TestResult({
-      slots: [fixedSlot],
-      selectionPolicy: SINGLE_D20_POLICY,
-      floor: test.floor,
-      modifiers,
-      context: test.context,
-    });
+    return { slots: [fixedSlot], selectionPolicy: SINGLE_D20_POLICY };
   }
   const policy = test.selectionPolicy;
   const initialSlots = rollInitialSlots(policy, rng);
-  const finalSlots = applyRerollRules(initialSlots, test, policy, rng);
-  const modifiers = readModifierSpecs(test).map((spec) => spec.roll(rng));
-  return new D20TestResult({
-    slots: finalSlots,
+  return {
+    slots: applyRerollRules(initialSlots, test, policy, rng),
     selectionPolicy: policy,
+  };
+}
+
+export function rollD20Test<TContext>(
+  test: D20Test<TContext>,
+  rng: RandomGenerator,
+): D20TestResult<TContext> {
+  const { slots, selectionPolicy } = rollD20Slots(test, rng);
+  const modifiers = test.modifiers.map((spec) => spec.roll(rng));
+  return new D20TestResult({
+    slots,
+    selectionPolicy,
     floor: test.floor,
     modifiers,
     context: test.context,
