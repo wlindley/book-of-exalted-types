@@ -47,7 +47,7 @@ Immutable, serializable fluent builder for rolling groups of dice, mixed dice, a
 - `pool.plus(modifier: number): DicePool`: Returns a new pool with a static integer modifier added (positive or negative; `0` is a no-op; non-safe-integer throws `RangeError`).
 - `pool.minus(count: number, die: Die): DicePool`: Returns a new pool with `count` dice subtracted (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
 - `pool.minus(modifier: number): DicePool`: Returns a new pool with a static integer modifier subtracted (`0` is a no-op; non-safe-integer throws `RangeError`).
-- `pool.doubleDice(): DicePool`: Returns a new pool with each positive dice group's count doubled, leaving subtracted dice and flat modifiers untouched. Throws `RangeError` if a doubled count exceeds `Number.MAX_SAFE_INTEGER`.
+- `pool.doubleDice(): DicePool`: Returns a new pool with each positive dice group's count doubled (or the same frozen pool when no positive dice groups exist), leaving subtracted dice and flat modifiers untouched. Throws `RangeError` if a doubled count exceeds `Number.MAX_SAFE_INTEGER`.
 - `pool.roll(rng?: RandomGenerator): RollResult`: Evaluates all dice and modifiers using `rng` (defaults to `SystemRandom`). Empty pools return `total === 0`.
 
 ### `RollResult` & `DiceGroupResult`
