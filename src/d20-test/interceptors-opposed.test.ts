@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { D4 } from "../dice/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
-  ContestBeforeRollEvent,
+  D20Test,
   D20TestResolver,
   RolledOpposedOutcome,
   SkippedAfterRollEvent,
@@ -10,7 +10,7 @@ import {
   d20Test,
 } from "./index.js";
 
-describe("d20-test opposed interceptors and error guards end-to-end", () => {
+describe("d20-test opposed interceptors end-to-end", () => {
   it("runs initiator roll phases before opponent roll phases", async () => {
     const order: string[] = [];
     const resolver = new D20TestResolver(sequenceRng([14, 11]));
@@ -61,7 +61,7 @@ describe("d20-test opposed interceptors and error guards end-to-end", () => {
     const resolver = new D20TestResolver(sequenceRng([4]));
     resolver.register({
       beforeRoll: (event) => {
-        if (event instanceof ContestBeforeRollEvent && event.test.context === "opponent") {
+        if (event.canShortCircuit && event.test.context === "opponent") {
           return event.fail("Blinded");
         }
       },
@@ -73,14 +73,63 @@ describe("d20-test opposed interceptors and error guards end-to-end", () => {
     if (!outcome.rolled) expect(outcome.forced.source).toBe("Blinded");
   });
 
-  it("skips opponent roll when initiator short-circuits and supports override and promotion", async () => {
+  it("flips short-circuit polarity when opponent auto-succeeds beforeRoll", async () => {
+    const resolver = new D20TestResolver(sequenceRng([19]));
+    resolver.register({
+      beforeRoll: (event) => {
+        if (event.canShortCircuit && event.test.context === "opponent") {
+          return event.succeed("Unstoppable");
+        }
+      },
+    });
+    const outcome = await resolver.resolveOpposed(d20Test("initiator"), d20Test("opponent"));
+    expect(outcome).toBeInstanceOf(SkippedOpposedOutcome);
+    expect(outcome.rolled).toBe(false);
+    expect(outcome.succeeded).toBe(false);
+    if (!outcome.rolled) expect(outcome.forced.source).toBe("Unstoppable");
+  });
+
+  it("skips an unrolled opponent when initiator short-circuits beforeRoll", async () => {
+    const seen: string[] = [];
+    const opponent = d20Test("opponent");
+    const outcome = await new D20TestResolver(sequenceRng([])).resolveOpposed(
+      d20Test("initiator"),
+      opponent,
+      {
+        interceptors: [
+          {
+            beforeRoll: (event) => {
+              seen.push(`before:${event.test.context}`);
+              if (event.canShortCircuit && event.test.context === "initiator") {
+                return event.fail("Paralyzed");
+              }
+            },
+            afterRoll: (event) => {
+              seen.push(`after:${event.test.context}`);
+            },
+          },
+        ],
+      },
+    );
+    expect(seen).toEqual(["before:initiator", "after:initiator"]);
+    expect(outcome).toBeInstanceOf(SkippedOpposedOutcome);
+    expect(outcome.rolled).toBe(false);
+    expect(outcome.succeeded).toBe(false);
+    if (!outcome.rolled) {
+      expect(outcome.opponent).toBe(opponent);
+      expect(outcome.opponent).toBeInstanceOf(D20Test);
+      expect(outcome.forced.source).toBe("Paralyzed");
+    }
+  });
+
+  it("supports replacing a skipped initiator outcome and promoting it with overrides", async () => {
     const resolver = new D20TestResolver(sequenceRng([14, 10]));
     const preOpp = await resolver.resolve(d20Test("opponent"));
     const outcome = await resolver.resolveOpposed(d20Test("initiator"), preOpp, {
       interceptors: [
         {
           priority: 10,
-          beforeRoll: (e) => (e instanceof ContestBeforeRollEvent ? e.succeed("Auto") : undefined),
+          beforeRoll: (e) => (e.canShortCircuit ? e.succeed("Auto") : undefined),
           afterRoll: (e) => (e instanceof SkippedAfterRollEvent ? e.fail("Blinded") : undefined),
           afterEvaluate: (e) =>
             e.outcome instanceof SkippedOpposedOutcome
@@ -97,18 +146,9 @@ describe("d20-test opposed interceptors and error guards end-to-end", () => {
       ],
     });
     expect(outcome).toBeInstanceOf(RolledOpposedOutcome);
+    expect(outcome.rolled).toBe(true);
     if (outcome.rolled) expect(outcome.margin).toBe(-4);
     expect(outcome.succeeded).toBe(true);
-  });
-
-  it("rejects returning an OpposedTestOutcome from resolveAgainst afterEvaluate", async () => {
-    const resolver = new D20TestResolver(sequenceRng([13, 13, 12]));
-    const opposed = await resolver.resolveOpposed(d20Test(), d20Test());
-    await expect(
-      resolver.resolveAgainst(d20Test(), 10, {
-        interceptors: [{ afterEvaluate: () => opposed }],
-      }),
-    ).rejects.toThrow(TypeError);
   });
 
   it("rejects returning a TargetTestOutcome from resolveOpposed afterEvaluate", async () => {
@@ -119,20 +159,5 @@ describe("d20-test opposed interceptors and error guards end-to-end", () => {
         interceptors: [{ afterEvaluate: () => target }],
       }),
     ).rejects.toThrow(TypeError);
-  });
-
-  it("aborts without firing resolved if an interceptor throws", async () => {
-    let resolvedFired = false;
-    const resolver = new D20TestResolver(sequenceRng([10]));
-    resolver.register({
-      beforeRoll: () => {
-        throw new Error("UI canceled");
-      },
-      resolved: () => {
-        resolvedFired = true;
-      },
-    });
-    await expect(resolver.resolve(d20Test())).rejects.toThrow("UI canceled");
-    expect(resolvedFired).toBe(false);
   });
 });
