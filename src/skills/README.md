@@ -21,6 +21,7 @@ import {
   AbilityCheckProfile,
   type StandardSkill,
   type CustomSkill,
+  type CustomSkillEntry,
   type SkillProficiencyEntry,
   type SkillsInit,
   type AbilityCheck,
@@ -41,14 +42,17 @@ Branded string union covering all 18 SRD 5.2.1 standard skills (space-separated 
 - `defaultAbilityOf(value: StandardSkill): Ability`: Returns the SRD default `Ability` for a standard skill. Throws `RangeError` for an unknown runtime skill.
 
 ### `ProficiencyTier` & `Skills`
-Immutable, JSON-serializable proficiency configuration usable for both player characters and monsters.
+Immutable, JSON-serializable proficiency and custom-skill configuration usable for both player characters and monsters.
 
 - `ProficiencyTier`: Closed string enum with `NONE` (`"none"`), `PROFICIENT` (`"proficient"`), and `EXPERTISE` (`"expertise"`).
 - `skills()`: Returns an empty frozen `Skills` instance.
-- `new Skills(init?: SkillsInit)`: Constructs a deeply frozen `Skills` instance (`SkillsInit`: `{ readonly proficiencies?: readonly SkillProficiencyEntry[] }`). Throws `RangeError` for duplicate skills, invalid tiers, or empty skill names; omits `NONE` entries.
+- `new Skills(init?: SkillsInit)`: Constructs a deeply frozen `Skills` instance (`SkillsInit`: `{ readonly proficiencies?: readonly SkillProficiencyEntry[]; readonly customSkills?: readonly CustomSkillEntry[] }`). Throws `RangeError` for duplicate skills, invalid tiers/abilities, standard skills in `customSkills`, or empty skill names; omits `NONE` proficiency entries.
 - `skillSet.proficiencies: readonly SkillProficiencyEntry[]`: Frozen list of non-`NONE` `{ skill, tier }` entries.
+- `skillSet.customSkills: readonly CustomSkillEntry[]`: Frozen list of registered `{ skill, defaultAbility }` custom skill entries.
 - `skillSet.proficiency(target: Skill): ProficiencyTier`: Returns the proficiency tier for `target` (default `ProficiencyTier.NONE`). Throws `RangeError` for an empty skill name.
+- `skillSet.defaultAbility(target: Skill): Ability | undefined`: Returns the SRD default `Ability` for a standard skill, the registered `defaultAbility` for a custom skill, or `undefined` if unregistered. Throws `RangeError` for an empty skill name.
 - `skillSet.withProficiency(target: Skill, tier: ProficiencyTier): Skills`: Returns a new `Skills` with `target` updated to `tier` (removing the entry on `NONE`), or returns the same frozen instance if unchanged. Throws `RangeError` for an empty skill name or unknown runtime tier.
+- `skillSet.withCustomSkill(target: Skill, defaultAbility: Ability): Skills`: Registers or updates a custom skill's default `Ability` (preserving entry order, or returning the same frozen instance if unchanged). Throws `RangeError` if `target` is empty, a standard skill, or `defaultAbility` is invalid.
 
 ### `AbilityCheck` & `AbilityCheckProfile`
 Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` into `D20Test<AbilityCheckContext>` specs for async resolution via `D20TestResolver`.
@@ -59,7 +63,7 @@ Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` 
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
 - `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier }`.
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
-- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, proficiency/expertise bonus, and frozen structured context. Throws `RangeError` if a custom skill has no default ability and no explicit `ability`.
+- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, proficiency/expertise bonus, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
 
 ## Examples
 
@@ -76,6 +80,8 @@ import {
   skills,
 } from "book-of-exalted-types/skills";
 
+const sailing = skill("Sailing");
+
 const profile = new AbilityCheckProfile({
   abilities: new AbilityScores({
     [Ability.STR]: 16, [Ability.DEX]: 18, [Ability.CON]: 14,
@@ -83,14 +89,15 @@ const profile = new AbilityCheckProfile({
   }),
   proficiencyBonus: ProficiencyBonus.fromLevel(5),
   skills: skills()
+    .withCustomSkill(sailing, Ability.WIS)
     .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
-    .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT),
+    .withProficiency(sailing, ProficiencyTier.PROFICIENT),
 });
 
 const stealth = profile.d20Test(skillCheck(Skill.STEALTH));
 const primalStealth = profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR));
 const initiative = profile.d20Test(abilityCheck(Ability.DEX));
-const sailing = profile.d20Test(skillCheck(skill("Sailing"), Ability.WIS));
+const sailTest = profile.d20Test(skillCheck(sailing)); // uses registered Ability.WIS
 
 const outcome = await new D20TestResolver().resolveAgainst(stealth, 15);
 ```

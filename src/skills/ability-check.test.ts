@@ -169,7 +169,32 @@ describe("AbilityCheckProfile", () => {
     expect(result.context.skill).toBe(sailing);
   });
 
-  it("throws RangeError when resolving a custom skill without an ability", () => {
+  it("resolves a registered custom skill using its registered default ability", async () => {
+    const sailing = skill("sailing");
+    const trained = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withProficiency(sailing, ProficiencyTier.PROFICIENT);
+    const profile = makeProfile([10, 10, 10, 10, 16, 10], 2, trained);
+    const result = await resolver([9]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(14);
+    expect(result.context.ability).toBe(Ability.WIS);
+    expect(result.context.skill).toBe(sailing);
+  });
+
+  it("overrides a registered custom skill's default ability directly", async () => {
+    const sailing = skill("sailing");
+    const trained = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withProficiency(sailing, ProficiencyTier.PROFICIENT);
+    const profile = makeProfile([18, 10, 10, 10, 10, 10], 2, trained);
+    const result = await resolver([9]).resolve(profile.d20Test(skillCheck(sailing, Ability.STR)));
+
+    expect(result.total).toBe(15);
+    expect(result.context.ability).toBe(Ability.STR);
+  });
+
+  it("throws RangeError when resolving an unregistered custom skill without an ability", () => {
     const profile = makeProfile([10, 10, 10, 10, 10, 10], 2);
 
     expect(() => profile.d20Test(skillCheck(skill("sailing")))).toThrow(RangeError);
