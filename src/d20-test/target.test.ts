@@ -30,6 +30,7 @@ describe("d20-test target resolution end-to-end", () => {
       d20Test().plus(2),
       15,
     );
+    expect(outcome.rolled).toBe(true);
     if (outcome.rolled) expect(outcome.margin).toBe(-3);
     expect(outcome.naturalSucceeded).toBe(false);
     expect(outcome.succeeded).toBe(false);
@@ -67,14 +68,20 @@ describe("d20-test target resolution end-to-end", () => {
     expect(forcedFail.succeeded).toBe(false);
   });
 
-  it("recomputes outcome on withResult and preserves post-roll overrides", async () => {
+  it("recomputes outcome on withResult", async () => {
     const failed = await new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15);
     expect(failed.rolled).toBe(true);
     if (failed.rolled) {
       const boosted = failed.withResult(failed.result.plus(6, "Bardic Inspiration"));
       expect(boosted.margin).toBe(1);
       expect(boosted.succeeded).toBe(true);
+    }
+  });
 
+  it("preserves post-roll overrides across withResult updates", async () => {
+    const failed = await new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15);
+    expect(failed.rolled).toBe(true);
+    if (failed.rolled) {
       const overridden = failed.withOverride(true, "Legendary Resistance");
       const lowered = overridden.withResult(failed.result.minus(2));
       expect(overridden.naturalSucceeded).toBe(false);
@@ -84,12 +91,17 @@ describe("d20-test target resolution end-to-end", () => {
     }
   });
 
-  it("supports unlabeled overrides and per-call rng override", async () => {
-    const resolver = new D20TestResolver();
-    const outcome = await resolver.resolveAgainst(d20Test(), 15, { rng: sequenceRng([10]) });
+  it("supports unlabeled overrides", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15);
     const overridden = outcome.withOverride(true);
     expect(overridden.override).toEqual({ succeeded: true });
     expect(overridden.succeeded).toBe(true);
+  });
+
+  it("supports per-call rng override in resolveAgainst", async () => {
+    const resolver = new D20TestResolver();
+    const outcome = await resolver.resolveAgainst(d20Test(), 15, { rng: sequenceRng([15]) });
+    expect(outcome.succeeded).toBe(true);
   });
 
   it("rejects non-integer target in resolveAgainst", async () => {

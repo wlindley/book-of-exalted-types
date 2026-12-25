@@ -26,6 +26,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     const outcome = await resolver.resolveOpposed(d20Test("perception").plus(1), preStealth);
     expect(outcome.isInitiatorPreRolled).toBe(false);
     expect(outcome.isOpponentPreRolled).toBe(true);
+    expect(outcome.rolled).toBe(true);
     if (outcome.rolled) expect(outcome.margin).toBe(-3);
     expect(outcome.succeeded).toBe(false);
   });
@@ -36,6 +37,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     const outcome = await resolver.resolveOpposed(preInit, d20Test("opp"));
     expect(outcome.isInitiatorPreRolled).toBe(true);
     expect(outcome.isOpponentPreRolled).toBe(false);
+    expect(outcome.rolled).toBe(true);
     if (outcome.rolled) expect(outcome.margin).toBe(5);
     expect(outcome.succeeded).toBe(true);
   });
@@ -47,6 +49,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     const outcome = await new D20TestResolver(sequenceRng([])).resolveOpposed(preInit, preOpp);
     expect(outcome.isInitiatorPreRolled).toBe(true);
     expect(outcome.isOpponentPreRolled).toBe(true);
+    expect(outcome.rolled).toBe(true);
     if (outcome.rolled) expect(outcome.margin).toBe(3);
     expect(outcome.succeeded).toBe(true);
   });
@@ -66,14 +69,22 @@ describe("d20-test opposed resolution end-to-end", () => {
     }
   });
 
-  it("supports post-roll overrides and per-call rng override", async () => {
-    const resolver = new D20TestResolver();
-    const outcome = await resolver.resolveOpposed(d20Test(), d20Test(), {
-      rng: sequenceRng([8, 15]),
-    });
+  it("supports post-roll overrides on opposed outcomes", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([8, 15])).resolveOpposed(
+      d20Test(),
+      d20Test(),
+    );
     const overridden = outcome.withOverride(true, "Legendary Resistance");
     expect(overridden.naturalSucceeded).toBe(false);
     expect(overridden.succeeded).toBe(true);
     expect(overridden.override).toEqual({ succeeded: true, source: "Legendary Resistance" });
+  });
+
+  it("supports per-call rng override in resolveOpposed", async () => {
+    const resolver = new D20TestResolver();
+    const outcome = await resolver.resolveOpposed(d20Test(), d20Test(), {
+      rng: sequenceRng([15, 8]),
+    });
+    expect(outcome.succeeded).toBe(true);
   });
 });

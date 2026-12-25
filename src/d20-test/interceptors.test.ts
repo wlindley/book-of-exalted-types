@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { D8 } from "../dice/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
-  ContestBeforeRollEvent,
   D20TestResolver,
   RolledAfterRollEvent,
   RolledTargetOutcome,
@@ -51,15 +50,25 @@ describe("d20-test async interceptors end-to-end", () => {
     expect(order).toEqual(["p10", "call-p10", "p0-a", "p0-b", "call-p0", "p-5"]);
   });
 
-  it("supports idempotent unsubscribe and snapshots interceptors per call", async () => {
+  it("supports idempotent unsubscribe", async () => {
     const calls: string[] = [];
     const resolver = new D20TestResolver(sequenceRng([10, 12]));
+    const unsub = resolver.register({ beforeRoll: () => { calls.push("ran"); } });
+    await resolver.resolve(d20Test());
+    unsub();
+    unsub();
+    await resolver.resolve(d20Test());
+    expect(calls).toEqual(["ran"]);
+  });
+
+  it("snapshots interceptors per call so mid-flight unsubscribe does not affect the current resolution", async () => {
+    const calls: string[] = [];
+    const resolver = new D20TestResolver(sequenceRng([10]));
     let unsubSecond: () => void = () => {};
-    const unsubFirst = resolver.register({
+    resolver.register({
       priority: 10,
       beforeRoll: async () => {
         calls.push("first");
-        unsubSecond();
         unsubSecond();
         await Promise.resolve();
       },
@@ -72,27 +81,44 @@ describe("d20-test async interceptors end-to-end", () => {
     });
     await resolver.resolve(d20Test());
     expect(calls).toEqual(["first", "second"]);
-    unsubFirst();
-    await resolver.resolve(d20Test());
-    expect(calls).toEqual(["first", "second"]);
   });
 
-  it("rejects NaN priority", () => {
+  it("rejects NaN priority on register", () => {
     expect(() => new D20TestResolver().register({ priority: NaN })).toThrow(RangeError);
   });
 
-  it("rejects Infinity priority", () => {
+  it("rejects Infinity priority on register", () => {
     expect(() => new D20TestResolver().register({ priority: Infinity })).toThrow(RangeError);
   });
 
-  it("rejects short-circuiting a standalone resolve", async () => {
+  it("rejects non-finite priority in per-call options.interceptors", async () => {
+    await expect(
+      new D20TestResolver(sequenceRng([])).resolve(d20Test(), {
+        interceptors: [{ priority: Number.NaN }],
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it("narrows ContestBeforeRollEvent via event.canShortCircuit", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([])).resolveAgainst(d20Test(), 15, {
+      interceptors: [
+        {
+          beforeRoll: (event) => (event.canShortCircuit ? event.fail("Blinded") : undefined),
+        },
+      ],
+    });
+    expect(outcome.rolled).toBe(false);
+    expect(outcome.succeeded).toBe(false);
+  });
+
+  it("rejects short-circuiting a standalone resolve in beforeRoll", async () => {
     let leaked: ShortCircuitDecision | undefined;
     const resolver = new D20TestResolver(sequenceRng([10]));
     await resolver.resolveAgainst(d20Test(), 10, {
       interceptors: [
         {
           beforeRoll: (event) => {
-            if (event instanceof ContestBeforeRollEvent) {
+            if (event.canShortCircuit) {
               leaked = event.fail("Leaked");
               return leaked;
             }
@@ -107,6 +133,53 @@ describe("d20-test async interceptors end-to-end", () => {
     ).rejects.toThrow(TypeError);
   });
 
+  it("rejects returning a ShortCircuitDecision in afterRoll for a rolled test", async () => {
+    let leaked: ShortCircuitDecision | undefined;
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    await resolver.resolveAgainst(d20Test(), 10, {
+      interceptors: [
+        {
+          beforeRoll: (event) => {
+            if (event.canShortCircuit) {
+              leaked = event.fail("Leaked");
+              return leaked;
+            }
+          },
+        },
+      ],
+    });
+    await expect(
+      resolver.resolve(d20Test(), {
+        interceptors: [{ afterRoll: () => leaked }],
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("rejects returning an OpposedTestOutcome from resolveAgainst afterEvaluate", async () => {
+    const resolver = new D20TestResolver(sequenceRng([13, 13, 12]));
+    const opposed = await resolver.resolveOpposed(d20Test(), d20Test());
+    await expect(
+      resolver.resolveAgainst(d20Test(), 10, {
+        interceptors: [{ afterEvaluate: () => opposed }],
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("aborts without firing resolved if an interceptor throws", async () => {
+    let resolvedFired = false;
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    resolver.register({
+      beforeRoll: () => {
+        throw new Error("UI canceled");
+      },
+      resolved: () => {
+        resolvedFired = true;
+      },
+    });
+    await expect(resolver.resolve(d20Test())).rejects.toThrow("UI canceled");
+    expect(resolvedFired).toBe(false);
+  });
+
   it("runs all 4 phases and supports async Bardic Inspiration in afterEvaluate", async () => {
     const resolver = new D20TestResolver(sequenceRng([10, 6]));
     resolver.register({
@@ -119,6 +192,7 @@ describe("d20-test async interceptors end-to-end", () => {
       },
     });
     const outcome = await resolver.resolveAgainst(d20Test().plus(2), 15);
+    expect(outcome.rolled).toBe(true);
     expect(outcome.succeeded).toBe(true);
     if (outcome.rolled) expect(outcome.margin).toBe(3);
   });
