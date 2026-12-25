@@ -24,6 +24,10 @@
     "./abilities": {
       "types": "./dist/abilities/index.d.ts",
       "import": "./dist/abilities/index.js"
+    },
+    "./skills": {
+      "types": "./dist/skills/index.d.ts",
+      "import": "./dist/skills/index.js"
     }
   },
   "engines": {
