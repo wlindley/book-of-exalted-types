@@ -11,13 +11,11 @@ import {
   SkippedAfterRollEvent,
   type AnyAfterRollEvent,
   type ContestOutcome,
-  type OpposedOutcome,
   type ResolvedOutcome,
-  type TargetOutcome,
 } from "./events.js";
-import { OpposedTestOutcome } from "./opposed-outcome.js";
+import { OpposedTestOutcome, type OpposedOutcome } from "./opposed-outcome.js";
 import { rollD20Test } from "./roll-core.js";
-import { TargetTestOutcome } from "./target-outcome.js";
+import { TargetTestOutcome, type TargetOutcome } from "./target-outcome.js";
 
 type MaybePromise<T> = T | Promise<T>;
 

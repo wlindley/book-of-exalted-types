@@ -70,7 +70,7 @@ describe("d20-test opposed interceptors and error guards end-to-end", () => {
     expect(outcome).toBeInstanceOf(SkippedOpposedOutcome);
     expect(outcome.rolled).toBe(false);
     expect(outcome.succeeded).toBe(true);
-    if (!outcome.rolled) expect(outcome.source).toBe("Blinded");
+    if (!outcome.rolled) expect(outcome.forced.source).toBe("Blinded");
   });
 
   it("skips opponent roll when initiator short-circuits and supports override and promotion", async () => {

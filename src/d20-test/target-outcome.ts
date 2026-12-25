@@ -4,8 +4,28 @@ import {
   D20TestOutcome,
   createOutcomeOverride,
   type OutcomeOverride,
-  type TargetOutcomeEvaluator,
-} from "./outcome-evaluator.js";
+} from "./outcome.js";
+
+export interface TargetRollSnapshot {
+  readonly rawD20: number;
+  readonly total: number;
+}
+
+export interface TargetOutcomeEvaluator {
+  evaluate(roll: TargetRollSnapshot, target: number): boolean;
+}
+
+export class MeetOrBeatEvaluator implements TargetOutcomeEvaluator {
+  constructor() {
+    Object.freeze(this);
+  }
+
+  evaluate(roll: TargetRollSnapshot, target: number): boolean {
+    return roll.total >= target;
+  }
+}
+
+export const MEET_OR_BEAT_EVALUATOR = new MeetOrBeatEvaluator();
 
 export abstract class TargetTestOutcome<TContext = undefined> extends D20TestOutcome {
   readonly test: D20Test<TContext>;
@@ -87,10 +107,6 @@ export class SkippedTargetOutcome<TContext = undefined> extends TargetTestOutcom
     return this.forced.succeeded;
   }
 
-  get source(): string | undefined {
-    return this.forced.source;
-  }
-
   withResult(result: D20TestResult<TContext>): RolledTargetOutcome<TContext> {
     return new RolledTargetOutcome(this.test, this.target, result, this.evaluator, this.override);
   }
@@ -105,3 +121,7 @@ export class SkippedTargetOutcome<TContext = undefined> extends TargetTestOutcom
     );
   }
 }
+
+export type TargetOutcome<TContext = undefined> =
+  | RolledTargetOutcome<TContext>
+  | SkippedTargetOutcome<TContext>;

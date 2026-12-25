@@ -2,17 +2,13 @@ import type { RandomGenerator } from "../dice/index.js";
 import { assertSafeInteger } from "../internal/validation.js";
 import type { D20Test } from "./d20-test.js";
 import { D20TestResult, defaultRandom } from "./d20-test-result.js";
-import type { OpposedOutcome, TargetOutcome } from "./events.js";
 import {
   RolledOpposedOutcome,
   SkippedOpposedOutcome,
   type OpposedOriginFlags,
+  type OpposedOutcome,
 } from "./opposed-outcome.js";
-import {
-  MEET_OR_BEAT_EVALUATOR,
-  createOutcomeOverride,
-  type TargetOutcomeEvaluator,
-} from "./outcome-evaluator.js";
+import { createOutcomeOverride } from "./outcome.js";
 import {
   runAfterRoll,
   runBeforeRoll,
@@ -23,7 +19,13 @@ import {
   type D20TestInterceptor,
 } from "./pipeline.js";
 import { rollD20Test } from "./roll-core.js";
-import { RolledTargetOutcome, SkippedTargetOutcome } from "./target-outcome.js";
+import {
+  MEET_OR_BEAT_EVALUATOR,
+  RolledTargetOutcome,
+  SkippedTargetOutcome,
+  type TargetOutcome,
+  type TargetOutcomeEvaluator,
+} from "./target-outcome.js";
 import { assertValidPriority } from "./validation.js";
 
 export type Unsubscribe = () => void;
