@@ -7,7 +7,7 @@ import {
 } from "./index.js";
 
 describe("DamageTag and damageTag()", () => {
-  it("exposes all 7 built-in damage tags as a frozen list", () => {
+  it("exposes all 7 built-in damage tags", () => {
     expect(STANDARD_DAMAGE_TAGS).toEqual([
       "weapon",
       "spell",
@@ -17,6 +17,9 @@ describe("DamageTag and damageTag()", () => {
       "adamantine",
       "sneak-attack",
     ]);
+  });
+
+  it("freezes STANDARD_DAMAGE_TAGS", () => {
     expect(Object.isFrozen(STANDARD_DAMAGE_TAGS)).toBe(true);
   });
 
@@ -51,9 +54,10 @@ describe("DamageTag and damageTag()", () => {
     expect(() => damageTag("")).toThrow(RangeError);
   });
 
-  it("throws RangeError for whitespace-only input", () => {
-    expect(() => damageTag("   ")).toThrow(RangeError);
-    expect(() => damageTag("\t\n\r")).toThrow(RangeError);
-    expect(() => damageTag("\u00A0")).toThrow(RangeError);
-  });
+  it.each(["   ", "\t\n\r", "\u00A0"])(
+    "throws RangeError for whitespace-only input %j",
+    (input) => {
+      expect(() => damageTag(input)).toThrow(RangeError);
+    },
+  );
 });

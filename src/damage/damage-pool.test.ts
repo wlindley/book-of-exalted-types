@@ -10,14 +10,16 @@ import {
 } from "./index.js";
 
 describe("DamagePool and damage()", () => {
-  it("returns a frozen DamagePool instance", () => {
-    const pool = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] });
+  it("returns a deeply frozen DamagePool instance", () => {
+    const pool = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] }).minus(2);
 
     expect(pool).toBeInstanceOf(DamagePool);
     expect(Object.isFrozen(pool)).toBe(true);
     expect(Object.isFrozen(pool.components)).toBe(true);
     expect(Object.isFrozen(pool.components[0])).toBe(true);
     expect(Object.isFrozen(pool.components[0]?.tags)).toBe(true);
+    expect(Object.isFrozen(pool.reductions)).toBe(true);
+    expect(Object.isFrozen(pool.reductions[0])).toBe(true);
   });
 
   it("rolls an empty damage pool to zero", () => {
@@ -61,20 +63,32 @@ describe("DamagePool and damage()", () => {
   it("supports custom damage types and tags", () => {
     const hellfire = damageType("Hellfire");
     const cursed = damageTag("Cursed");
-    const result = damage(dice(1, D6).plus(2), hellfire, { tags: [cursed, cursed] })
+    const result = damage(dice(1, D6).plus(2), hellfire, { tags: [cursed] })
       .roll(sequenceRng([4]));
 
     expect(result.totalOf(hellfire)).toBe(6);
     expect(result.components[0]?.tags).toEqual([cursed]);
   });
 
-  it("defensively copies tag arrays and leaves original pools unchanged", () => {
+  it("deduplicates component tags in insertion order", () => {
+    const cursed = damageTag("Cursed");
+    const pool = damage(dice(1, D6), "fire", { tags: [cursed, "weapon", cursed] });
+
+    expect(pool.components[0]?.tags).toEqual([cursed, "weapon"]);
+  });
+
+  it("defensively copies tag arrays passed to damage()", () => {
     const rawTags: DamageTag[] = ["weapon"];
     const base = damage(dice(1, D8), "slashing", { tags: rawTags });
     rawTags.push("magical");
-    const boosted = base.plus(dice(1, D6), "fire");
 
     expect(base.components[0]?.tags).toEqual(["weapon"]);
+  });
+
+  it("leaves original pools unchanged when adding components", () => {
+    const base = damage(dice(1, D8), "slashing", { tags: ["weapon"] });
+    const boosted = base.plus(dice(1, D6), "fire");
+
     expect(base.components).toHaveLength(1);
     expect(boosted.components).toHaveLength(2);
   });
@@ -100,8 +114,6 @@ describe("DamagePool and damage()", () => {
       .minus(3);
     const result = pool.roll(sequenceRng([5, 6, 4]));
 
-    expect(Object.isFrozen(pool.reductions)).toBe(true);
-    expect(Object.isFrozen(pool.reductions[0])).toBe(true);
     expect(result.totalOf("fire")).toBe(11);
     expect(result.reductionTotal).toBe(9);
     expect(result.total).toBe(2);
@@ -134,17 +146,12 @@ describe("DamagePool and damage()", () => {
     expect(result.total).toBe(4);
   });
 
-  it("throws RangeError when flat reduction is negative", () => {
-    expect(() => damage(dice(1, D6), "fire").minus(-1)).toThrow(RangeError);
-  });
-
-  it("throws RangeError when flat reduction is not a safe integer", () => {
-    expect(() => damage(dice(1, D6), "fire").minus(1.5)).toThrow(RangeError);
-    expect(() => damage(dice(1, D6), "fire").minus(Number.NaN)).toThrow(RangeError);
-    expect(() =>
-      damage(dice(1, D6), "fire").minus(Number.MAX_SAFE_INTEGER + 1),
-    ).toThrow(RangeError);
-  });
+  it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "throws RangeError when flat reduction %s is invalid",
+    (badReduction) => {
+      expect(() => damage(dice(1, D6), "fire").minus(badReduction)).toThrow(RangeError);
+    },
+  );
 
   it("doubles positive dice across all components without doubling modifiers or reductions", () => {
     const result = damage(dice(1, D8).plus(4), "slashing", { tags: ["weapon"] })
@@ -188,12 +195,21 @@ describe("DamagePool and damage()", () => {
     expect(doubled.roll(sequenceRng([5, 6])).total).toBe(13);
   });
 
-  it("returns the same instance when no component dice change on doubleDice()", () => {
+  it("returns the same instance when doubling an empty DamagePool", () => {
+    const empty = damage();
+
+    expect(empty.doubleDice()).toBe(empty);
+  });
+
+  it("returns the same instance when doubling a flat-only DamagePool", () => {
     const flatOnly = damage(dice().plus(5), "piercing", { tags: ["weapon"] });
+
+    expect(flatOnly.doubleDice()).toBe(flatOnly);
+  });
+
+  it("returns the same instance when no component matches the doubleDice() filter", () => {
     const withDice = damage(dice(1, D8), "slashing", { tags: ["weapon"] });
 
-    expect(damage().doubleDice()).toBeInstanceOf(DamagePool);
-    expect(flatOnly.doubleDice()).toBe(flatOnly);
     expect(withDice.doubleDice("spell")).toBe(withDice);
   });
 });

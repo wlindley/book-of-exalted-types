@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { D4, D6, D8, dice } from "../dice/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
-import { damage, damageTag, damageType } from "./index.js";
+import { DamageResult, damage, damageTag, damageType } from "./index.js";
 
 describe("DamageResult", () => {
   it("returns zero totals and empty collections for an empty damage roll", () => {
@@ -75,11 +75,12 @@ describe("DamageResult", () => {
     expect(result.components[0]?.tags).toEqual(["magical", "weapon", "silvered"]);
   });
 
-  it("freezes the result, components, tags, and reductions", () => {
+  it("returns a deeply frozen DamageResult instance", () => {
     const result = damage(dice(1, D8), "slashing", { tags: ["weapon"] })
       .minus(2)
       .roll(sequenceRng([7]));
 
+    expect(result).toBeInstanceOf(DamageResult);
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.components)).toBe(true);
     expect(Object.isFrozen(result.components[0])).toBe(true);
@@ -160,6 +161,18 @@ describe("DamageResult", () => {
     expect(weaponOnly.totalOf("slashing")).toBe(9);
     expect(weaponOnly.totalOf("fire")).toBe(4);
     expect(weaponOnly.total).toBe(13);
+  });
+
+  it("clamps per-type totals across only the filtered component subset", () => {
+    const result = damage(dice(1, D4).minus(5), "slashing", { tags: ["weapon"] })
+      .plus(dice(2, D6), "slashing", { tags: ["sneak-attack"] })
+      .roll(sequenceRng([1, 4, 5]));
+
+    const weaponOnly = result.filter("weapon");
+
+    expect(result.totalOf("slashing")).toBe(5);
+    expect(weaponOnly.totalOf("slashing")).toBe(0);
+    expect(weaponOnly.total).toBe(0);
   });
 
   it("filters components by predicate and supports chaining", () => {
