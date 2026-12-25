@@ -57,8 +57,8 @@ Immutable fluent builder for multi-type, tagged damage rolls and untyped roll-le
 - `pool.reductions: readonly DamageReduction[]`: Frozen list of `{ pool }` untyped roll-level reductions in insertion order.
 - `pool.plus(other: DamagePool): DamagePool`: Combines two `DamagePool`s, preserving all components and reductions in order.
 - `pool.plus(dicePool: DicePool, type: DamageType, options?: DamageComponentOptions): DamagePool`: Appends a new damage component without merging into existing components of the same type/tags.
-- `pool.reduce(reduction: DicePool | number): DamagePool`: Appends an untyped roll-level reduction. Flat `0` is a no-op; negative or non-safe-integer flat values throw `RangeError`. `DicePool` reductions are evaluated at roll time (and may roll negative).
-- `pool.doubleDice(filter?: DamageComponentFilter): DamagePool`: Returns a pool with positive dice doubled across all components, or only across components matching a `DamageTag` or `(component) => boolean` predicate. Flat modifiers, subtracted dice, and roll-level reductions are never doubled.
+- `pool.minus(reduction: DicePool | number): DamagePool`: Appends an untyped roll-level reduction. Flat `0` is a no-op; negative or non-safe-integer flat values throw `RangeError`. `DicePool` reductions are evaluated at roll time (and may roll negative).
+- `pool.doubleDice(filter?: DamageComponentFilter): DamagePool`: Returns a pool with positive dice doubled across all components, or only across components matching a `DamageTag` or `(component) => boolean` predicate. Flat modifiers, subtracted dice, and roll-level reductions are never doubled. Throws `RangeError` if doubling a matched component exceeds `Number.MAX_SAFE_INTEGER`.
 - `pool.roll(rng?: RandomGenerator): DamageResult`: Rolls all components in order, then all reductions in order, using `rng` (defaults to `SystemRandom`).
 
 ### `DamageResult`
@@ -100,8 +100,8 @@ const sneakAttack = damage(dice(3, D6), "slashing", { tags: ["sneak-attack"] });
 const attack = longsword
   .plus(flameTongue)
   .plus(sneakAttack)
-  .reduce(dice(1, D8)) // e.g., Cutting Words
-  .reduce(5);          // e.g., flat damage reduction
+  .minus(dice(1, D8)) // e.g., Cutting Words
+  .minus(5);          // e.g., flat damage reduction
 
 // Whole-pool or selective dice doubling (modifiers and reductions are untouched)
 const critAll = attack.doubleDice();

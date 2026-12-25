@@ -95,7 +95,7 @@ export class DamagePool {
     );
   }
 
-  reduce(reduction: DicePool | number): DamagePool {
+  minus(reduction: DicePool | number): DamagePool {
     if (typeof reduction === "number") {
       assertNonNegativeSafeInteger(reduction, "reduction");
       if (reduction === 0) {
