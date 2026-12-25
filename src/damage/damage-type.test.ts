@@ -6,7 +6,7 @@ import {
 } from "./index.js";
 
 describe("DamageType and damageType()", () => {
-  it("exposes all 13 SRD 5.2.1 standard damage types as a frozen list", () => {
+  it("exposes all 13 SRD 5.2.1 standard damage types", () => {
     expect(STANDARD_DAMAGE_TYPES).toEqual([
       "acid",
       "bludgeoning",
@@ -22,6 +22,9 @@ describe("DamageType and damageType()", () => {
       "slashing",
       "thunder",
     ]);
+  });
+
+  it("freezes STANDARD_DAMAGE_TYPES", () => {
     expect(Object.isFrozen(STANDARD_DAMAGE_TYPES)).toBe(true);
   });
 
@@ -49,9 +52,10 @@ describe("DamageType and damageType()", () => {
     expect(() => damageType("")).toThrow(RangeError);
   });
 
-  it("throws RangeError for whitespace-only input", () => {
-    expect(() => damageType("   ")).toThrow(RangeError);
-    expect(() => damageType("\t\n\r")).toThrow(RangeError);
-    expect(() => damageType("\u00A0")).toThrow(RangeError);
-  });
+  it.each(["   ", "\t\n\r", "\u00A0"])(
+    "throws RangeError for whitespace-only input %j",
+    (input) => {
+      expect(() => damageType(input)).toThrow(RangeError);
+    },
+  );
 });
