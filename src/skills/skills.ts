@@ -62,10 +62,13 @@ export class Skills {
     if (this.proficiency(id) === tier) {
       return this;
     }
-    const remaining = this.proficiencies.filter((item) => item.skill !== id);
-    const next = tier === ProficiencyTier.NONE
-      ? remaining
-      : [...remaining, { skill: id, tier }];
+    const exists = this.proficiencies.some((item) => item.skill === id);
+    const next =
+      tier === ProficiencyTier.NONE
+        ? this.proficiencies.filter((item) => item.skill !== id)
+        : exists
+          ? this.proficiencies.map((item) => (item.skill === id ? { skill: id, tier } : item))
+          : [...this.proficiencies, { skill: id, tier }];
     return new Skills({ proficiencies: next });
   }
 }

@@ -5,32 +5,37 @@ import {
   Skills,
   skill,
   skills,
-  type CustomSkill,
   type SkillsInit,
 } from "./index.js";
 
 describe("Skills", () => {
-  it("defaults every skill to NONE and freezes instances", () => {
+  it("defaults every skill to NONE and deeply freezes instances", () => {
     const empty = skills();
+    const trained = empty.withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
     expect(empty.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.NONE);
-    expect(empty.proficiencies).toEqual([]);
     expect(Object.isFrozen(empty)).toBe(true);
-    expect(Object.isFrozen(empty.proficiencies)).toBe(true);
+    expect(Object.isFrozen(trained.proficiencies)).toBe(true);
+    expect(Object.isFrozen(trained.proficiencies[0])).toBe(true);
   });
 
-  it("updates proficiency tiers immutably and removes NONE overrides", () => {
-    const custom = skill("sailing") as CustomSkill;
+  it("upgrades, downgrades, and removes overrides while preserving entry order", () => {
+    const sailing = skill("sailing");
     const trained = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
       .withProficiency(Skill.PERCEPTION, ProficiencyTier.EXPERTISE)
-      .withProficiency(custom, ProficiencyTier.PROFICIENT);
-    const downgraded = trained.withProficiency(Skill.STEALTH, ProficiencyTier.NONE);
+      .withProficiency(sailing, ProficiencyTier.PROFICIENT);
+    const upgraded = trained.withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE);
+    const downgraded = upgraded.withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+    const removed = downgraded.withProficiency(Skill.STEALTH, ProficiencyTier.NONE);
 
-    expect(trained.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.PROFICIENT);
-    expect(trained.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.EXPERTISE);
-    expect(trained.proficiency(custom)).toBe(ProficiencyTier.PROFICIENT);
-    expect(downgraded.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.NONE);
-    expect(downgraded.proficiencies).toHaveLength(2);
+    expect(upgraded.proficiencies.map((e) => e.skill)).toEqual([
+      Skill.STEALTH, Skill.PERCEPTION, sailing,
+    ]);
+    expect(upgraded.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.EXPERTISE);
+    expect(downgraded.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.PROFICIENT);
+    expect(removed.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.NONE);
+    expect(removed.proficiencies).toHaveLength(2);
   });
 
   it("strips NONE entries passed to the Skills constructor", () => {
@@ -46,33 +51,39 @@ describe("Skills", () => {
     expect(trained.withProficiency(Skill.ARCANA, ProficiencyTier.NONE)).toBe(trained);
   });
 
-  it("round-trips cleanly through JSON serialization", () => {
+  it("round-trips standard and custom skills cleanly through JSON serialization", () => {
     const original = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
-      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+      .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT);
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
     expect(parsed).toEqual({
       proficiencies: [
         { skill: "stealth", tier: "expertise" },
-        { skill: "perception", tier: "proficient" },
+        { skill: "tostring", tier: "proficient" },
       ],
     });
     expect(new Skills(parsed)).toEqual(original);
   });
 
-  it("rejects duplicate skills, invalid tiers, and empty skill names", () => {
+  it("throws RangeError on duplicate skills in constructor", () => {
     expect(() =>
       new Skills({
         proficiencies: [
           { skill: Skill.STEALTH, tier: ProficiencyTier.PROFICIENT },
-          { skill: Skill.STEALTH, tier: ProficiencyTier.EXPERTISE },
+          { skill: " Stealth " as Skill, tier: ProficiencyTier.EXPERTISE },
         ],
       }),
     ).toThrow(RangeError);
+  });
+
+  it("throws RangeError on invalid proficiency tier", () => {
     expect(() => skills().withProficiency(Skill.STEALTH, "master" as ProficiencyTier)).toThrow(
       RangeError,
     );
-    expect(() => skills().withProficiency("" as CustomSkill, ProficiencyTier.PROFICIENT)).toThrow(
+  });
+
+  it("throws RangeError on empty skill name", () => {
+    expect(() => skills().withProficiency("" as Skill, ProficiencyTier.PROFICIENT)).toThrow(
       RangeError,
     );
   });
