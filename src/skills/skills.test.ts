@@ -73,6 +73,18 @@ describe("Skills", () => {
     expect(initialized.proficiencies).toEqual([]);
   });
 
+  it("defaults withProficiency tier to PROFICIENT when omitted", () => {
+    const trained = skills().withProficiency(Skill.STEALTH);
+
+    expect(trained.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.PROFICIENT);
+  });
+
+  it("returns the same frozen instance when defaulting an already-proficient skill", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(trained.withProficiency(Skill.STEALTH)).toBe(trained);
+  });
+
   it("returns the same frozen instance on no-op proficiency updates", () => {
     const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
     expect(trained.withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)).toBe(trained);
@@ -566,6 +578,12 @@ describe("Skills", () => {
     expect(() => skills().withProficiency(Skill.STEALTH, "master" as ProficiencyTier)).toThrow(
       RangeError,
     );
+  });
+
+  it("throws RangeError when withProficiency receives null tier", () => {
+    expect(() =>
+      skills().withProficiency(Skill.STEALTH, null as unknown as ProficiencyTier),
+    ).toThrow(RangeError);
   });
 
   it("throws RangeError on unknown runtime HalfProficiencyScope", () => {

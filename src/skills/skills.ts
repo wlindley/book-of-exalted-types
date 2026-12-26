@@ -231,7 +231,7 @@ export class Skills {
     return this.customSkills.find((item) => item.skill === id)?.defaultAbility;
   }
 
-  withProficiency(target: Skill, tier: ProficiencyTier): Skills {
+  withProficiency(target: Skill, tier: ProficiencyTier = ProficiencyTier.PROFICIENT): Skills {
     const id = skill(target);
     assertOneOf(tier, PROFICIENCY_TIERS, "proficiency tier");
     const existing = this.proficiencies.find((item) => item.skill === id);
