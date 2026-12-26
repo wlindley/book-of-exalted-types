@@ -120,7 +120,8 @@ function applyAbilityBonuses(
     }
     const raw = abilities.modifier(bonus.ability);
     const applied = bonus.min !== undefined ? Math.max(raw, bonus.min) : raw;
-    next = next.plus(applied, bonus.source ?? bonus.ability);
+    const source = bonus.source !== undefined ? bonus.source : bonus.ability;
+    next = next.plus(applied, source);
   }
   return next;
 }

@@ -316,6 +316,33 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(10);
   });
 
+  it("defaults an additional ability modifier source to the bonus ability when omitted", () => {
+    const courtier = skills().withAbilityBonus(Skill.PERSUASION, Ability.WIS);
+    const profile = makeProfile([10, 10, 10, 10, 16, 10], 2, courtier);
+    const test = profile.d20Test(skillCheck(Skill.PERSUASION));
+
+    expect(test.modifiers.map((m) => m.source)).toEqual([Ability.WIS]);
+  });
+
+  it("does not cap an additional ability modifier that exceeds its minimum", async () => {
+    const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
+    const profile = makeProfile([10, 10, 10, 10, 16, 10], 2, cleric);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
+
+    expect(result.total).toBe(13);
+  });
+
+  it("applies an additional ability modifier to a custom skill check", async () => {
+    const sailing = skill("sailing");
+    const navigator = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withAbilityBonus(sailing, Ability.INT, { min: 1 });
+    const profile = makeProfile([10, 10, 10, 16, 14, 10], 2, navigator);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(15);
+  });
+
   it("does not apply skill ability bonuses to raw ability checks", async () => {
     const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
     const profile = makeProfile([10, 10, 10, 10, 18, 10], 2, cleric);
