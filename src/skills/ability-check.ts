@@ -275,4 +275,12 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
     return evaluateCheck(this, check).test;
   }
+
+  passiveScore(check: AbilityCheck): number {
+    const { test, flatBonus } = evaluateCheck(this, check);
+    const adjustment = test.hasAdvantage ? 5 : test.hasDisadvantage ? -5 : 0;
+    const base = 10 + adjustment;
+    const clampedBase = test.floor !== undefined ? Math.max(test.floor.minValue, base) : base;
+    return clampedBase + flatBonus + 0;
+  }
 }

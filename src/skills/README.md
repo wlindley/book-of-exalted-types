@@ -88,6 +88,7 @@ Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` 
 - `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier; readonly toolProficiency?: ToolProficiency }` (`proficiencyTier` preserves the underlying check/skill tier even when `toolProficiency` is present).
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
 - `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise/tool proficiency bonus (SRD 5.2.1 tool+skill synergy adds Proficiency Bonus at most once, replaces half proficiency, grants Advantage when proficient or expert in the skill, and activates `proficientFloors`), matching skill ability/flat bonuses, skill advantage/disadvantage sources, per-skill and proficient d20 floors, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
+- `profile.passiveScore(check: AbilityCheck): number`: Computes the deterministic passive score `Math.max(floor, 10 + advAdj) + flatBonus` (or `10 + advAdj + flatBonus` when no floor applies), where `advAdj` is `+5` for net Advantage, `-5` for net Disadvantage, or `0` otherwise, `floor` is the highest active d20 floor's `minValue` (clamping the passive base even with Disadvantage), and `flatBonus` is the sum of ability, proficiency/tool, and skill modifiers.
 
 ## Examples
 
@@ -132,6 +133,7 @@ const arcana = profile.d20Test(skillCheck(Skill.ARCANA)); // INT +1, half PB +1,
 const initiative = profile.d20Test(abilityCheck(Ability.DEX));
 const lockpick = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools")); // DEX +4, PB +3, Floor 10
 const sailTest = profile.d20Test(skillCheck(sailing).withToolProficiency("Navigator's Tools")); // WIS +2, PB +3, Advantage, Floor 10
+const passivePerception = profile.passiveScore(skillCheck(Skill.PERCEPTION)); // 10 + WIS (+2) + half PB (+1) = 13
 
 const outcome = await new D20TestResolver().resolveAgainst(stealth, 15);
 ```
