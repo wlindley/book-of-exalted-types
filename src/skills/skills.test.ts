@@ -207,12 +207,45 @@ describe("Skills", () => {
     expect(updated.defaultHalfProficiency).toBe(HalfProficiencyScope.ALL_CHECKS);
   });
 
-  it("round-trips proficiencies, customSkills, and defaultHalfProficiency cleanly through JSON", () => {
+  it("records additional ability bonuses in insertion order with optional min and source", () => {
+    const updated = skills()
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" })
+      .withAbilityBonus(Skill.PERSUASION, Ability.WIS);
+
+    expect(updated.abilityBonuses).toEqual([
+      { skill: Skill.ARCANA, ability: Ability.WIS, min: 1, source: "Thaumaturge" },
+      { skill: Skill.PERSUASION, ability: Ability.WIS },
+    ]);
+  });
+
+  it("deeply freezes abilityBonuses entries", () => {
+    const updated = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS);
+
+    expect(Object.isFrozen(updated.abilityBonuses)).toBe(true);
+    expect(Object.isFrozen(updated.abilityBonuses[0])).toBe(true);
+  });
+
+  it("normalizes negative zero min in abilityBonuses", () => {
+    const updated = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: -0 });
+
+    expect(Object.is(updated.abilityBonuses[0]?.min, 0)).toBe(true);
+  });
+
+  it("preserves abilityBonuses across withProficiency updates", () => {
+    const updated = skills()
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+
+    expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
+  });
+
+  it("round-trips all Skills fields cleanly through JSON", () => {
     const original = skills()
       .withCustomSkill(skill("sailing"), Ability.WIS)
       .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
       .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT)
-      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" });
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
     expect(parsed).toEqual({
       proficiencies: [
@@ -221,6 +254,7 @@ describe("Skills", () => {
       ],
       customSkills: [{ skill: "sailing", defaultAbility: "wisdom" }],
       defaultHalfProficiency: "skills",
+      abilityBonuses: [{ skill: "arcana", ability: "wisdom", min: 1, source: "Thaumaturge" }],
     });
     expect(new Skills(parsed)).toEqual(original);
   });
@@ -271,6 +305,16 @@ describe("Skills", () => {
     expect(() =>
       new Skills({ defaultHalfProficiency: null as unknown as HalfProficiencyScope }),
     ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withAbilityBonus receives an unknown runtime ability", () => {
+    expect(() => skills().withAbilityBonus(Skill.ARCANA, "luck" as Ability)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withAbilityBonus receives a non-integer min", () => {
+    expect(() => skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1.5 })).toThrow(
+      RangeError,
+    );
   });
 
   it("throws RangeError on empty skill name", () => {
