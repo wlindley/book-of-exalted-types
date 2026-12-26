@@ -727,6 +727,60 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(14);
   });
 
+  it("adds proficiency bonus without advantage for a raw ability check with labeled tool proficiency", async () => {
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
+    const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
+    const result = await resolver([5, 18]).resolve(test);
+
+    expect(test.hasAdvantage).toBe(false);
+    expect(result.modifiers[1]).toMatchObject({ value: 3, source: "Thieves' Tools" });
+    expect(result.total).toBe(10);
+  });
+
+  it("defaults unlabeled tool proficiency modifier source to Tool Proficiency on raw checks", async () => {
+    const profile = makeProfile([10, 12, 10, 10, 10, 10], 3);
+    const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency());
+    const result = await resolver([4]).resolve(test);
+
+    expect(result.modifiers[1]).toMatchObject({ value: 3, source: "Tool Proficiency" });
+    expect(result.total).toBe(8);
+  });
+
+  it("replaces half proficiency bonus on a raw ability check with tool proficiency", async () => {
+    const jack = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 4, jack);
+    const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
+    const result = await resolver([5]).resolve(test);
+
+    expect(test.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+    expect(result.modifiers).toHaveLength(1);
+    expect(result.modifiers[0]).toMatchObject({ value: 4, source: "Thieves' Tools" });
+    expect(result.total).toBe(9);
+  });
+
+  it("applies proficient floors to raw ability checks with tool proficiency", async () => {
+    const rogue = skills().withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
+    const result = await resolver([3]).resolve(test);
+
+    expect(test.floor).toStrictEqual({ minValue: 10, source: "Reliable Talent" });
+    expect(result.total).toBe(12);
+  });
+
+  it("serializes AbilityCheckContext with toolProficiency cleanly to JSON", () => {
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
+    const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
+
+    expect(Object.isFrozen(test.context.toolProficiency)).toBe(true);
+    expect(JSON.parse(JSON.stringify(test.context))).toEqual({
+      kind: "ability-check",
+      ability: "dexterity",
+      proficiencyTier: "none",
+      toolProficiency: { source: "Thieves' Tools" },
+    });
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));

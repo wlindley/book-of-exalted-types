@@ -66,12 +66,17 @@ export interface AbilityCheckContext {
   readonly ability: Ability;
   readonly skill?: Skill;
   readonly proficiencyTier: ProficiencyTier;
+  readonly toolProficiency?: ToolProficiency;
 }
 
 export interface AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
   readonly skills: Skills;
+}
+
+function toolProficiencySource(tool: ToolProficiency): string {
+  return tool.source !== undefined ? tool.source : "Tool Proficiency";
 }
 
 function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability): Ability {
@@ -102,19 +107,24 @@ function buildCheckContext(check: AbilityCheck, skillSet: Skills): AbilityCheckC
     skillSet.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
       ? ProficiencyTier.HALF
       : ProficiencyTier.NONE;
-  return Object.freeze({
-    kind: "ability-check",
-    ability: check.ability,
-    proficiencyTier,
-  });
+  const tool =
+    check.toolProficiency !== undefined ? freezeToolProficiency(check.toolProficiency) : undefined;
+  return Object.freeze(
+    tool !== undefined
+      ? { kind: "ability-check", ability: check.ability, proficiencyTier, toolProficiency: tool }
+      : { kind: "ability-check", ability: check.ability, proficiencyTier },
+  );
 }
 
 function applyProficiencyBonus(
   test: D20Test<AbilityCheckContext>,
-  tier: ProficiencyTier,
+  context: AbilityCheckContext,
   pb: ProficiencyBonus,
 ): D20Test<AbilityCheckContext> {
-  switch (tier) {
+  if (context.toolProficiency !== undefined) {
+    return test.plus(pb.value, toolProficiencySource(context.toolProficiency));
+  }
+  switch (context.proficiencyTier) {
     case ProficiencyTier.PROFICIENT:
       return test.plus(pb.value, "Proficiency");
     case ProficiencyTier.EXPERTISE:
@@ -211,7 +221,7 @@ function applyFloors(
       }
     }
   }
-  if (isProficientTier(context.proficiencyTier)) {
+  if (isProficientTier(context.proficiencyTier) || context.toolProficiency !== undefined) {
     for (const entry of skillSet.proficientFloors) {
       next = next.withFloor(entry.minValue, entry.source);
     }
@@ -234,11 +244,7 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
     const context = buildCheckContext(check, this.skills);
     const base = d20Test(context).plus(this.abilities.modifier(context.ability), context.ability);
-    const withProficiency = applyProficiencyBonus(
-      base,
-      context.proficiencyTier,
-      this.proficiencyBonus,
-    );
+    const withProficiency = applyProficiencyBonus(base, context, this.proficiencyBonus);
     const withAbilityBonuses = applyAbilityBonuses(
       withProficiency,
       context.skill,
