@@ -52,7 +52,7 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 0 | 0 | 0 |
+| `High` | 2 | 2 | 0 |
 | `Medium` | 3 | 2 | 1 |
 | `Low` | 0 | 0 | 0 |
 
@@ -63,3 +63,5 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | #66 | `Medium` | No-comment (`LGTM`) | Over-cautious | Minor `isFrozen` check in JSON test & accurate `HALF`/PB assertion did not draw comments. |
 | #68 | `Medium` | No-comment (`LGTM`) | Over-cautious | Omitting duplicate sibling `TypeError` cases & `Ability.INT` override test did not draw comments. |
 | #67 | `Medium` | 1 clarifying thread | Hit | Flagged SRD-unspecified passive floor + Disadvantage order; drew exact consistency question on `ability-check.test.ts:1009`. |
+| #73 | `High` | No-comment | Hit | Focused `!== undefined` parity fix with mirrored `TypeError` tests merged cleanly with no comments. |
+| #74 | `High` | No-comment | Hit | Focused test-hygiene cleanup (non-default override, sibling `TypeError` symmetry, guarded `isFrozen` split) merged cleanly. |
