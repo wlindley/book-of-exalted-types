@@ -938,6 +938,118 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(12);
   });
 
+  it("computes passive score as 10 plus ability modifier for a raw ability check", () => {
+    const profile = makeProfile([10, 16, 10, 10, 10, 10], 2);
+
+    expect(profile.passiveScore(abilityCheck(Ability.DEX))).toBe(13);
+  });
+
+  it("computes passive score with proficiency, ability bonuses, and flat modifiers", () => {
+    const observant = skills()
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withAbilityBonus(Skill.PERCEPTION, Ability.INT, { source: "Insightful" })
+      .plus(Skill.PERCEPTION, 5, "Observant");
+    const profile = makeProfile([10, 10, 10, 12, 15, 10], 2, observant);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(20);
+  });
+
+  it("computes passive score with negative ability and flat modifiers", () => {
+    const burdened = skills().minus(Skill.STEALTH, 2, "Clanking Gear");
+    const profile = makeProfile([10, 8, 10, 10, 10, 10], 2, burdened);
+
+    expect(profile.passiveScore(skillCheck(Skill.STEALTH))).toBe(7);
+  });
+
+  it("computes passive score for a custom skill check with an ability override", () => {
+    const sailing = skill("sailing");
+    const sailor = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withProficiency(sailing, ProficiencyTier.PROFICIENT);
+    const profile = makeProfile([16, 10, 10, 10, 10, 10], 2, sailor);
+
+    expect(profile.passiveScore(skillCheck(sailing, Ability.STR))).toBe(15);
+  });
+
+  it("adds 5 to passive score when the check has advantage", () => {
+    const alert = skills()
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withAdvantage(Skill.PERCEPTION, "Keen Sight");
+    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, alert);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(19);
+  });
+
+  it("subtracts 5 from passive score when the check has disadvantage", () => {
+    const dim = skills()
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withDisadvantage(Skill.PERCEPTION, "Dim Light");
+    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, dim);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(9);
+  });
+
+  it("applies no advantage adjustment to passive score when advantage and disadvantage cancel", () => {
+    const mixed = skills()
+      .withAdvantage(Skill.PERCEPTION, "Keen Sight")
+      .withDisadvantage(Skill.PERCEPTION, "Dim Light");
+    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, mixed);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(12);
+  });
+
+  it("applies tool proficiency bonus and skill synergy advantage to passive score", () => {
+    const rogue = skills().withProficiency(Skill.INVESTIGATION, ProficiencyTier.PROFICIENT);
+    const profile = makeProfile([10, 10, 10, 12, 10, 10], 3, rogue);
+    const check = skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools");
+
+    expect(profile.passiveScore(check)).toBe(19);
+  });
+
+  it("clamps passive score base to a per-skill floor even with disadvantage", () => {
+    const eloquent = skills()
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue")
+      .withDisadvantage(Skill.PERSUASION, "Hostile");
+    const profile = makeProfile([10, 10, 10, 10, 10, 14], 2, eloquent);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(12);
+  });
+
+  it("clamps passive score base to a proficient floor even with disadvantage", () => {
+    const armoredRogue = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withProficientFloor(10, "Reliable Talent")
+      .withDisadvantage(Skill.STEALTH, "Plate Armor");
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 2, armoredRogue);
+
+    expect(profile.passiveScore(skillCheck(Skill.STEALTH))).toBe(14);
+  });
+
+  it("raises a straight passive score when the floor exceeds 10", () => {
+    const eloquent = skills().withFloor(Skill.PERSUASION, 12, "Mastery");
+    const profile = makeProfile([10, 10, 10, 10, 10, 12], 2, eloquent);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(13);
+  });
+
+  it("keeps the advantage passive base of 15 when the floor is lower than 15", () => {
+    const eloquent = skills()
+      .withAdvantage(Skill.PERSUASION, "Charm")
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+    const profile = makeProfile([10, 10, 10, 10, 10, 12], 2, eloquent);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(16);
+  });
+
+  it("raises an advantaged passive score when the floor exceeds 15", () => {
+    const eloquent = skills()
+      .withAdvantage(Skill.PERSUASION, "Charm")
+      .withFloor(Skill.PERSUASION, 18, "Boon");
+    const profile = makeProfile([10, 10, 10, 10, 10, 12], 2, eloquent);
+
+    expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(19);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
