@@ -103,23 +103,25 @@ function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability
 }
 
 function buildCheckContext(check: AbilityCheck, skillSet: Skills): AbilityCheckContext {
+  const tool =
+    check.toolProficiency !== undefined ? freezeToolProficiency(check.toolProficiency) : undefined;
   if (check.kind === "skill") {
     const normalizedSkill = skill(check.skill);
     const ability = resolveSkillAbility(normalizedSkill, skillSet, check.ability);
-    return Object.freeze({
-      kind: "ability-check",
+    const proficiencyTier = skillSet.proficiency(normalizedSkill);
+    const base = {
+      kind: "ability-check" as const,
       ability,
       skill: normalizedSkill,
-      proficiencyTier: skillSet.proficiency(normalizedSkill),
-    });
+      proficiencyTier,
+    };
+    return Object.freeze(tool !== undefined ? { ...base, toolProficiency: tool } : base);
   }
   assertAbility(check.ability);
   const proficiencyTier =
     skillSet.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
       ? ProficiencyTier.HALF
       : ProficiencyTier.NONE;
-  const tool =
-    check.toolProficiency !== undefined ? freezeToolProficiency(check.toolProficiency) : undefined;
   return Object.freeze(
     tool !== undefined
       ? { kind: "ability-check", ability: check.ability, proficiencyTier, toolProficiency: tool }
@@ -132,7 +134,7 @@ function applyProficiencyBonus(
   context: AbilityCheckContext,
   pb: ProficiencyBonus,
 ): D20Test<AbilityCheckContext> {
-  if (context.toolProficiency !== undefined) {
+  if (context.toolProficiency !== undefined && !isProficientTier(context.proficiencyTier)) {
     return test.plus(pb.value, toolProficiencySource(context.toolProficiency));
   }
   switch (context.proficiencyTier) {
@@ -188,20 +190,23 @@ function applyFlatBonuses(
 
 function applyAdvantageSources(
   test: D20Test<AbilityCheckContext>,
-  targetSkill: Skill | undefined,
+  context: AbilityCheckContext,
   skillSet: Skills,
 ): D20Test<AbilityCheckContext> {
-  if (targetSkill === undefined) {
+  if (context.skill === undefined) {
     return test;
   }
   let next = test;
   for (const entry of skillSet.advantageSources) {
-    if (entry.skill === targetSkill) {
+    if (entry.skill === context.skill) {
       next = next.withAdvantage(entry.source);
     }
   }
+  if (context.toolProficiency !== undefined && isProficientTier(context.proficiencyTier)) {
+    next = next.withAdvantage(toolProficiencySource(context.toolProficiency));
+  }
   for (const entry of skillSet.disadvantageSources) {
-    if (entry.skill === targetSkill) {
+    if (entry.skill === context.skill) {
       next = next.withDisadvantage(entry.source);
     }
   }
@@ -263,7 +268,7 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
       this.abilities,
     );
     const withFlatBonuses = applyFlatBonuses(withAbilityBonuses, context.skill, this.skills);
-    const withAdvantage = applyAdvantageSources(withFlatBonuses, context.skill, this.skills);
+    const withAdvantage = applyAdvantageSources(withFlatBonuses, context, this.skills);
     return applyFloors(withAdvantage, context, this.skills);
   }
 }
