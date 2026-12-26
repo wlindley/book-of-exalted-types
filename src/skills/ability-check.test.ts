@@ -578,6 +578,7 @@ describe("AbilityCheckProfile", () => {
         advantageSources: [],
         disadvantageSources: [],
         floors: [],
+        proficientFloors: [],
       },
     });
   });
