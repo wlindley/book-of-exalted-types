@@ -580,6 +580,18 @@ describe("Skills", () => {
     ).toThrow(RangeError);
   });
 
+  it("throws TypeError when Skills constructor receives null proficiencies", () => {
+    expect(() =>
+      new Skills({ proficiencies: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
+  });
+
+  it("throws TypeError when Skills constructor receives null customSkills", () => {
+    expect(() =>
+      new Skills({ customSkills: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
+  });
+
   it("throws TypeError when Skills constructor receives null abilityBonuses", () => {
     expect(() =>
       new Skills({ abilityBonuses: null as unknown as readonly never[] }),
