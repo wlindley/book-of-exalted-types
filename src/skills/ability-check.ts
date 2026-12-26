@@ -165,6 +165,23 @@ function applyAdvantageSources(
   return next;
 }
 
+function applyFloors(
+  test: D20Test<AbilityCheckContext>,
+  targetSkill: Skill | undefined,
+  skillSet: Skills,
+): D20Test<AbilityCheckContext> {
+  if (targetSkill === undefined) {
+    return test;
+  }
+  let next = test;
+  for (const entry of skillSet.floors) {
+    if (entry.skill === targetSkill) {
+      next = next.withFloor(entry.minValue, entry.source);
+    }
+  }
+  return next;
+}
+
 export class AbilityCheckProfile implements AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -192,6 +209,7 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
       this.abilities,
     );
     const withFlatBonuses = applyFlatBonuses(withAbilityBonuses, context.skill, this.skills);
-    return applyAdvantageSources(withFlatBonuses, context.skill, this.skills);
+    const withAdvantage = applyAdvantageSources(withFlatBonuses, context.skill, this.skills);
+    return applyFloors(withAdvantage, context.skill, this.skills);
   }
 }

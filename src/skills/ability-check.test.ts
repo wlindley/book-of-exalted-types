@@ -506,6 +506,41 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(17);
   });
 
+  it("applies a per-skill floor to a matching skill check", async () => {
+    const eloquent = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+    const profile = makeProfile([10, 10, 10, 10, 10, 14], 2, eloquent);
+    const test = profile.d20Test(skillCheck(Skill.PERSUASION));
+    const result = await resolver([3]).resolve(test);
+
+    expect(test.floor).toStrictEqual({ minValue: 10, source: "Silver Tongue" });
+    expect(result.total).toBe(12);
+  });
+
+  it("applies a per-skill floor to a custom skill check", async () => {
+    const sailing = skill("sailing");
+    const captain = skills().withCustomSkill(sailing, Ability.WIS).withFloor(sailing, 10);
+    const profile = makeProfile([10, 10, 10, 10, 12, 10], 2, captain);
+    const result = await resolver([2]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(11);
+  });
+
+  it("does not apply a per-skill floor to a different skill", async () => {
+    const eloquent = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, eloquent);
+    const result = await resolver([3]).resolve(profile.d20Test(skillCheck(Skill.DECEPTION)));
+
+    expect(result.total).toBe(3);
+  });
+
+  it("does not apply per-skill floors to raw ability checks", async () => {
+    const eloquent = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, eloquent);
+    const result = await resolver([3]).resolve(profile.d20Test(abilityCheck(Ability.CHA)));
+
+    expect(result.total).toBe(3);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
@@ -542,6 +577,7 @@ describe("AbilityCheckProfile", () => {
         flatBonuses: [],
         advantageSources: [],
         disadvantageSources: [],
+        floors: [],
       },
     });
   });

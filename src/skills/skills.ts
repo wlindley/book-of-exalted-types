@@ -1,5 +1,5 @@
 import type { Ability } from "../abilities/index.js";
-import { assertOneOf, assertSafeInteger } from "../internal/validation.js";
+import { assertIntegerInRange, assertOneOf, assertSafeInteger } from "../internal/validation.js";
 import { assertAbility, defaultAbilityOf, isStandardSkill, skill, type Skill } from "./skill.js";
 
 export enum ProficiencyTier {
@@ -51,6 +51,12 @@ export interface SkillAdvantageEntry {
   readonly source?: string;
 }
 
+export interface SkillFloorEntry {
+  readonly skill: Skill;
+  readonly minValue: number;
+  readonly source?: string;
+}
+
 export interface SkillsInit {
   readonly proficiencies?: readonly SkillProficiencyEntry[];
   readonly customSkills?: readonly CustomSkillEntry[];
@@ -59,6 +65,7 @@ export interface SkillsInit {
   readonly flatBonuses?: readonly SkillFlatBonus[];
   readonly advantageSources?: readonly SkillAdvantageEntry[];
   readonly disadvantageSources?: readonly SkillAdvantageEntry[];
+  readonly floors?: readonly SkillFloorEntry[];
 }
 
 function normalizeProficiencies(
@@ -143,6 +150,21 @@ function buildAdvantageEntry(target: Skill, source?: string): SkillAdvantageEntr
   return Object.freeze(source !== undefined ? { skill: id, source } : { skill: id });
 }
 
+function buildSkillFloor(target: Skill, minValue: number, source?: string): SkillFloorEntry {
+  const id = skill(target);
+  assertIntegerInRange(minValue, 1, 20, "minValue");
+  return Object.freeze(
+    source !== undefined ? { skill: id, minValue, source } : { skill: id, minValue },
+  );
+}
+
+function freezeEntries<T>(
+  entries: readonly T[] | undefined,
+  normalize: (entry: T) => T,
+): readonly T[] {
+  return Object.freeze((entries !== undefined ? entries : []).map(normalize));
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
@@ -151,6 +173,7 @@ export class Skills {
   readonly flatBonuses: readonly SkillFlatBonus[];
   readonly advantageSources: readonly SkillAdvantageEntry[];
   readonly disadvantageSources: readonly SkillAdvantageEntry[];
+  readonly floors: readonly SkillFloorEntry[];
 
   constructor(init: SkillsInit = {}) {
     const scope =
@@ -161,19 +184,15 @@ export class Skills {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     this.defaultHalfProficiency = scope;
-    const abilityBonuses = init.abilityBonuses !== undefined ? init.abilityBonuses : [];
-    const flatBonuses = init.flatBonuses !== undefined ? init.flatBonuses : [];
-    const advantageSources = init.advantageSources !== undefined ? init.advantageSources : [];
-    const disadvantageSources =
-      init.disadvantageSources !== undefined ? init.disadvantageSources : [];
-    this.abilityBonuses = Object.freeze(abilityBonuses.map(normalizeAbilityBonus));
-    this.flatBonuses = normalizeFlatBonuses(flatBonuses);
-    this.advantageSources = Object.freeze(
-      advantageSources.map((entry) => buildAdvantageEntry(entry.skill, entry.source)),
+    this.abilityBonuses = freezeEntries(init.abilityBonuses, normalizeAbilityBonus);
+    this.flatBonuses = normalizeFlatBonuses(init.flatBonuses !== undefined ? init.flatBonuses : []);
+    this.advantageSources = freezeEntries(init.advantageSources, (e) =>
+      buildAdvantageEntry(e.skill, e.source),
     );
-    this.disadvantageSources = Object.freeze(
-      disadvantageSources.map((entry) => buildAdvantageEntry(entry.skill, entry.source)),
+    this.disadvantageSources = freezeEntries(init.disadvantageSources, (e) =>
+      buildAdvantageEntry(e.skill, e.source),
     );
+    this.floors = freezeEntries(init.floors, (e) => buildSkillFloor(e.skill, e.minValue, e.source));
     Object.freeze(this);
   }
 
@@ -267,6 +286,12 @@ export class Skills {
     });
   }
 
+  withFloor(target: Skill, minValue: number, source?: string): Skills {
+    return this.#with({
+      floors: [...this.floors, buildSkillFloor(target, minValue, source)],
+    });
+  }
+
   #addFlatBonus(target: Skill, value: number, sign: 1 | -1, source?: string): Skills {
     const id = skill(target);
     assertSafeInteger(value, "value");
@@ -287,6 +312,7 @@ export class Skills {
       flatBonuses: this.flatBonuses,
       advantageSources: this.advantageSources,
       disadvantageSources: this.disadvantageSources,
+      floors: this.floors,
     };
   }
 
