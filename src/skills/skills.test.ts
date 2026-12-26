@@ -239,6 +239,23 @@ describe("Skills", () => {
     expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
   });
 
+  it("preserves proficiencies across withAbilityBonus updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.EXPERTISE)
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
+
+    expect(updated.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.EXPERTISE);
+  });
+
+  it("ignores extra skill and ability properties passed in withAbilityBonus options", () => {
+    const existing = skills().withAbilityBonus(Skill.RELIGION, Ability.CHA, { min: 2 }).abilityBonuses[0];
+    const updated = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, existing);
+
+    expect(updated.abilityBonuses).toStrictEqual([
+      { skill: Skill.ARCANA, ability: Ability.WIS, min: 2 },
+    ]);
+  });
+
   it("round-trips all Skills fields cleanly through JSON", () => {
     const original = skills()
       .withCustomSkill(skill("sailing"), Ability.WIS)
@@ -305,6 +322,12 @@ describe("Skills", () => {
     expect(() =>
       new Skills({ defaultHalfProficiency: null as unknown as HalfProficiencyScope }),
     ).toThrow(RangeError);
+  });
+
+  it("throws TypeError when Skills constructor receives null abilityBonuses", () => {
+    expect(() =>
+      new Skills({ abilityBonuses: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
   });
 
   it("throws RangeError when withAbilityBonus receives an unknown runtime ability", () => {

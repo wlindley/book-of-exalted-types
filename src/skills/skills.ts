@@ -123,7 +123,8 @@ export class Skills {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     this.defaultHalfProficiency = scope;
-    this.abilityBonuses = Object.freeze((init.abilityBonuses ?? []).map(normalizeAbilityBonus));
+    const abilityBonuses = init.abilityBonuses !== undefined ? init.abilityBonuses : [];
+    this.abilityBonuses = Object.freeze(abilityBonuses.map(normalizeAbilityBonus));
     Object.freeze(this);
   }
 
@@ -188,7 +189,12 @@ export class Skills {
     ability: Ability,
     options?: SkillAbilityBonusOptions,
   ): Skills {
-    const entry: SkillAbilityBonus = { skill: target, ability, ...(options ?? {}) };
+    const entry: SkillAbilityBonus = {
+      skill: target,
+      ability,
+      ...(options?.min !== undefined ? { min: options.min } : {}),
+      ...(options?.source !== undefined ? { source: options.source } : {}),
+    };
     return this.#with({ abilityBonuses: [...this.abilityBonuses, entry] });
   }
 
