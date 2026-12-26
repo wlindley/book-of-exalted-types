@@ -3,14 +3,36 @@ import { d20Test, type D20Test } from "../d20-test/index.js";
 import { assertAbility, skill, type Skill } from "./skill.js";
 import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
 
+export interface ToolProficiency {
+  readonly source?: string;
+}
+
+function freezeToolProficiency(entry: ToolProficiency): ToolProficiency {
+  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+    throw new TypeError("toolProficiency must be an object");
+  }
+  return Object.freeze(entry.source !== undefined ? { source: entry.source } : {});
+}
+
 export class RawAbilityCheck {
   readonly kind = "ability" as const;
   readonly ability: Ability;
+  readonly toolProficiency?: ToolProficiency;
 
-  constructor(ability: Ability) {
+  constructor(ability: Ability, toolProficiency?: ToolProficiency) {
     assertAbility(ability);
     this.ability = ability;
+    if (toolProficiency !== undefined) {
+      this.toolProficiency = freezeToolProficiency(toolProficiency);
+    }
     Object.freeze(this);
+  }
+
+  withToolProficiency(source?: string): RawAbilityCheck {
+    if (this.toolProficiency !== undefined && this.toolProficiency.source === source) {
+      return this;
+    }
+    return new RawAbilityCheck(this.ability, source !== undefined ? { source } : {});
   }
 }
 
