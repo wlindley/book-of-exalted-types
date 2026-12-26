@@ -189,8 +189,12 @@ export class Skills {
         ? init.defaultHalfProficiency
         : HalfProficiencyScope.NONE;
     assertOneOf(scope, HALF_PROFICIENCY_SCOPES, "half proficiency scope");
-    this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
-    this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
+    this.proficiencies = normalizeProficiencies(
+      init.proficiencies !== undefined ? init.proficiencies : [],
+    );
+    this.customSkills = normalizeCustomSkills(
+      init.customSkills !== undefined ? init.customSkills : [],
+    );
     this.defaultHalfProficiency = scope;
     this.abilityBonuses = freezeEntries(init.abilityBonuses, normalizeAbilityBonus);
     this.flatBonuses = normalizeFlatBonuses(init.flatBonuses !== undefined ? init.flatBonuses : []);
