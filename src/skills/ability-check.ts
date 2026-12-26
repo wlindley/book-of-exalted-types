@@ -104,6 +104,27 @@ function applyProficiencyBonus(
   }
 }
 
+function applyAbilityBonuses(
+  test: D20Test<AbilityCheckContext>,
+  targetSkill: Skill | undefined,
+  skillSet: Skills,
+  abilities: AbilityScores,
+): D20Test<AbilityCheckContext> {
+  if (targetSkill === undefined) {
+    return test;
+  }
+  let next = test;
+  for (const bonus of skillSet.abilityBonuses) {
+    if (bonus.skill !== targetSkill) {
+      continue;
+    }
+    const raw = abilities.modifier(bonus.ability);
+    const applied = bonus.min !== undefined ? Math.max(raw, bonus.min) : raw;
+    next = next.plus(applied, bonus.source ?? bonus.ability);
+  }
+  return next;
+}
+
 export class AbilityCheckProfile implements AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -119,6 +140,11 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
     const context = buildCheckContext(check, this.skills);
     const base = d20Test(context).plus(this.abilities.modifier(context.ability), context.ability);
-    return applyProficiencyBonus(base, context.proficiencyTier, this.proficiencyBonus);
+    const withProficiency = applyProficiencyBonus(
+      base,
+      context.proficiencyTier,
+      this.proficiencyBonus,
+    );
+    return applyAbilityBonuses(withProficiency, context.skill, this.skills, this.abilities);
   }
 }

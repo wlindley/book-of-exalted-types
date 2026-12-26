@@ -265,6 +265,65 @@ describe("AbilityCheckProfile", () => {
     expect(profile.d20Test(skillCheck(Skill.ATHLETICS)).modifiers).toEqual([]);
   });
 
+  it("adds an additional ability modifier to a matching skill check", async () => {
+    const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { source: "Thaumaturge" });
+    const profile = makeProfile([10, 10, 10, 14, 16, 10], 2, cleric);
+    const test = profile.d20Test(skillCheck(Skill.ARCANA));
+    const result = await resolver([10]).resolve(test);
+
+    expect(result.total).toBe(15);
+    expect(test.modifiers.map((m) => m.source)).toEqual([Ability.INT, "Thaumaturge"]);
+  });
+
+  it("clamps an additional ability modifier to its minimum", async () => {
+    const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
+    const profile = makeProfile([10, 10, 10, 12, 8, 10], 2, cleric);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
+
+    expect(result.total).toBe(12);
+  });
+
+  it("applies a negative additional ability modifier when no minimum is set", async () => {
+    const courtier = skills().withAbilityBonus(Skill.PERSUASION, Ability.WIS);
+    const profile = makeProfile([10, 10, 10, 10, 8, 14], 2, courtier);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERSUASION)));
+
+    expect(result.total).toBe(11);
+  });
+
+  it("omits a zero additional ability modifier when no minimum is set", () => {
+    const courtier = skills().withAbilityBonus(Skill.PERSUASION, Ability.WIS);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, courtier);
+
+    expect(profile.d20Test(skillCheck(Skill.PERSUASION)).modifiers).toEqual([]);
+  });
+
+  it("stacks multiple ability bonuses on the same skill", async () => {
+    const scholar = skills()
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
+      .withAbilityBonus(Skill.ARCANA, Ability.CHA);
+    const profile = makeProfile([10, 10, 10, 10, 14, 16], 2, scholar);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
+
+    expect(result.total).toBe(15);
+  });
+
+  it("does not apply a skill ability bonus to a different skill", async () => {
+    const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
+    const profile = makeProfile([10, 10, 10, 10, 18, 10], 2, cleric);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.HISTORY)));
+
+    expect(result.total).toBe(10);
+  });
+
+  it("does not apply skill ability bonuses to raw ability checks", async () => {
+    const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
+    const profile = makeProfile([10, 10, 10, 10, 18, 10], 2, cleric);
+    const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.INT)));
+
+    expect(result.total).toBe(10);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
