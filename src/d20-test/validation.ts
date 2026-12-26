@@ -1,17 +1,11 @@
+import { assertIntegerInRange } from "../internal/validation.js";
+
 export function assertSlotIndex(index: number, length: number): void {
-  if (!Number.isSafeInteger(index) || index < 0 || index >= length) {
-    throw new RangeError(
-      `slotIndex must be an integer between 0 and ${length - 1}, received ${index}`,
-    );
-  }
+  assertIntegerInRange(index, 0, length - 1, "slotIndex");
 }
 
 export function assertD20Face(value: number, name: string): void {
-  if (!Number.isSafeInteger(value) || value < 1 || value > 20) {
-    throw new RangeError(
-      `${name} must be an integer between 1 and 20, received ${value}`,
-    );
-  }
+  assertIntegerInRange(value, 1, 20, name);
 }
 
 export function assertValidPriority(priority: number): void {

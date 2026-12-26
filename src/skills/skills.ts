@@ -143,6 +143,13 @@ function buildAdvantageEntry(target: Skill, source?: string): SkillAdvantageEntr
   return Object.freeze(source !== undefined ? { skill: id, source } : { skill: id });
 }
 
+function freezeEntries<T>(
+  entries: readonly T[] | undefined,
+  normalize: (entry: T) => T,
+): readonly T[] {
+  return Object.freeze((entries !== undefined ? entries : []).map(normalize));
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
@@ -161,18 +168,13 @@ export class Skills {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     this.defaultHalfProficiency = scope;
-    const abilityBonuses = init.abilityBonuses !== undefined ? init.abilityBonuses : [];
-    const flatBonuses = init.flatBonuses !== undefined ? init.flatBonuses : [];
-    const advantageSources = init.advantageSources !== undefined ? init.advantageSources : [];
-    const disadvantageSources =
-      init.disadvantageSources !== undefined ? init.disadvantageSources : [];
-    this.abilityBonuses = Object.freeze(abilityBonuses.map(normalizeAbilityBonus));
-    this.flatBonuses = normalizeFlatBonuses(flatBonuses);
-    this.advantageSources = Object.freeze(
-      advantageSources.map((entry) => buildAdvantageEntry(entry.skill, entry.source)),
+    this.abilityBonuses = freezeEntries(init.abilityBonuses, normalizeAbilityBonus);
+    this.flatBonuses = normalizeFlatBonuses(init.flatBonuses !== undefined ? init.flatBonuses : []);
+    this.advantageSources = freezeEntries(init.advantageSources, (e) =>
+      buildAdvantageEntry(e.skill, e.source),
     );
-    this.disadvantageSources = Object.freeze(
-      disadvantageSources.map((entry) => buildAdvantageEntry(entry.skill, entry.source)),
+    this.disadvantageSources = freezeEntries(init.disadvantageSources, (e) =>
+      buildAdvantageEntry(e.skill, e.source),
     );
     Object.freeze(this);
   }

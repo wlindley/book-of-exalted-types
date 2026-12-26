@@ -25,3 +25,16 @@ export function assertOneOf<T extends string>(
     throw new RangeError(`Unknown ${label}: ${String(value)}`);
   }
 }
+
+export function assertIntegerInRange(
+  value: number,
+  min: number,
+  max: number,
+  name: string,
+): void {
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new RangeError(
+      `${name} must be an integer between ${min} and ${max}, received ${value}`,
+    );
+  }
+}
