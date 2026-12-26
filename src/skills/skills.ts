@@ -40,11 +40,18 @@ export interface SkillAbilityBonus {
   readonly source?: string;
 }
 
+export interface SkillFlatBonus {
+  readonly skill: Skill;
+  readonly value: number;
+  readonly source?: string;
+}
+
 export interface SkillsInit {
   readonly proficiencies?: readonly SkillProficiencyEntry[];
   readonly customSkills?: readonly CustomSkillEntry[];
   readonly defaultHalfProficiency?: HalfProficiencyScope;
   readonly abilityBonuses?: readonly SkillAbilityBonus[];
+  readonly flatBonuses?: readonly SkillFlatBonus[];
 }
 
 function normalizeProficiencies(
@@ -108,11 +115,28 @@ function normalizeAbilityBonus(entry: SkillAbilityBonus): SkillAbilityBonus {
   return Object.freeze(result);
 }
 
+function buildFlatBonus(id: Skill, value: number, source?: string): SkillFlatBonus {
+  return Object.freeze(source !== undefined ? { skill: id, value, source } : { skill: id, value });
+}
+
+function normalizeFlatBonuses(entries: readonly SkillFlatBonus[]): readonly SkillFlatBonus[] {
+  const normalized: SkillFlatBonus[] = [];
+  for (const entry of entries) {
+    const id = skill(entry.skill);
+    assertSafeInteger(entry.value, "value");
+    if (entry.value !== 0) {
+      normalized.push(buildFlatBonus(id, entry.value, entry.source));
+    }
+  }
+  return Object.freeze(normalized);
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
   readonly defaultHalfProficiency: HalfProficiencyScope;
   readonly abilityBonuses: readonly SkillAbilityBonus[];
+  readonly flatBonuses: readonly SkillFlatBonus[];
 
   constructor(init: SkillsInit = {}) {
     const scope =
@@ -124,7 +148,9 @@ export class Skills {
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     this.defaultHalfProficiency = scope;
     const abilityBonuses = init.abilityBonuses !== undefined ? init.abilityBonuses : [];
+    const flatBonuses = init.flatBonuses !== undefined ? init.flatBonuses : [];
     this.abilityBonuses = Object.freeze(abilityBonuses.map(normalizeAbilityBonus));
+    this.flatBonuses = normalizeFlatBonuses(flatBonuses);
     Object.freeze(this);
   }
 
@@ -198,12 +224,32 @@ export class Skills {
     return this.#with({ abilityBonuses: [...this.abilityBonuses, entry] });
   }
 
+  plus(target: Skill, value: number, source?: string): Skills {
+    return this.#addFlatBonus(target, value, 1, source);
+  }
+
+  minus(target: Skill, value: number, source?: string): Skills {
+    return this.#addFlatBonus(target, value, -1, source);
+  }
+
+  #addFlatBonus(target: Skill, value: number, sign: 1 | -1, source?: string): Skills {
+    const id = skill(target);
+    assertSafeInteger(value, "value");
+    if (value === 0) {
+      return this;
+    }
+    return this.#with({
+      flatBonuses: [...this.flatBonuses, buildFlatBonus(id, sign * value, source)],
+    });
+  }
+
   #toInit(): SkillsInit {
     return {
       proficiencies: this.proficiencies,
       customSkills: this.customSkills,
       defaultHalfProficiency: this.defaultHalfProficiency,
       abilityBonuses: this.abilityBonuses,
+      flatBonuses: this.flatBonuses,
     };
   }
 
