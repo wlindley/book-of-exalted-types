@@ -30,4 +30,5 @@ export {
   type AbilityCheck,
   type AbilityCheckContext,
   type AbilityCheckSubject,
+  type ToolProficiency,
 } from "./ability-check.js";

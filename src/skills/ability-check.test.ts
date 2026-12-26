@@ -15,6 +15,7 @@ import {
   skills,
   type AbilityCheckContext,
   type Skills,
+  type ToolProficiency,
 } from "./index.js";
 
 function makeProfile(
@@ -59,11 +60,74 @@ describe("AbilityCheck prompts", () => {
     expect(skillCheck(skill("  Sailing \t"), Ability.WIS).skill).toBe("sailing");
   });
 
+  it("records a labeled toolProficiency on RawAbilityCheck", () => {
+    const check = abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools");
+
+    expect(check.toolProficiency).toStrictEqual({ source: "Thieves' Tools" });
+  });
+
+  it("records an unlabeled toolProficiency on RawAbilityCheck", () => {
+    const check = abilityCheck(Ability.DEX).withToolProficiency();
+
+    expect(check.toolProficiency).toStrictEqual({});
+  });
+
+  it("replaces an existing toolProficiency source on RawAbilityCheck", () => {
+    const original = abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools");
+    const updated = original.withToolProficiency("Disguise Kit");
+
+    expect(updated.toolProficiency).toStrictEqual({ source: "Disguise Kit" });
+  });
+
+  it("returns the same frozen RawAbilityCheck instance when withToolProficiency is unchanged", () => {
+    const original = abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools");
+
+    expect(original.withToolProficiency("Thieves' Tools")).toBe(original);
+  });
+
+  it("freezes toolProficiency on RawAbilityCheck", () => {
+    const check = abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools");
+
+    expect(Object.isFrozen(check.toolProficiency)).toBe(true);
+  });
+
   it("serializes RawAbilityCheck cleanly to JSON", () => {
     expect(JSON.parse(JSON.stringify(abilityCheck(Ability.INT)))).toEqual({
       kind: "ability",
       ability: "intelligence",
     });
+  });
+
+  it("round-trips RawAbilityCheck with labeled toolProficiency cleanly through JSON", () => {
+    const original = abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools");
+    const parsed = JSON.parse(JSON.stringify(original)) as {
+      kind: "ability";
+      ability: Ability;
+      toolProficiency: ToolProficiency;
+    };
+
+    expect(parsed).toEqual({
+      kind: "ability",
+      ability: "dexterity",
+      toolProficiency: { source: "Thieves' Tools" },
+    });
+    expect(new RawAbilityCheck(parsed.ability, parsed.toolProficiency)).toEqual(original);
+  });
+
+  it("round-trips RawAbilityCheck with unlabeled toolProficiency cleanly through JSON", () => {
+    const original = abilityCheck(Ability.DEX).withToolProficiency();
+    const parsed = JSON.parse(JSON.stringify(original)) as {
+      kind: "ability";
+      ability: Ability;
+      toolProficiency: ToolProficiency;
+    };
+
+    expect(parsed).toEqual({
+      kind: "ability",
+      ability: "dexterity",
+      toolProficiency: {},
+    });
+    expect(new RawAbilityCheck(parsed.ability, parsed.toolProficiency)).toEqual(original);
   });
 
   it("serializes SkillCheck cleanly to JSON", () => {
@@ -88,6 +152,24 @@ describe("AbilityCheck prompts", () => {
 
   it("throws RangeError when skillCheck receives an empty skill name", () => {
     expect(() => skillCheck("" as Skill)).toThrow(RangeError);
+  });
+
+  it("throws TypeError when RawAbilityCheck receives null toolProficiency", () => {
+    expect(() => new RawAbilityCheck(Ability.DEX, null as unknown as ToolProficiency)).toThrow(
+      TypeError,
+    );
+  });
+
+  it("throws TypeError when RawAbilityCheck receives a non-object toolProficiency", () => {
+    expect(
+      () => new RawAbilityCheck(Ability.DEX, "Thieves' Tools" as unknown as ToolProficiency),
+    ).toThrow(TypeError);
+  });
+
+  it("throws TypeError when RawAbilityCheck receives an array toolProficiency", () => {
+    expect(() => new RawAbilityCheck(Ability.DEX, [] as unknown as ToolProficiency)).toThrow(
+      TypeError,
+    );
   });
 });
 
