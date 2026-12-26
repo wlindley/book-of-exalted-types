@@ -7,6 +7,7 @@ import {
   Skills,
   skill,
   skills,
+  type SkillAbilityBonus,
   type SkillsInit,
 } from "./index.js";
 
@@ -247,12 +248,17 @@ describe("Skills", () => {
     expect(updated.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.EXPERTISE);
   });
 
-  it("ignores extra skill and ability properties passed in withAbilityBonus options", () => {
-    const existing = skills().withAbilityBonus(Skill.RELIGION, Ability.CHA, { min: 2 }).abilityBonuses[0];
-    const updated = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, existing);
+  it("uses only min and source from options when a SkillAbilityBonus is passed to withAbilityBonus", () => {
+    const template: SkillAbilityBonus = {
+      skill: Skill.RELIGION,
+      ability: Ability.CHA,
+      min: 2,
+      source: "Thaumaturge",
+    };
+    const updated = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, template);
 
     expect(updated.abilityBonuses).toStrictEqual([
-      { skill: Skill.ARCANA, ability: Ability.WIS, min: 2 },
+      { skill: Skill.ARCANA, ability: Ability.WIS, min: 2, source: "Thaumaturge" },
     ]);
   });
 
