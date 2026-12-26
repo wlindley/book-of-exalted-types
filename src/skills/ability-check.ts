@@ -165,17 +165,32 @@ function applyAdvantageSources(
   return next;
 }
 
+function isProficientTier(tier: ProficiencyTier): boolean {
+  switch (tier) {
+    case ProficiencyTier.PROFICIENT:
+    case ProficiencyTier.EXPERTISE:
+      return true;
+    case ProficiencyTier.HALF:
+    case ProficiencyTier.NONE:
+      return false;
+  }
+}
+
 function applyFloors(
   test: D20Test<AbilityCheckContext>,
-  targetSkill: Skill | undefined,
+  context: AbilityCheckContext,
   skillSet: Skills,
 ): D20Test<AbilityCheckContext> {
-  if (targetSkill === undefined) {
-    return test;
-  }
   let next = test;
-  for (const entry of skillSet.floors) {
-    if (entry.skill === targetSkill) {
+  if (context.skill !== undefined) {
+    for (const entry of skillSet.floors) {
+      if (entry.skill === context.skill) {
+        next = next.withFloor(entry.minValue, entry.source);
+      }
+    }
+  }
+  if (isProficientTier(context.proficiencyTier)) {
+    for (const entry of skillSet.proficientFloors) {
       next = next.withFloor(entry.minValue, entry.source);
     }
   }
@@ -210,6 +225,6 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
     );
     const withFlatBonuses = applyFlatBonuses(withAbilityBonuses, context.skill, this.skills);
     const withAdvantage = applyAdvantageSources(withFlatBonuses, context.skill, this.skills);
-    return applyFloors(withAdvantage, context.skill, this.skills);
+    return applyFloors(withAdvantage, context, this.skills);
   }
 }

@@ -1,4 +1,5 @@
 import type { Ability } from "../abilities/index.js";
+import type { D20Floor } from "../d20-test/index.js";
 import { assertIntegerInRange, assertOneOf, assertSafeInteger } from "../internal/validation.js";
 import { assertAbility, defaultAbilityOf, isStandardSkill, skill, type Skill } from "./skill.js";
 
@@ -66,6 +67,7 @@ export interface SkillsInit {
   readonly advantageSources?: readonly SkillAdvantageEntry[];
   readonly disadvantageSources?: readonly SkillAdvantageEntry[];
   readonly floors?: readonly SkillFloorEntry[];
+  readonly proficientFloors?: readonly D20Floor[];
 }
 
 function normalizeProficiencies(
@@ -158,6 +160,11 @@ function buildSkillFloor(target: Skill, minValue: number, source?: string): Skil
   );
 }
 
+function buildProficientFloor(minValue: number, source?: string): D20Floor {
+  assertIntegerInRange(minValue, 1, 20, "minValue");
+  return Object.freeze(source !== undefined ? { minValue, source } : { minValue });
+}
+
 function freezeEntries<T>(
   entries: readonly T[] | undefined,
   normalize: (entry: T) => T,
@@ -174,6 +181,7 @@ export class Skills {
   readonly advantageSources: readonly SkillAdvantageEntry[];
   readonly disadvantageSources: readonly SkillAdvantageEntry[];
   readonly floors: readonly SkillFloorEntry[];
+  readonly proficientFloors: readonly D20Floor[];
 
   constructor(init: SkillsInit = {}) {
     const scope =
@@ -193,6 +201,9 @@ export class Skills {
       buildAdvantageEntry(e.skill, e.source),
     );
     this.floors = freezeEntries(init.floors, (e) => buildSkillFloor(e.skill, e.minValue, e.source));
+    this.proficientFloors = freezeEntries(init.proficientFloors, (e) =>
+      buildProficientFloor(e.minValue, e.source),
+    );
     Object.freeze(this);
   }
 
@@ -292,6 +303,12 @@ export class Skills {
     });
   }
 
+  withProficientFloor(minValue: number, source?: string): Skills {
+    return this.#with({
+      proficientFloors: [...this.proficientFloors, buildProficientFloor(minValue, source)],
+    });
+  }
+
   #addFlatBonus(target: Skill, value: number, sign: 1 | -1, source?: string): Skills {
     const id = skill(target);
     assertSafeInteger(value, "value");
@@ -313,6 +330,7 @@ export class Skills {
       advantageSources: this.advantageSources,
       disadvantageSources: this.disadvantageSources,
       floors: this.floors,
+      proficientFloors: this.proficientFloors,
     };
   }
 
