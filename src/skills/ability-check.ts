@@ -84,6 +84,14 @@ export class AnySkillCheck {
     this.checks = Object.freeze(Array.from(checks, normalizeSkillCandidate));
     Object.freeze(this);
   }
+
+  withToolProficiency(source?: string): AnySkillCheck {
+    const next = this.checks.map((entry) => entry.withToolProficiency(source));
+    if (next.every((entry, index) => entry === this.checks[index])) {
+      return this;
+    }
+    return new AnySkillCheck(next);
+  }
 }
 
 export type AbilityCheck = RawAbilityCheck | SkillCheck | AnySkillCheck;
