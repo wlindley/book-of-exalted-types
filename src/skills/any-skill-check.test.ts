@@ -221,4 +221,37 @@ describe("AnySkillCheck", () => {
     const check = anySkillCheck([Skill.INVESTIGATION, Skill.SLEIGHT_OF_HAND]).withToolProficiency();
     expect(check.withToolProficiency()).toBe(check);
   });
+
+  it("applies a shared ability override to bare Skill candidates", () => {
+    const profile = abilityCheckProfile({
+      abilities: { [Ability.STR]: 16, [Ability.DEX]: 8 },
+      skills: skills().withProficiency(Skill.ACROBATICS),
+      pb: 2,
+    });
+    const test = profile.d20Test(anySkillCheck([Skill.ACROBATICS, Skill.ATHLETICS], Ability.STR));
+    expect(test.context.ability).toBe(Ability.STR);
+    expect(test.context.skill).toBe(Skill.ACROBATICS);
+  });
+
+  it("overwrites a differing child SkillCheck ability with shared ability while preserving toolProficiency", () => {
+    const check = anySkillCheck(
+      [skillCheck(Skill.ACROBATICS, Ability.DEX).withToolProficiency("Rope")],
+      Ability.STR,
+    );
+    expect(check.checks[0]).toEqual(skillCheck(Skill.ACROBATICS, Ability.STR).withToolProficiency("Rope"));
+  });
+
+  it("keeps the same frozen SkillCheck instance when child ability already matches shared ability", () => {
+    const existing = skillCheck(Skill.ATHLETICS, Ability.STR);
+    const check = anySkillCheck([existing], Ability.STR);
+    expect(check.checks[0]).toBe(existing);
+  });
+
+  it("throws RangeError when shared ability is invalid", () => {
+    expect(() => anySkillCheck([Skill.ACROBATICS], "luck" as Ability)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when shared ability is null", () => {
+    expect(() => anySkillCheck([Skill.ACROBATICS], null as unknown as Ability)).toThrow(RangeError);
+  });
 });

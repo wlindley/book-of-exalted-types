@@ -64,9 +64,16 @@ export class SkillCheck {
 
 export type AnySkillCheckCandidate = Skill | SkillCheck;
 
-function normalizeSkillCandidate(entry: AnySkillCheckCandidate): SkillCheck {
-  if (typeof entry === "string") return new SkillCheck(entry);
-  if (entry instanceof SkillCheck) return entry;
+function normalizeSkillCandidate(
+  entry: AnySkillCheckCandidate,
+  ability: Ability | undefined,
+): SkillCheck {
+  if (typeof entry === "string") return new SkillCheck(entry, ability);
+  if (entry instanceof SkillCheck) {
+    return ability !== undefined && entry.ability !== ability
+      ? new SkillCheck(entry.skill, ability, entry.toolProficiency)
+      : entry;
+  }
   throw new TypeError("Each candidate must be a Skill or SkillCheck");
 }
 
@@ -74,14 +81,17 @@ export class AnySkillCheck {
   readonly kind = "any-skill" as const;
   readonly checks: readonly SkillCheck[];
 
-  constructor(checks: readonly AnySkillCheckCandidate[]) {
+  constructor(checks: readonly AnySkillCheckCandidate[], ability?: Ability) {
     if (!Array.isArray(checks)) {
       throw new TypeError("checks must be an array");
     }
     if (checks.length === 0) {
       throw new RangeError("checks must contain at least one skill check");
     }
-    this.checks = Object.freeze(Array.from(checks, normalizeSkillCandidate));
+    if (ability !== undefined) {
+      assertAbility(ability);
+    }
+    this.checks = Object.freeze(Array.from(checks, (entry) => normalizeSkillCandidate(entry, ability)));
     Object.freeze(this);
   }
 
@@ -104,8 +114,11 @@ export function skillCheck(target: Skill, ability?: Ability): SkillCheck {
   return new SkillCheck(target, ability);
 }
 
-export function anySkillCheck(checks: readonly AnySkillCheckCandidate[]): AnySkillCheck {
-  return new AnySkillCheck(checks);
+export function anySkillCheck(
+  checks: readonly AnySkillCheckCandidate[],
+  ability?: Ability,
+): AnySkillCheck {
+  return new AnySkillCheck(checks, ability);
 }
 
 export interface AbilityCheckContext {
