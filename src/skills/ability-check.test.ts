@@ -863,6 +863,81 @@ describe("AbilityCheckProfile", () => {
     });
   });
 
+  it("adds proficiency bonus without advantage for an unproficient skill with tool proficiency", async () => {
+    const profile = makeProfile([10, 10, 10, 12, 10, 10], 3);
+    const test = profile.d20Test(skillCheck(Skill.INVESTIGATION).withToolProficiency());
+    const result = await resolver([4, 19]).resolve(test);
+
+    expect(test.hasAdvantage).toBe(false);
+    expect(test.context.proficiencyTier).toBe(ProficiencyTier.NONE);
+    expect(result.modifiers[1]).toMatchObject({ value: 3, source: "Tool Proficiency" });
+    expect(result.total).toBe(8);
+  });
+
+  it("replaces half proficiency bonus without advantage for a half-proficient skill with tool proficiency", async () => {
+    const jack = skills().withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 4, jack);
+    const test = profile.d20Test(
+      skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
+    );
+    const result = await resolver([5, 19]).resolve(test);
+
+    expect(test.context.proficiencyTier).toBe(ProficiencyTier.HALF);
+    expect(result.modifiers).toHaveLength(1);
+    expect(result.modifiers[0]).toMatchObject({ value: 4, source: "Thieves' Tools" });
+    expect(result.total).toBe(9);
+  });
+
+  it("grants advantage without stacking proficiency bonus for a proficient skill with tool proficiency", async () => {
+    const rogue = skills().withProficiency(Skill.INVESTIGATION, ProficiencyTier.PROFICIENT);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 3, rogue);
+    const test = profile.d20Test(
+      skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
+    );
+    const result = await resolver([4, 17]).resolve(test);
+
+    expect(test.context.proficiencyTier).toBe(ProficiencyTier.PROFICIENT);
+    expect(test.advantageSources).toStrictEqual([{ count: 2, source: "Thieves' Tools" }]);
+    expect(result.total).toBe(20);
+  });
+
+  it("grants advantage without stacking proficiency bonus for an expertise skill with unlabeled tool proficiency", async () => {
+    const rogue = skills().withProficiency(Skill.INVESTIGATION, ProficiencyTier.EXPERTISE);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 3, rogue);
+    const test = profile.d20Test(skillCheck(Skill.INVESTIGATION).withToolProficiency());
+    const result = await resolver([4, 16]).resolve(test);
+
+    expect(test.context.proficiencyTier).toBe(ProficiencyTier.EXPERTISE);
+    expect(test.advantageSources).toStrictEqual([{ count: 2, source: "Tool Proficiency" }]);
+    expect(result.total).toBe(22);
+  });
+
+  it("cancels tool synergy advantage with skill disadvantage to a straight roll", async () => {
+    const armoredRogue = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withDisadvantage(Skill.STEALTH, "Plate Armor");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armoredRogue);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH).withToolProficiency("Thieves' Tools"));
+    const result = await resolver([11, 3]).resolve(test);
+
+    expect(test.advantageSources).toStrictEqual([{ count: 2, source: "Thieves' Tools" }]);
+    expect(test.disadvantageSources).toStrictEqual([{ count: 2, source: "Plate Armor" }]);
+    expect(result.slots).toHaveLength(1);
+    expect(result.total).toBe(13);
+  });
+
+  it("applies proficient floors to unproficient skill checks with tool proficiency", async () => {
+    const rogue = skills().withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const test = profile.d20Test(
+      skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
+    );
+    const result = await resolver([3]).resolve(test);
+
+    expect(test.floor).toStrictEqual({ minValue: 10, source: "Reliable Talent" });
+    expect(result.total).toBe(12);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));

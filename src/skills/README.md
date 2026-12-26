@@ -82,12 +82,12 @@ Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` 
 
 - `ToolProficiency`: `{ readonly source?: string }` representing proficiency with a relevant tool on an ability check.
 - `new RawAbilityCheck(ability: Ability, toolProficiency?: ToolProficiency)` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`, optional `toolProficiency`) with `.withToolProficiency(source?: string): RawAbilityCheck`. Throws `RangeError` for an unknown runtime ability or `TypeError` for a `null`, non-object, or array `toolProficiency`.
-- `new SkillCheck(target: Skill, ability?: Ability)` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override). Throws `RangeError` for an empty skill name or unknown runtime ability.
+- `new SkillCheck(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency)` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override, optional `toolProficiency`) with `.withToolProficiency(source?: string): SkillCheck`. Throws `RangeError` for an empty skill name or unknown runtime ability, or `TypeError` for a `null`, non-object, or array `toolProficiency`.
 - `AbilityCheck`: Discriminated union `RawAbilityCheck | SkillCheck`.
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
 - `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier; readonly toolProficiency?: ToolProficiency }` (`proficiencyTier` preserves the underlying check/skill tier even when `toolProficiency` is present).
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
-- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise/tool proficiency bonus (replacing half proficiency on raw tool checks and activating `proficientFloors`), matching skill ability/flat bonuses, skill advantage/disadvantage sources, per-skill and proficient d20 floors, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
+- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise/tool proficiency bonus (SRD 5.2.1 tool+skill synergy adds Proficiency Bonus at most once, replaces half proficiency, grants Advantage when proficient or expert in the skill, and activates `proficientFloors`), matching skill ability/flat bonuses, skill advantage/disadvantage sources, per-skill and proficient d20 floors, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
 
 ## Examples
 
@@ -131,7 +131,7 @@ const athletics = profile.d20Test(skillCheck(Skill.ATHLETICS)); // receives half
 const arcana = profile.d20Test(skillCheck(Skill.ARCANA)); // INT +1, half PB +1, WIS +2
 const initiative = profile.d20Test(abilityCheck(Ability.DEX));
 const lockpick = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools")); // DEX +4, PB +3, Floor 10
-const sailTest = profile.d20Test(skillCheck(sailing)); // uses registered Ability.WIS
+const sailTest = profile.d20Test(skillCheck(sailing).withToolProficiency("Navigator's Tools")); // WIS +2, PB +3, Advantage, Floor 10
 
 const outcome = await new D20TestResolver().resolveAgainst(stealth, 15);
 ```
