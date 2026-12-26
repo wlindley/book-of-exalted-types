@@ -409,6 +409,53 @@ describe("Skills", () => {
     expect(updated.flatBonuses).toStrictEqual([{ skill: Skill.STEALTH, value: 2 }]);
   });
 
+  it("records per-skill floors with optional source label", () => {
+    const updated = skills()
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue")
+      .withFloor(Skill.DECEPTION, 10);
+
+    expect(updated.floors).toStrictEqual([
+      { skill: Skill.PERSUASION, minValue: 10, source: "Silver Tongue" },
+      { skill: Skill.DECEPTION, minValue: 10 },
+    ]);
+  });
+
+  it("accepts inclusive minValue bounds 1 and 20 in withFloor", () => {
+    const updated = skills().withFloor(Skill.STEALTH, 1).withFloor(Skill.PERCEPTION, 20);
+
+    expect(updated.floors).toStrictEqual([
+      { skill: Skill.STEALTH, minValue: 1 },
+      { skill: Skill.PERCEPTION, minValue: 20 },
+    ]);
+  });
+
+  it("deeply freezes floors entries", () => {
+    const updated = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+
+    expect(Object.isFrozen(updated.floors)).toBe(true);
+    expect(Object.isFrozen(updated.floors[0])).toBe(true);
+  });
+
+  it("preserves floors across withProficiency updates", () => {
+    const updated = skills()
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue")
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(updated.floors).toStrictEqual([
+      { skill: Skill.PERSUASION, minValue: 10, source: "Silver Tongue" },
+    ]);
+  });
+
+  it("preserves proficiencies and advantageSources across withFloor updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withAdvantage(Skill.STEALTH, "Boots")
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+
+    expect(updated.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.EXPERTISE);
+    expect(updated.advantageSources).toStrictEqual([{ skill: Skill.STEALTH, source: "Boots" }]);
+  });
+
   it("round-trips all Skills fields cleanly through JSON", () => {
     const original = skills()
       .withCustomSkill(skill("sailing"), Ability.WIS)
@@ -418,7 +465,8 @@ describe("Skills", () => {
       .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" })
       .plus(Skill.STEALTH, 2, "Gloves")
       .withAdvantage(Skill.PERCEPTION, "Keen Sight")
-      .withDisadvantage(Skill.STEALTH, "Heavy Armor");
+      .withDisadvantage(Skill.STEALTH, "Heavy Armor")
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue");
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
     expect(parsed).toEqual({
       proficiencies: [
@@ -431,6 +479,7 @@ describe("Skills", () => {
       flatBonuses: [{ skill: "stealth", value: 2, source: "Gloves" }],
       advantageSources: [{ skill: "perception", source: "Keen Sight" }],
       disadvantageSources: [{ skill: "stealth", source: "Heavy Armor" }],
+      floors: [{ skill: "persuasion", minValue: 10, source: "Silver Tongue" }],
     });
     expect(new Skills(parsed)).toEqual(original);
   });
@@ -507,6 +556,12 @@ describe("Skills", () => {
     ).toThrow(TypeError);
   });
 
+  it("throws TypeError when Skills constructor receives null floors", () => {
+    expect(() =>
+      new Skills({ floors: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
+  });
+
   it("throws RangeError when withAbilityBonus receives an unknown runtime ability", () => {
     expect(() => skills().withAbilityBonus(Skill.ARCANA, "luck" as Ability)).toThrow(RangeError);
   });
@@ -535,6 +590,22 @@ describe("Skills", () => {
 
   it("throws RangeError when withDisadvantage receives an empty skill name", () => {
     expect(() => skills().withDisadvantage("" as Skill)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withFloor receives an empty skill name", () => {
+    expect(() => skills().withFloor("" as Skill, 10)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withFloor receives minValue below 1", () => {
+    expect(() => skills().withFloor(Skill.PERSUASION, 0)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withFloor receives minValue above 20", () => {
+    expect(() => skills().withFloor(Skill.PERSUASION, 21)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withFloor receives a non-integer minValue", () => {
+    expect(() => skills().withFloor(Skill.PERSUASION, 10.5)).toThrow(RangeError);
   });
 
   it("throws RangeError on empty skill name", () => {

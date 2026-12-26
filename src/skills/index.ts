@@ -17,6 +17,7 @@ export {
   type SkillAbilityBonusOptions,
   type SkillAdvantageEntry,
   type SkillFlatBonus,
+  type SkillFloorEntry,
   type SkillProficiencyEntry,
   type SkillsInit,
 } from "./skills.js";
