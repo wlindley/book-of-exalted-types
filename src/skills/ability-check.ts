@@ -126,6 +126,23 @@ function applyAbilityBonuses(
   return next;
 }
 
+function applyFlatBonuses(
+  test: D20Test<AbilityCheckContext>,
+  targetSkill: Skill | undefined,
+  skillSet: Skills,
+): D20Test<AbilityCheckContext> {
+  if (targetSkill === undefined) {
+    return test;
+  }
+  let next = test;
+  for (const bonus of skillSet.flatBonuses) {
+    if (bonus.skill === targetSkill) {
+      next = next.plus(bonus.value, bonus.source);
+    }
+  }
+  return next;
+}
+
 export class AbilityCheckProfile implements AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -146,6 +163,12 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
       context.proficiencyTier,
       this.proficiencyBonus,
     );
-    return applyAbilityBonuses(withProficiency, context.skill, this.skills, this.abilities);
+    const withAbilityBonuses = applyAbilityBonuses(
+      withProficiency,
+      context.skill,
+      this.skills,
+      this.abilities,
+    );
+    return applyFlatBonuses(withAbilityBonuses, context.skill, this.skills);
   }
 }

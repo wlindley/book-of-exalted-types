@@ -351,6 +351,57 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(10);
   });
 
+  it("adds a flat bonus to a matching skill check", async () => {
+    const equipped = skills().plus(Skill.STEALTH, 2, "Boots of Stealth");
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 2, equipped);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([10]).resolve(test);
+
+    expect(result.total).toBe(14);
+    expect(test.modifiers.map((m) => m.source)).toEqual([Ability.DEX, "Boots of Stealth"]);
+  });
+
+  it("subtracts a flat penalty from a matching skill check", async () => {
+    const penalized = skills().minus(Skill.ATHLETICS, 3, "Exhausted");
+    const profile = makeProfile([14, 10, 10, 10, 10, 10], 2, penalized);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ATHLETICS)));
+
+    expect(result.total).toBe(9);
+  });
+
+  it("stacks multiple flat bonuses on the same skill", async () => {
+    const stacked = skills().plus(Skill.PERCEPTION, 2, "Goggles").plus(Skill.PERCEPTION, 1);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, stacked);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERCEPTION)));
+
+    expect(result.total).toBe(13);
+  });
+
+  it("does not apply a flat skill bonus to a different skill", async () => {
+    const equipped = skills().plus(Skill.STEALTH, 5);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, equipped);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ACROBATICS)));
+
+    expect(result.total).toBe(10);
+  });
+
+  it("applies a flat bonus to a custom skill check", async () => {
+    const sailing = skill("sailing");
+    const sailor = skills().withCustomSkill(sailing, Ability.WIS).plus(sailing, 3, "Compass");
+    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, sailor);
+    const result = await resolver([10]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(15);
+  });
+
+  it("does not apply flat skill bonuses to raw ability checks", async () => {
+    const equipped = skills().plus(Skill.STEALTH, 5);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, equipped);
+    const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
+
+    expect(result.total).toBe(10);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
