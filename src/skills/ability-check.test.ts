@@ -541,6 +541,110 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(3);
   });
 
+  it("applies a proficient floor to proficient skill checks", async () => {
+    const rogue = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 2, rogue);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([3]).resolve(test);
+
+    expect(test.floor).toStrictEqual({ minValue: 10, source: "Reliable Talent" });
+    expect(result.total).toBe(14);
+  });
+
+  it("applies a proficient floor to expertise skill checks", async () => {
+    const rogue = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const result = await resolver([4]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
+
+    expect(result.total).toBe(14);
+  });
+
+  it("applies a proficient floor to a proficient skill check with an ability override", async () => {
+    const rogue = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([14, 10, 10, 10, 10, 10], 2, rogue);
+    const result = await resolver([3]).resolve(
+      profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR)),
+    );
+
+    expect(result.total).toBe(14);
+  });
+
+  it("applies a proficient floor to a proficient custom skill check", async () => {
+    const sailing = skill("sailing");
+    const rogue = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withProficiency(sailing, ProficiencyTier.PROFICIENT)
+      .withProficientFloor(10);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const result = await resolver([2]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(12);
+  });
+
+  it("does not apply a proficient floor to unproficient skill checks", async () => {
+    const rogue = skills().withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([3]).resolve(test);
+
+    expect(test.floor).toBeUndefined();
+    expect(result.total).toBe(3);
+  });
+
+  it("does not apply a proficient floor to half-proficient skill checks", async () => {
+    const bardRogue = skills()
+      .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
+      .withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const result = await resolver([3]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
+
+    expect(result.total).toBe(4);
+  });
+
+  it("does not apply a proficient floor to raw ability checks", async () => {
+    const bardRogue = skills()
+      .withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS)
+      .withProficientFloor(10, "Reliable Talent");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const result = await resolver([3]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
+
+    expect(result.total).toBe(4);
+  });
+
+  it("uses the per-skill floor when it exceeds a proficient floor", async () => {
+    const bardRogue = skills()
+      .withProficiency(Skill.PERSUASION, ProficiencyTier.PROFICIENT)
+      .withProficientFloor(10, "Reliable Talent")
+      .withFloor(Skill.PERSUASION, 12, "Silver Tongue");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const test = profile.d20Test(skillCheck(Skill.PERSUASION));
+    const result = await resolver([5]).resolve(test);
+
+    expect(test.floors).toHaveLength(2);
+    expect(test.floor).toStrictEqual({ minValue: 12, source: "Silver Tongue" });
+    expect(result.total).toBe(14);
+  });
+
+  it("uses the proficient floor when it exceeds a per-skill floor", async () => {
+    const bardRogue = skills()
+      .withProficiency(Skill.PERSUASION, ProficiencyTier.PROFICIENT)
+      .withProficientFloor(12, "Reliable Talent")
+      .withFloor(Skill.PERSUASION, 10, "Silver Tongue");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const test = profile.d20Test(skillCheck(Skill.PERSUASION));
+    const result = await resolver([5]).resolve(test);
+
+    expect(test.floors).toHaveLength(2);
+    expect(test.floor).toStrictEqual({ minValue: 12, source: "Reliable Talent" });
+    expect(result.total).toBe(14);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
