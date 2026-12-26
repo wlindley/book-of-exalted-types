@@ -179,14 +179,23 @@ function freezeEntries<T>(
   return Object.freeze((entries !== undefined ? entries : []).map(normalize));
 }
 
+export interface StatBlockSkillSpec {
+  readonly bonus: number;
+  readonly defaultAbility?: Ability;
+  readonly source?: string;
+}
+
+export type StatBlockSkillValue = number | StatBlockSkillSpec;
+
 export type StatBlockSkillsMap = Readonly<
-  Partial<Record<StandardSkill, number>> & Record<string, number>
+  Partial<Record<StandardSkill, StatBlockSkillValue>> & Record<string, StatBlockSkillValue>
 >;
 
 export interface StatBlockSkillsInit {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
   readonly skills: StatBlockSkillsMap;
+  readonly source?: string;
 }
 
 const DEFAULT_STAT_BLOCK_SOURCE = "Stat Block";
@@ -222,32 +231,45 @@ function decomposeStatBlockBonus(
   return { tier, residual };
 }
 
-function parseStatBlockSkillKey(rawKey: string, seen: Set<Skill>): StandardSkill {
+function parseStatBlockSkillKey(rawKey: string, seen: Set<Skill>): Skill {
   const id = skill(rawKey);
   if (seen.has(id)) {
     throw new RangeError(`Duplicate stat block skill entry: ${id}`);
   }
   seen.add(id);
-  if (!isStandardSkill(id)) {
-    throw new RangeError(`Custom skill requires defaultAbility: ${id}`);
-  }
   return id;
 }
 
-function decomposeStatBlockEntry(
-  id: StandardSkill,
-  rawBonus: unknown,
-  init: StatBlockSkillsInit,
-): { readonly tier: ProficiencyTier; readonly residual: number } {
-  if (typeof rawBonus !== "number") {
-    throw new TypeError(`Stat block skill bonus must be a number for ${id}`);
+function parseStatBlockEntry(id: Skill, rawValue: unknown): StatBlockSkillSpec {
+  if (typeof rawValue === "number") {
+    assertSafeInteger(rawValue, "bonus");
+    return { bonus: rawValue };
   }
-  assertSafeInteger(rawBonus, "bonus");
-  return decomposeStatBlockBonus(
-    rawBonus,
-    init.abilities.modifier(defaultAbilityOf(id)),
-    init.proficiencyBonus,
-  );
+  assertPlainObject(rawValue, `stat block skill entry for ${id}`);
+  const spec = rawValue as StatBlockSkillSpec;
+  assertSafeInteger(spec.bonus, "bonus");
+  return {
+    bonus: spec.bonus,
+    ...(spec.defaultAbility !== undefined ? { defaultAbility: spec.defaultAbility } : {}),
+    ...(spec.source !== undefined ? { source: spec.source } : {}),
+  };
+}
+
+function resolveStatBlockAbility(
+  id: Skill,
+  defaultAbility: Ability | undefined,
+): { readonly ability: Ability; readonly isCustom: boolean } {
+  if (isStandardSkill(id)) {
+    if (defaultAbility !== undefined) {
+      throw new RangeError(`Cannot register standard skill as custom skill: ${id}`);
+    }
+    return { ability: defaultAbilityOf(id), isCustom: false };
+  }
+  if (defaultAbility === undefined) {
+    throw new RangeError(`Custom skill requires defaultAbility: ${id}`);
+  }
+  assertAbility(defaultAbility);
+  return { ability: defaultAbility, isCustom: true };
 }
 
 export class Skills {
@@ -293,23 +315,29 @@ export class Skills {
     assertPlainObject(init, "stat block init");
     assertPlainObject(init.skills, "stat block skills");
     const entries = Object.entries(init.skills);
-    if (entries.length === 0) {
-      return EMPTY_SKILLS;
-    }
+    if (entries.length === 0) return EMPTY_SKILLS;
+    const defaultSource = init.source !== undefined ? init.source : DEFAULT_STAT_BLOCK_SOURCE;
     const seen = new Set<Skill>();
     const proficiencies: SkillProficiencyEntry[] = [];
+    const customSkills: CustomSkillEntry[] = [];
     const flatBonuses: SkillFlatBonus[] = [];
-    for (const [rawKey, rawBonus] of entries) {
+    for (const [rawKey, rawValue] of entries) {
       const id = parseStatBlockSkillKey(rawKey, seen);
-      const { tier, residual } = decomposeStatBlockEntry(id, rawBonus, init);
-      if (tier !== ProficiencyTier.NONE) {
-        proficiencies.push({ skill: id, tier });
-      }
+      const spec = parseStatBlockEntry(id, rawValue);
+      const { ability, isCustom } = resolveStatBlockAbility(id, spec.defaultAbility);
+      if (isCustom) customSkills.push({ skill: id, defaultAbility: ability });
+      const { tier, residual } = decomposeStatBlockBonus(
+        spec.bonus,
+        init.abilities.modifier(ability),
+        init.proficiencyBonus,
+      );
+      if (tier !== ProficiencyTier.NONE) proficiencies.push({ skill: id, tier });
       if (residual !== 0) {
-        flatBonuses.push({ skill: id, value: residual, source: DEFAULT_STAT_BLOCK_SOURCE });
+        const source = spec.source !== undefined ? spec.source : defaultSource;
+        flatBonuses.push({ skill: id, value: residual, source });
       }
     }
-    return new Skills({ proficiencies, flatBonuses });
+    return new Skills({ proficiencies, customSkills, flatBonuses });
   }
 
   proficiency(target: Skill): ProficiencyTier {
