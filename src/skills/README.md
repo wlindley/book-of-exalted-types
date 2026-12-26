@@ -92,7 +92,7 @@ Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` 
 - `AnySkillCheckCandidate`: `Skill | SkillCheck`.
 - `new RawAbilityCheck(ability: Ability, toolProficiency?: ToolProficiency)` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`, optional `toolProficiency`) with `.withToolProficiency(source?: string): RawAbilityCheck`. Throws `RangeError` for an unknown runtime ability or `TypeError` for a `null`, non-object, or array `toolProficiency`.
 - `new SkillCheck(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency)` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override, optional `toolProficiency`) with `.withToolProficiency(source?: string): SkillCheck`. Throws `RangeError` for an empty skill name or unknown runtime ability, or `TypeError` for a `null`, non-object, or array `toolProficiency`.
-- `new AnySkillCheck(checks: readonly AnySkillCheckCandidate[])` / `anySkillCheck(checks: readonly AnySkillCheckCandidate[])`: Frozen multi-skill check (`kind: "any-skill"`, `checks: readonly SkillCheck[]`) normalizing `Skill` entries to `SkillCheck`. Throws `TypeError` for a non-array `checks` or invalid candidate (including sparse holes), or `RangeError` for an empty `checks` array or empty skill name.
+- `new AnySkillCheck(checks: readonly AnySkillCheckCandidate[])` / `anySkillCheck(checks: readonly AnySkillCheckCandidate[])`: Frozen multi-skill check (`kind: "any-skill"`, `checks: readonly SkillCheck[]`) normalizing `Skill` entries to `SkillCheck`, with `.withToolProficiency(source?: string): AnySkillCheck` applying/overwriting `toolProficiency` on every candidate while preserving per-candidate `ability` overrides (or returning the same frozen instance if unchanged). Throws `TypeError` for a non-array `checks` or invalid candidate (including sparse holes), or `RangeError` for an empty `checks` array or empty skill name.
 - `AbilityCheck`: Discriminated union `RawAbilityCheck | SkillCheck | AnySkillCheck`.
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
 - `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier; readonly toolProficiency?: ToolProficiency }` (`proficiencyTier` preserves the underlying check/skill tier even when `toolProficiency` is present).
@@ -146,6 +146,9 @@ const initiative = profile.d20Test(abilityCheck(Ability.DEX));
 const lockpick = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools")); // DEX +4, PB +3, Floor 10
 const sailTest = profile.d20Test(skillCheck(sailing).withToolProficiency("Navigator's Tools")); // WIS +2, PB +3, Advantage, Floor 10
 const escapeGrapple = profile.d20Test(anySkillCheck([Skill.ACROBATICS, Skill.ATHLETICS])); // DEX Acrobatics (+5) beats STR Athletics (+4)
+const disarmTrap = profile.d20Test(
+  anySkillCheck([Skill.INVESTIGATION, Skill.SLEIGHT_OF_HAND]).withToolProficiency("Thieves' Tools"),
+);
 const passivePerception = profile.passiveScore(skillCheck(Skill.PERCEPTION)); // 10 + WIS (+2) + half PB (+1) = 13
 
 const dragonSkills = Skills.fromStatBlock({

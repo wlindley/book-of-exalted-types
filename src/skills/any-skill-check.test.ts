@@ -165,4 +165,60 @@ describe("AnySkillCheck", () => {
   it("throws TypeError when a candidate is not a Skill or SkillCheck", () => {
     expect(() => anySkillCheck([abilityCheck(Ability.STR) as unknown as AnySkillCheckCandidate])).toThrow(TypeError);
   });
+
+  it("applies labeled withToolProficiency to all candidates while preserving ability overrides", () => {
+    const check = anySkillCheck([
+      skillCheck(Skill.INVESTIGATION, Ability.STR),
+      Skill.SLEIGHT_OF_HAND,
+    ]).withToolProficiency("Thieves' Tools");
+    expect(check.checks).toEqual([
+      skillCheck(Skill.INVESTIGATION, Ability.STR).withToolProficiency("Thieves' Tools"),
+      skillCheck(Skill.SLEIGHT_OF_HAND).withToolProficiency("Thieves' Tools"),
+    ]);
+  });
+
+  it("applies unlabeled withToolProficiency and grants SRD tool+skill synergy to proficient candidates", () => {
+    const profile = abilityCheckProfile({
+      abilities: { [Ability.DEX]: 14, [Ability.INT]: 10 },
+      skills: skills().withProficiency(Skill.INVESTIGATION),
+      pb: 2,
+    });
+    const test = profile.d20Test(
+      anySkillCheck([Skill.SLEIGHT_OF_HAND, Skill.INVESTIGATION]).withToolProficiency(),
+    );
+    expect(test.context.skill).toBe(Skill.INVESTIGATION);
+    expect(test.context.toolProficiency).toStrictEqual({});
+    expect(test.hasAdvantage).toBe(true);
+  });
+
+  it("overwrites existing per-candidate toolProficiency with a new labeled toolProficiency", () => {
+    const check = anySkillCheck([
+      skillCheck(Skill.INVESTIGATION).withToolProficiency("Magnifying Glass"),
+      Skill.SLEIGHT_OF_HAND,
+    ]).withToolProficiency("Thieves' Tools");
+    expect(check.checks).toEqual([
+      skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
+      skillCheck(Skill.SLEIGHT_OF_HAND).withToolProficiency("Thieves' Tools"),
+    ]);
+  });
+
+  it("overwrites existing labeled toolProficiency with an unlabeled toolProficiency while preserving ability", () => {
+    const check = anySkillCheck([
+      skillCheck(Skill.INVESTIGATION, Ability.STR).withToolProficiency("Magnifying Glass"),
+    ]).withToolProficiency();
+    expect(check.checks).toEqual([skillCheck(Skill.INVESTIGATION, Ability.STR).withToolProficiency()]);
+    expect(check.checks[0]?.toolProficiency).toStrictEqual({});
+  });
+
+  it("returns the same frozen instance on no-op labeled withToolProficiency", () => {
+    const check = anySkillCheck([Skill.INVESTIGATION, Skill.SLEIGHT_OF_HAND]).withToolProficiency(
+      "Thieves' Tools",
+    );
+    expect(check.withToolProficiency("Thieves' Tools")).toBe(check);
+  });
+
+  it("returns the same frozen instance on no-op unlabeled withToolProficiency", () => {
+    const check = anySkillCheck([Skill.INVESTIGATION, Skill.SLEIGHT_OF_HAND]).withToolProficiency();
+    expect(check.withToolProficiency()).toBe(check);
+  });
 });
