@@ -15,6 +15,7 @@ export {
   type CustomSkillEntry,
   type SkillAbilityBonus,
   type SkillAbilityBonusOptions,
+  type SkillAdvantageEntry,
   type SkillFlatBonus,
   type SkillProficiencyEntry,
   type SkillsInit,

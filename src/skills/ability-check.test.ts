@@ -402,6 +402,110 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(10);
   });
 
+  it("grants advantage on a matching skill check", async () => {
+    const cloaked = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, cloaked);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([4, 17]).resolve(test);
+
+    expect(test.hasAdvantage).toBe(true);
+    expect(test.advantageSources).toStrictEqual([{ count: 2, source: "Boots of Elvenkind" }]);
+    expect(result.total).toBe(17);
+  });
+
+  it("imposes disadvantage on a matching skill check", async () => {
+    const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([17, 4]).resolve(test);
+
+    expect(test.hasDisadvantage).toBe(true);
+    expect(test.disadvantageSources).toStrictEqual([{ count: 2, source: "Plate Armor" }]);
+    expect(result.total).toBe(4);
+  });
+
+  it("cancels matching skill advantage and disadvantage to a straight roll", async () => {
+    const mixed = skills()
+      .withAdvantage(Skill.STEALTH, "Boots of Elvenkind")
+      .withDisadvantage(Skill.STEALTH, "Plate Armor");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, mixed);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([11, 19]).resolve(test);
+
+    expect(test.advantageSources).toHaveLength(1);
+    expect(test.disadvantageSources).toHaveLength(1);
+    expect(test.hasAdvantage).toBe(false);
+    expect(test.hasDisadvantage).toBe(false);
+    expect(result.slots).toHaveLength(1);
+    expect(result.total).toBe(11);
+  });
+
+  it("preserves multiple advantage sources on the same skill without rolling extra dice", async () => {
+    const stacked = skills()
+      .withAdvantage(Skill.STEALTH, "Boots of Elvenkind")
+      .withAdvantage(Skill.STEALTH, "Cloak of Elvenkind");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, stacked);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([4, 17, 20]).resolve(test);
+
+    expect(test.advantageSources).toStrictEqual([
+      { count: 2, source: "Boots of Elvenkind" },
+      { count: 2, source: "Cloak of Elvenkind" },
+    ]);
+    expect(result.slots).toHaveLength(2);
+    expect(result.total).toBe(17);
+  });
+
+  it("applies advantage to a custom skill check", async () => {
+    const sailing = skill("sailing");
+    const sailor = skills().withCustomSkill(sailing, Ability.WIS).withAdvantage(sailing);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, sailor);
+    const result = await resolver([3, 18]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(18);
+  });
+
+  it("applies disadvantage to a custom skill check", async () => {
+    const sailing = skill("sailing");
+    const sailor = skills().withCustomSkill(sailing, Ability.WIS).withDisadvantage(sailing);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, sailor);
+    const result = await resolver([18, 3]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(3);
+  });
+
+  it("does not apply skill advantage to a different skill", async () => {
+    const cloaked = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, cloaked);
+    const result = await resolver([4, 17]).resolve(profile.d20Test(skillCheck(Skill.ACROBATICS)));
+
+    expect(result.total).toBe(4);
+  });
+
+  it("does not apply skill disadvantage to a different skill", async () => {
+    const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
+    const result = await resolver([17, 4]).resolve(profile.d20Test(skillCheck(Skill.ACROBATICS)));
+
+    expect(result.total).toBe(17);
+  });
+
+  it("does not apply skill advantage to raw ability checks", async () => {
+    const cloaked = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, cloaked);
+    const result = await resolver([4, 17]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
+
+    expect(result.total).toBe(4);
+  });
+
+  it("does not apply skill disadvantage to raw ability checks", async () => {
+    const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
+    const result = await resolver([17, 4]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
+
+    expect(result.total).toBe(17);
+  });
+
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
     const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
@@ -436,6 +540,8 @@ describe("AbilityCheckProfile", () => {
         defaultHalfProficiency: "none",
         abilityBonuses: [],
         flatBonuses: [],
+        advantageSources: [],
+        disadvantageSources: [],
       },
     });
   });
