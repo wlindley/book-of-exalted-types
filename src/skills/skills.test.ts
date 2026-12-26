@@ -262,13 +262,18 @@ describe("Skills", () => {
     ]);
   });
 
-  it("adds flat bonuses with plus and negates flat penalties with minus", () => {
-    const updated = skills()
-      .plus(Skill.STEALTH, 2, "Boots")
-      .minus(Skill.ATHLETICS, 3, "Encumbered");
+  it("adds a flat bonus with plus", () => {
+    const updated = skills().plus(Skill.STEALTH, 2, "Boots");
 
-    expect(updated.flatBonuses).toEqual([
+    expect(updated.flatBonuses).toStrictEqual([
       { skill: Skill.STEALTH, value: 2, source: "Boots" },
+    ]);
+  });
+
+  it("negates a flat penalty with minus", () => {
+    const updated = skills().minus(Skill.ATHLETICS, 3, "Encumbered");
+
+    expect(updated.flatBonuses).toStrictEqual([
       { skill: Skill.ATHLETICS, value: -3, source: "Encumbered" },
     ]);
   });
@@ -319,6 +324,16 @@ describe("Skills", () => {
       .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
       .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
       .plus(Skill.STEALTH, 2);
+
+    expect(updated.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.PROFICIENT);
+    expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
+  });
+
+  it("preserves proficiencies and abilityBonuses across minus updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
+      .minus(Skill.STEALTH, 2);
 
     expect(updated.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.PROFICIENT);
     expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
