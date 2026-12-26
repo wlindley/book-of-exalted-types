@@ -417,7 +417,7 @@ describe("AbilityCheckProfile", () => {
     const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
     const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
-    const result = await resolver([4, 17]).resolve(test);
+    const result = await resolver([17, 4]).resolve(test);
 
     expect(test.hasDisadvantage).toBe(true);
     expect(test.disadvantageSources).toStrictEqual([{ count: 2, source: "Plate Armor" }]);
@@ -436,7 +436,24 @@ describe("AbilityCheckProfile", () => {
     expect(test.disadvantageSources).toHaveLength(1);
     expect(test.hasAdvantage).toBe(false);
     expect(test.hasDisadvantage).toBe(false);
+    expect(result.slots).toHaveLength(1);
     expect(result.total).toBe(11);
+  });
+
+  it("preserves multiple advantage sources on the same skill without rolling extra dice", async () => {
+    const stacked = skills()
+      .withAdvantage(Skill.STEALTH, "Boots of Elvenkind")
+      .withAdvantage(Skill.STEALTH, "Cloak of Elvenkind");
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, stacked);
+    const test = profile.d20Test(skillCheck(Skill.STEALTH));
+    const result = await resolver([4, 17, 20]).resolve(test);
+
+    expect(test.advantageSources).toStrictEqual([
+      { count: 2, source: "Boots of Elvenkind" },
+      { count: 2, source: "Cloak of Elvenkind" },
+    ]);
+    expect(result.slots).toHaveLength(2);
+    expect(result.total).toBe(17);
   });
 
   it("applies advantage to a custom skill check", async () => {
@@ -446,6 +463,15 @@ describe("AbilityCheckProfile", () => {
     const result = await resolver([3, 18]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(18);
+  });
+
+  it("applies disadvantage to a custom skill check", async () => {
+    const sailing = skill("sailing");
+    const sailor = skills().withCustomSkill(sailing, Ability.WIS).withDisadvantage(sailing);
+    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, sailor);
+    const result = await resolver([18, 3]).resolve(profile.d20Test(skillCheck(sailing)));
+
+    expect(result.total).toBe(3);
   });
 
   it("does not apply skill advantage to a different skill", async () => {
