@@ -40,14 +40,25 @@ export class SkillCheck {
   readonly kind = "skill" as const;
   readonly skill: Skill;
   readonly ability?: Ability;
+  readonly toolProficiency?: ToolProficiency;
 
-  constructor(target: Skill, ability?: Ability) {
+  constructor(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency) {
     this.skill = skill(target);
     if (ability !== undefined) {
       assertAbility(ability);
       this.ability = ability;
     }
+    if (toolProficiency !== undefined) {
+      this.toolProficiency = freezeToolProficiency(toolProficiency);
+    }
     Object.freeze(this);
+  }
+
+  withToolProficiency(source?: string): SkillCheck {
+    if (this.toolProficiency !== undefined && this.toolProficiency.source === source) {
+      return this;
+    }
+    return new SkillCheck(this.skill, this.ability, source !== undefined ? { source } : {});
   }
 }
 
