@@ -30,6 +30,8 @@ import {
   type SkillFloorEntry,
   type SkillProficiencyEntry,
   type SkillsInit,
+  type StatBlockSkillSpec,
+  type StatBlockSkillValue,
   type StatBlockSkillsInit,
   type StatBlockSkillsMap,
   type AbilityCheck,
@@ -57,7 +59,7 @@ Immutable, JSON-serializable proficiency and custom-skill configuration usable f
 - `HalfProficiencyScope`: Closed string enum controlling default half proficiency: `NONE` (`"none"`), `SKILLS` (`"skills"`, SRD 5.2.1 Jack of All Trades), and `ALL_CHECKS` (`"all-checks"`, also applies to raw ability checks).
 - `skills()`: Returns an empty frozen `Skills` instance.
 - `new Skills(init?: SkillsInit)`: Constructs a deeply frozen `Skills` instance (`SkillsInit`: `{ readonly proficiencies?: readonly SkillProficiencyEntry[]; readonly customSkills?: readonly CustomSkillEntry[]; readonly defaultHalfProficiency?: HalfProficiencyScope; readonly abilityBonuses?: readonly SkillAbilityBonus[]; readonly flatBonuses?: readonly SkillFlatBonus[]; readonly advantageSources?: readonly SkillAdvantageEntry[]; readonly disadvantageSources?: readonly SkillAdvantageEntry[]; readonly floors?: readonly SkillFloorEntry[]; readonly proficientFloors?: readonly D20Floor[] }`, where `D20Floor` is from `book-of-exalted-types/d20-test`). Throws `RangeError` for duplicate skills, invalid tiers/abilities/scopes/min/flat/floor values, standard skills in `customSkills`, or empty skill names; omits `NONE` proficiency and `0`-value flat entries.
-- `Skills.fromStatBlock(init: StatBlockSkillsInit): Skills`: Decomposes a monster/NPC stat block's skill bonuses (`StatBlockSkillsInit`: `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: StatBlockSkillsMap }`, where `StatBlockSkillsMap` maps standard skills to safe-integer total bonuses) into `EXPERTISE`, `PROFICIENT`, or `NONE` (never `HALF`) plus any non-zero residual flat bonus labeled `"Stat Block"`. Returns `skills()` for an empty map; throws `TypeError` for non-object inputs/non-number bonuses or `RangeError` for duplicates, unknown/empty skills, non-safe-integer bonuses, or safe-integer overflow.
+- `Skills.fromStatBlock(init: StatBlockSkillsInit): Skills`: Decomposes a monster/NPC stat block's skill bonuses (`StatBlockSkillsInit`: `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: StatBlockSkillsMap; readonly source?: string }`, where `StatBlockSkillsMap` maps skills to `StatBlockSkillValue` = `number | StatBlockSkillSpec`, and `StatBlockSkillSpec` is `{ readonly bonus: number; readonly defaultAbility?: Ability; readonly source?: string }`) into `EXPERTISE`, `PROFICIENT`, or `NONE` (never `HALF`) plus any non-zero residual flat bonus (labeled with per-entry `source`, falling back to `init.source`, then `"Stat Block"`). Custom skills require `defaultAbility` and are always registered in `customSkills`; standard skills reject `defaultAbility` (matching `withCustomSkill`). Returns `skills()` for an empty map; throws `TypeError` for non-object inputs/invalid entry values or `RangeError` for duplicates, empty skills, missing/invalid/disallowed `defaultAbility`, non-safe-integer bonuses, or safe-integer overflow.
 - `skillSet.proficiencies: readonly SkillProficiencyEntry[]`: Frozen list of non-`NONE` `{ skill, tier }` entries.
 - `skillSet.customSkills: readonly CustomSkillEntry[]`: Frozen list of registered `{ skill, defaultAbility }` custom skill entries.
 - `skillSet.defaultHalfProficiency: HalfProficiencyScope`: Default half-proficiency scope (defaults to `HalfProficiencyScope.NONE`).
@@ -103,6 +105,7 @@ import {
   HalfProficiencyScope,
   ProficiencyTier,
   Skill,
+  Skills,
   abilityCheck,
   skill,
   skillCheck,
@@ -137,6 +140,19 @@ const initiative = profile.d20Test(abilityCheck(Ability.DEX));
 const lockpick = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools")); // DEX +4, PB +3, Floor 10
 const sailTest = profile.d20Test(skillCheck(sailing).withToolProficiency("Navigator's Tools")); // WIS +2, PB +3, Advantage, Floor 10
 const passivePerception = profile.passiveScore(skillCheck(Skill.PERCEPTION)); // 10 + WIS (+2) + half PB (+1) = 13
+
+const dragonSkills = Skills.fromStatBlock({
+  abilities: new AbilityScores({
+    [Ability.STR]: 27, [Ability.DEX]: 10, [Ability.CON]: 25,
+    [Ability.INT]: 16, [Ability.WIS]: 13, [Ability.CHA]: 21,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromCR(17),
+  skills: {
+    [Skill.PERCEPTION]: 13, // WIS (+1) + Expertise (+12)
+    [Skill.STEALTH]: 6,     // DEX (+0) + Proficiency (+6)
+    [sailing]: { bonus: 8, defaultAbility: Ability.WIS, source: "Trait" },
+  },
+}).withAdvantage(Skill.PERCEPTION, "Keen Sight");
 
 const outcome = await new D20TestResolver().resolveAgainst(stealth, 15);
 ```
