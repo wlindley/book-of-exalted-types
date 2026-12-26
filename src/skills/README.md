@@ -33,6 +33,7 @@ import {
   type AbilityCheck,
   type AbilityCheckContext,
   type AbilityCheckSubject,
+  type ToolProficiency,
 } from "book-of-exalted-types/skills";
 ```
 
@@ -62,7 +63,7 @@ Immutable, JSON-serializable proficiency and custom-skill configuration usable f
 - `skillSet.advantageSources: readonly SkillAdvantageEntry[]`: Frozen list of `{ skill, source? }` unconditional skill advantage sources.
 - `skillSet.disadvantageSources: readonly SkillAdvantageEntry[]`: Frozen list of `{ skill, source? }` unconditional skill disadvantage sources.
 - `skillSet.floors: readonly SkillFloorEntry[]`: Frozen list of `{ skill, minValue, source? }` per-skill minimum d20 roll floors (e.g., Silver Tongue).
-- `skillSet.proficientFloors: readonly D20Floor[]`: Frozen list of `{ minValue, source? }` minimum d20 roll floors (`D20Floor` from `book-of-exalted-types/d20-test`) applied to checks with `PROFICIENT` or `EXPERTISE` proficiency (e.g., Rogue Reliable Talent).
+- `skillSet.proficientFloors: readonly D20Floor[]`: Frozen list of `{ minValue, source? }` minimum d20 roll floors (`D20Floor` from `book-of-exalted-types/d20-test`) applied to checks with `PROFICIENT` or `EXPERTISE` proficiency or tool proficiency (e.g., Rogue Reliable Talent).
 - `skillSet.proficiency(target: Skill): ProficiencyTier`: Returns the effective proficiency tier for `target`: its explicit entry if set, otherwise `ProficiencyTier.HALF` when `defaultHalfProficiency` is not `NONE`, otherwise `ProficiencyTier.NONE`. Throws `RangeError` for an empty skill name.
 - `skillSet.defaultAbility(target: Skill): Ability | undefined`: Returns the SRD default `Ability` for a standard skill, the registered `defaultAbility` for a custom skill, or `undefined` if unregistered. Throws `RangeError` for an empty skill name.
 - `skillSet.withProficiency(target: Skill, tier: ProficiencyTier): Skills`: Updates or removes the explicit proficiency entry for `target` (setting `NONE` removes any explicit entry, falling back to `HALF` if `defaultHalfProficiency` is enabled), or returns the same frozen instance if the explicit entry is unchanged. Throws `RangeError` for an empty skill name or unknown runtime tier.
@@ -74,18 +75,19 @@ Immutable, JSON-serializable proficiency and custom-skill configuration usable f
 - `skillSet.withAdvantage(target: Skill, source?: string): Skills`: Appends an unconditional advantage source for `target`. Throws `RangeError` for an empty skill name.
 - `skillSet.withDisadvantage(target: Skill, source?: string): Skills`: Appends an unconditional disadvantage source for `target`. Throws `RangeError` for an empty skill name.
 - `skillSet.withFloor(target: Skill, minValue: number, source?: string): Skills`: Appends a per-skill d20 floor (`1..20`) for `target`. Throws `RangeError` for an empty skill name or `minValue` that is non-safe-integer or outside `1..20`.
-- `skillSet.withProficientFloor(minValue: number, source?: string): Skills`: Appends a d20 floor (`1..20`) applied to checks with `PROFICIENT` or `EXPERTISE` proficiency (e.g., Rogue Reliable Talent). Throws `RangeError` for `minValue` that is non-safe-integer or outside `1..20`.
+- `skillSet.withProficientFloor(minValue: number, source?: string): Skills`: Appends a d20 floor (`1..20`) applied to checks with `PROFICIENT` or `EXPERTISE` proficiency or tool proficiency (e.g., Rogue Reliable Talent). Throws `RangeError` for `minValue` that is non-safe-integer or outside `1..20`.
 
 ### `AbilityCheck` & `AbilityCheckProfile`
 Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` into `D20Test<AbilityCheckContext>` specs for async resolution via `D20TestResolver`.
 
-- `new RawAbilityCheck(ability: Ability)` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`). Throws `RangeError` for an unknown runtime ability.
+- `ToolProficiency`: `{ readonly source?: string }` representing proficiency with a relevant tool on an ability check.
+- `new RawAbilityCheck(ability: Ability, toolProficiency?: ToolProficiency)` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`, optional `toolProficiency`) with `.withToolProficiency(source?: string): RawAbilityCheck`. Throws `RangeError` for an unknown runtime ability or `TypeError` for a `null`, non-object, or array `toolProficiency`.
 - `new SkillCheck(target: Skill, ability?: Ability)` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override). Throws `RangeError` for an empty skill name or unknown runtime ability.
 - `AbilityCheck`: Discriminated union `RawAbilityCheck | SkillCheck`.
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
-- `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier }`.
+- `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier; readonly toolProficiency?: ToolProficiency }` (`proficiencyTier` preserves the underlying check/skill tier even when `toolProficiency` is present).
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
-- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise proficiency bonus, matching skill ability/flat bonuses, skill advantage/disadvantage sources, per-skill and proficient d20 floors, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
+- `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise/tool proficiency bonus (replacing half proficiency on raw tool checks and activating `proficientFloors`), matching skill ability/flat bonuses, skill advantage/disadvantage sources, per-skill and proficient d20 floors, and frozen structured context. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
 
 ## Examples
 
@@ -128,6 +130,7 @@ const primalStealth = profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR));
 const athletics = profile.d20Test(skillCheck(Skill.ATHLETICS)); // receives half PB (+1)
 const arcana = profile.d20Test(skillCheck(Skill.ARCANA)); // INT +1, half PB +1, WIS +2
 const initiative = profile.d20Test(abilityCheck(Ability.DEX));
+const lockpick = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools")); // DEX +4, PB +3, Floor 10
 const sailTest = profile.d20Test(skillCheck(sailing)); // uses registered Ability.WIS
 
 const outcome = await new D20TestResolver().resolveAgainst(stealth, 15);
