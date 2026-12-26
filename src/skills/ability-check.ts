@@ -129,63 +129,56 @@ function buildCheckContext(check: AbilityCheck, skillSet: Skills): AbilityCheckC
   );
 }
 
-function applyProficiencyBonus(
-  test: D20Test<AbilityCheckContext>,
+interface CheckModifier {
+  readonly value: number;
+  readonly source: string | undefined;
+}
+
+interface EvaluatedCheck {
+  readonly test: D20Test<AbilityCheckContext>;
+  readonly flatBonus: number;
+}
+
+function proficiencyModifier(
   context: AbilityCheckContext,
   pb: ProficiencyBonus,
-): D20Test<AbilityCheckContext> {
+): CheckModifier | undefined {
   if (context.toolProficiency !== undefined && !isProficientTier(context.proficiencyTier)) {
-    return test.plus(pb.value, toolProficiencySource(context.toolProficiency));
+    return { value: pb.value, source: toolProficiencySource(context.toolProficiency) };
   }
   switch (context.proficiencyTier) {
     case ProficiencyTier.PROFICIENT:
-      return test.plus(pb.value, "Proficiency");
+      return { value: pb.value, source: "Proficiency" };
     case ProficiencyTier.EXPERTISE:
-      return test.plus(pb.doubled, "Expertise");
+      return { value: pb.doubled, source: "Expertise" };
     case ProficiencyTier.HALF:
-      return test.plus(pb.half, "Half Proficiency");
+      return { value: pb.half, source: "Half Proficiency" };
     case ProficiencyTier.NONE:
-      return test;
+      return undefined;
   }
 }
 
-function applyAbilityBonuses(
-  test: D20Test<AbilityCheckContext>,
-  targetSkill: Skill | undefined,
+function collectSkillModifiers(
+  targetSkill: Skill,
   skillSet: Skills,
   abilities: AbilityScores,
-): D20Test<AbilityCheckContext> {
-  if (targetSkill === undefined) {
-    return test;
-  }
-  let next = test;
+): CheckModifier[] {
+  const entries: CheckModifier[] = [];
   for (const bonus of skillSet.abilityBonuses) {
     if (bonus.skill !== targetSkill) {
       continue;
     }
     const raw = abilities.modifier(bonus.ability);
-    const applied = bonus.min !== undefined ? Math.max(raw, bonus.min) : raw;
+    const value = bonus.min !== undefined ? Math.max(raw, bonus.min) : raw;
     const source = bonus.source !== undefined ? bonus.source : bonus.ability;
-    next = next.plus(applied, source);
+    entries.push({ value, source });
   }
-  return next;
-}
-
-function applyFlatBonuses(
-  test: D20Test<AbilityCheckContext>,
-  targetSkill: Skill | undefined,
-  skillSet: Skills,
-): D20Test<AbilityCheckContext> {
-  if (targetSkill === undefined) {
-    return test;
-  }
-  let next = test;
   for (const bonus of skillSet.flatBonuses) {
     if (bonus.skill === targetSkill) {
-      next = next.plus(bonus.value, bonus.source);
+      entries.push({ value: bonus.value, source: bonus.source });
     }
   }
-  return next;
+  return entries;
 }
 
 function applyAdvantageSources(
@@ -245,6 +238,28 @@ function applyFloors(
   return next;
 }
 
+function evaluateCheck(subject: AbilityCheckSubject, check: AbilityCheck): EvaluatedCheck {
+  const context = buildCheckContext(check, subject.skills);
+  const modifiers: CheckModifier[] = [
+    { value: subject.abilities.modifier(context.ability), source: context.ability },
+  ];
+  const pbMod = proficiencyModifier(context, subject.proficiencyBonus);
+  if (pbMod !== undefined) {
+    modifiers.push(pbMod);
+  }
+  if (context.skill !== undefined) {
+    modifiers.push(...collectSkillModifiers(context.skill, subject.skills, subject.abilities));
+  }
+  let test = d20Test(context);
+  let flatBonus = 0;
+  for (const entry of modifiers) {
+    test = test.plus(entry.value, entry.source);
+    flatBonus += entry.value;
+  }
+  const withAdvantage = applyAdvantageSources(test, context, subject.skills);
+  return { test: applyFloors(withAdvantage, context, subject.skills), flatBonus };
+}
+
 export class AbilityCheckProfile implements AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -258,17 +273,6 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   }
 
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
-    const context = buildCheckContext(check, this.skills);
-    const base = d20Test(context).plus(this.abilities.modifier(context.ability), context.ability);
-    const withProficiency = applyProficiencyBonus(base, context, this.proficiencyBonus);
-    const withAbilityBonuses = applyAbilityBonuses(
-      withProficiency,
-      context.skill,
-      this.skills,
-      this.abilities,
-    );
-    const withFlatBonuses = applyFlatBonuses(withAbilityBonuses, context.skill, this.skills);
-    const withAdvantage = applyAdvantageSources(withFlatBonuses, context, this.skills);
-    return applyFloors(withAdvantage, context, this.skills);
+    return evaluateCheck(this, check).test;
   }
 }
