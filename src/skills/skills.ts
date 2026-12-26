@@ -1,7 +1,14 @@
-import type { Ability } from "../abilities/index.js";
+import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import type { D20Floor } from "../d20-test/index.js";
 import { assertIntegerInRange, assertOneOf, assertSafeInteger } from "../internal/validation.js";
-import { assertAbility, defaultAbilityOf, isStandardSkill, skill, type Skill } from "./skill.js";
+import {
+  assertAbility,
+  defaultAbilityOf,
+  isStandardSkill,
+  skill,
+  type Skill,
+  type StandardSkill,
+} from "./skill.js";
 
 export enum ProficiencyTier {
   NONE = "none",
@@ -172,6 +179,77 @@ function freezeEntries<T>(
   return Object.freeze((entries !== undefined ? entries : []).map(normalize));
 }
 
+export type StatBlockSkillsMap = Readonly<
+  Partial<Record<StandardSkill, number>> & Record<string, number>
+>;
+
+export interface StatBlockSkillsInit {
+  readonly abilities: AbilityScores;
+  readonly proficiencyBonus: ProficiencyBonus;
+  readonly skills: StatBlockSkillsMap;
+}
+
+const DEFAULT_STAT_BLOCK_SOURCE = "Stat Block";
+
+function assertPlainObject(value: unknown, label: string): void {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${label} must be an object`);
+  }
+}
+
+function decomposeStatBlockBonus(
+  bonus: number,
+  modifier: number,
+  proficiencyBonus: ProficiencyBonus,
+): { readonly tier: ProficiencyTier; readonly residual: number } {
+  const delta = BigInt(bonus) - BigInt(modifier);
+  const pb = BigInt(proficiencyBonus.value);
+  let tier: ProficiencyTier;
+  let residualBig: bigint;
+  if (pb > 0n && delta >= pb * 2n) {
+    const doubled = BigInt(proficiencyBonus.doubled);
+    tier = ProficiencyTier.EXPERTISE;
+    residualBig = delta - doubled;
+  } else if (pb > 0n && delta >= pb) {
+    tier = ProficiencyTier.PROFICIENT;
+    residualBig = delta - pb;
+  } else {
+    tier = ProficiencyTier.NONE;
+    residualBig = delta;
+  }
+  const residual = Number(residualBig);
+  assertSafeInteger(residual, "residual");
+  return { tier, residual };
+}
+
+function parseStatBlockSkillKey(rawKey: string, seen: Set<Skill>): StandardSkill {
+  const id = skill(rawKey);
+  if (seen.has(id)) {
+    throw new RangeError(`Duplicate stat block skill entry: ${id}`);
+  }
+  seen.add(id);
+  if (!isStandardSkill(id)) {
+    throw new RangeError(`Custom skill requires defaultAbility: ${id}`);
+  }
+  return id;
+}
+
+function decomposeStatBlockEntry(
+  id: StandardSkill,
+  rawBonus: unknown,
+  init: StatBlockSkillsInit,
+): { readonly tier: ProficiencyTier; readonly residual: number } {
+  if (typeof rawBonus !== "number") {
+    throw new TypeError(`Stat block skill bonus must be a number for ${id}`);
+  }
+  assertSafeInteger(rawBonus, "bonus");
+  return decomposeStatBlockBonus(
+    rawBonus,
+    init.abilities.modifier(defaultAbilityOf(id)),
+    init.proficiencyBonus,
+  );
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
@@ -209,6 +287,29 @@ export class Skills {
       buildProficientFloor(e.minValue, e.source),
     );
     Object.freeze(this);
+  }
+
+  static fromStatBlock(init: StatBlockSkillsInit): Skills {
+    assertPlainObject(init, "stat block init");
+    assertPlainObject(init.skills, "stat block skills");
+    const entries = Object.entries(init.skills);
+    if (entries.length === 0) {
+      return EMPTY_SKILLS;
+    }
+    const seen = new Set<Skill>();
+    const proficiencies: SkillProficiencyEntry[] = [];
+    const flatBonuses: SkillFlatBonus[] = [];
+    for (const [rawKey, rawBonus] of entries) {
+      const id = parseStatBlockSkillKey(rawKey, seen);
+      const { tier, residual } = decomposeStatBlockEntry(id, rawBonus, init);
+      if (tier !== ProficiencyTier.NONE) {
+        proficiencies.push({ skill: id, tier });
+      }
+      if (residual !== 0) {
+        flatBonuses.push({ skill: id, value: residual, source: DEFAULT_STAT_BLOCK_SOURCE });
+      }
+    }
+    return new Skills({ proficiencies, flatBonuses });
   }
 
   proficiency(target: Skill): ProficiencyTier {

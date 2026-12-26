@@ -20,6 +20,8 @@ export {
   type SkillFloorEntry,
   type SkillProficiencyEntry,
   type SkillsInit,
+  type StatBlockSkillsInit,
+  type StatBlockSkillsMap,
 } from "./skills.js";
 export {
   AbilityCheckProfile,
