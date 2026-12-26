@@ -339,6 +339,76 @@ describe("Skills", () => {
     expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
   });
 
+  it("records a skill advantage source with optional source label", () => {
+    const updated = skills()
+      .withAdvantage(Skill.STEALTH, "Boots of Elvenkind")
+      .withAdvantage(Skill.PERCEPTION);
+
+    expect(updated.advantageSources).toStrictEqual([
+      { skill: Skill.STEALTH, source: "Boots of Elvenkind" },
+      { skill: Skill.PERCEPTION },
+    ]);
+  });
+
+  it("records a skill disadvantage source with optional source label", () => {
+    const updated = skills()
+      .withDisadvantage(Skill.STEALTH, "Plate Armor")
+      .withDisadvantage(Skill.ATHLETICS);
+
+    expect(updated.disadvantageSources).toStrictEqual([
+      { skill: Skill.STEALTH, source: "Plate Armor" },
+      { skill: Skill.ATHLETICS },
+    ]);
+  });
+
+  it("deeply freezes advantageSources entries", () => {
+    const updated = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
+
+    expect(Object.isFrozen(updated.advantageSources)).toBe(true);
+    expect(Object.isFrozen(updated.advantageSources[0])).toBe(true);
+  });
+
+  it("deeply freezes disadvantageSources entries", () => {
+    const updated = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
+
+    expect(Object.isFrozen(updated.disadvantageSources)).toBe(true);
+    expect(Object.isFrozen(updated.disadvantageSources[0])).toBe(true);
+  });
+
+  it("preserves advantageSources and disadvantageSources across withProficiency updates", () => {
+    const updated = skills()
+      .withAdvantage(Skill.PERCEPTION, "Keen Sight")
+      .withDisadvantage(Skill.STEALTH, "Heavy Armor")
+      .withProficiency(Skill.ARCANA, ProficiencyTier.PROFICIENT);
+
+    expect(updated.advantageSources).toStrictEqual([
+      { skill: Skill.PERCEPTION, source: "Keen Sight" },
+    ]);
+    expect(updated.disadvantageSources).toStrictEqual([
+      { skill: Skill.STEALTH, source: "Heavy Armor" },
+    ]);
+  });
+
+  it("preserves proficiencies and flatBonuses across withAdvantage updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .plus(Skill.STEALTH, 2)
+      .withAdvantage(Skill.PERCEPTION, "Keen Sight");
+
+    expect(updated.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.PROFICIENT);
+    expect(updated.flatBonuses).toStrictEqual([{ skill: Skill.STEALTH, value: 2 }]);
+  });
+
+  it("preserves proficiencies and flatBonuses across withDisadvantage updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .plus(Skill.STEALTH, 2)
+      .withDisadvantage(Skill.STEALTH, "Heavy Armor");
+
+    expect(updated.proficiency(Skill.STEALTH)).toBe(ProficiencyTier.PROFICIENT);
+    expect(updated.flatBonuses).toStrictEqual([{ skill: Skill.STEALTH, value: 2 }]);
+  });
+
   it("round-trips all Skills fields cleanly through JSON", () => {
     const original = skills()
       .withCustomSkill(skill("sailing"), Ability.WIS)
@@ -346,7 +416,9 @@ describe("Skills", () => {
       .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT)
       .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
       .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" })
-      .plus(Skill.STEALTH, 2, "Gloves");
+      .plus(Skill.STEALTH, 2, "Gloves")
+      .withAdvantage(Skill.PERCEPTION, "Keen Sight")
+      .withDisadvantage(Skill.STEALTH, "Heavy Armor");
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
     expect(parsed).toEqual({
       proficiencies: [
@@ -357,6 +429,8 @@ describe("Skills", () => {
       defaultHalfProficiency: "skills",
       abilityBonuses: [{ skill: "arcana", ability: "wisdom", min: 1, source: "Thaumaturge" }],
       flatBonuses: [{ skill: "stealth", value: 2, source: "Gloves" }],
+      advantageSources: [{ skill: "perception", source: "Keen Sight" }],
+      disadvantageSources: [{ skill: "stealth", source: "Heavy Armor" }],
     });
     expect(new Skills(parsed)).toEqual(original);
   });
@@ -421,6 +495,18 @@ describe("Skills", () => {
     ).toThrow(TypeError);
   });
 
+  it("throws TypeError when Skills constructor receives null advantageSources", () => {
+    expect(() =>
+      new Skills({ advantageSources: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
+  });
+
+  it("throws TypeError when Skills constructor receives null disadvantageSources", () => {
+    expect(() =>
+      new Skills({ disadvantageSources: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
+  });
+
   it("throws RangeError when withAbilityBonus receives an unknown runtime ability", () => {
     expect(() => skills().withAbilityBonus(Skill.ARCANA, "luck" as Ability)).toThrow(RangeError);
   });
@@ -441,6 +527,14 @@ describe("Skills", () => {
 
   it("throws RangeError when plus receives an empty skill name even with zero value", () => {
     expect(() => skills().plus("" as Skill, 0)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withAdvantage receives an empty skill name", () => {
+    expect(() => skills().withAdvantage("" as Skill)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when withDisadvantage receives an empty skill name", () => {
+    expect(() => skills().withDisadvantage("" as Skill)).toThrow(RangeError);
   });
 
   it("throws RangeError on empty skill name", () => {
