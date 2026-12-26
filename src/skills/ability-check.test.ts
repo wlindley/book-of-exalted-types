@@ -297,6 +297,7 @@ describe("AbilityCheckProfile", () => {
         proficiencies: [{ skill: "stealth", tier: "proficient" }],
         customSkills: [],
         defaultHalfProficiency: "none",
+        abilityBonuses: [],
       },
     });
   });

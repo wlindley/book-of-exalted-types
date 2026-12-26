@@ -1,5 +1,5 @@
 import type { Ability } from "../abilities/index.js";
-import { assertOneOf } from "../internal/validation.js";
+import { assertOneOf, assertSafeInteger } from "../internal/validation.js";
 import { assertAbility, defaultAbilityOf, isStandardSkill, skill, type Skill } from "./skill.js";
 
 export enum ProficiencyTier {
@@ -28,10 +28,23 @@ export interface CustomSkillEntry {
   readonly defaultAbility: Ability;
 }
 
+export interface SkillAbilityBonusOptions {
+  readonly min?: number;
+  readonly source?: string;
+}
+
+export interface SkillAbilityBonus {
+  readonly skill: Skill;
+  readonly ability: Ability;
+  readonly min?: number;
+  readonly source?: string;
+}
+
 export interface SkillsInit {
   readonly proficiencies?: readonly SkillProficiencyEntry[];
   readonly customSkills?: readonly CustomSkillEntry[];
   readonly defaultHalfProficiency?: HalfProficiencyScope;
+  readonly abilityBonuses?: readonly SkillAbilityBonus[];
 }
 
 function normalizeProficiencies(
@@ -78,10 +91,28 @@ function normalizeCustomSkills(
   return Object.freeze(normalized);
 }
 
+function normalizeAbilityBonus(entry: SkillAbilityBonus): SkillAbilityBonus {
+  const id = skill(entry.skill);
+  assertAbility(entry.ability);
+  const result: { skill: Skill; ability: Ability; min?: number; source?: string } = {
+    skill: id,
+    ability: entry.ability,
+  };
+  if (entry.min !== undefined) {
+    assertSafeInteger(entry.min, "min");
+    result.min = entry.min + 0;
+  }
+  if (entry.source !== undefined) {
+    result.source = entry.source;
+  }
+  return Object.freeze(result);
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
   readonly defaultHalfProficiency: HalfProficiencyScope;
+  readonly abilityBonuses: readonly SkillAbilityBonus[];
 
   constructor(init: SkillsInit = {}) {
     const scope =
@@ -92,6 +123,7 @@ export class Skills {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     this.defaultHalfProficiency = scope;
+    this.abilityBonuses = Object.freeze((init.abilityBonuses ?? []).map(normalizeAbilityBonus));
     Object.freeze(this);
   }
 
@@ -151,12 +183,26 @@ export class Skills {
     return this.#with({ defaultHalfProficiency: scope });
   }
 
+  withAbilityBonus(
+    target: Skill,
+    ability: Ability,
+    options?: SkillAbilityBonusOptions,
+  ): Skills {
+    const entry: SkillAbilityBonus = { skill: target, ability, ...(options ?? {}) };
+    return this.#with({ abilityBonuses: [...this.abilityBonuses, entry] });
+  }
+
+  #toInit(): SkillsInit {
+    return {
+      proficiencies: this.proficiencies,
+      customSkills: this.customSkills,
+      defaultHalfProficiency: this.defaultHalfProficiency,
+      abilityBonuses: this.abilityBonuses,
+    };
+  }
+
   #with(patch: Partial<SkillsInit>): Skills {
-    return new Skills({
-      proficiencies: patch.proficiencies ?? this.proficiencies,
-      customSkills: patch.customSkills ?? this.customSkills,
-      defaultHalfProficiency: patch.defaultHalfProficiency ?? this.defaultHalfProficiency,
-    });
+    return new Skills({ ...this.#toInit(), ...patch });
   }
 }
 
