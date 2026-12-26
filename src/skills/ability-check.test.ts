@@ -91,6 +91,46 @@ describe("AbilityCheck prompts", () => {
     expect(Object.isFrozen(check.toolProficiency)).toBe(true);
   });
 
+  it("records a labeled toolProficiency on SkillCheck", () => {
+    const check = skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools");
+
+    expect(check.toolProficiency).toStrictEqual({ source: "Thieves' Tools" });
+  });
+
+  it("records an unlabeled toolProficiency on SkillCheck", () => {
+    const check = skillCheck(Skill.INVESTIGATION).withToolProficiency();
+
+    expect(check.toolProficiency).toStrictEqual({});
+  });
+
+  it("preserves ability override when setting toolProficiency on SkillCheck", () => {
+    const check = skillCheck(Skill.INVESTIGATION, Ability.INT).withToolProficiency(
+      "Thieves' Tools",
+    );
+
+    expect(check.ability).toBe(Ability.INT);
+    expect(check.toolProficiency).toStrictEqual({ source: "Thieves' Tools" });
+  });
+
+  it("replaces an existing toolProficiency source on SkillCheck", () => {
+    const original = skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools");
+    const updated = original.withToolProficiency("Disguise Kit");
+
+    expect(updated.toolProficiency).toStrictEqual({ source: "Disguise Kit" });
+  });
+
+  it("returns the same frozen SkillCheck instance when withToolProficiency is unchanged", () => {
+    const original = skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools");
+
+    expect(original.withToolProficiency("Thieves' Tools")).toBe(original);
+  });
+
+  it("freezes toolProficiency on SkillCheck", () => {
+    const check = skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools");
+
+    expect(Object.isFrozen(check.toolProficiency)).toBe(true);
+  });
+
   it("serializes RawAbilityCheck cleanly to JSON", () => {
     expect(JSON.parse(JSON.stringify(abilityCheck(Ability.INT)))).toEqual({
       kind: "ability",
@@ -142,6 +182,42 @@ describe("AbilityCheck prompts", () => {
     });
   });
 
+  it("round-trips SkillCheck with labeled toolProficiency cleanly through JSON", () => {
+    const original = skillCheck(Skill.INVESTIGATION, Ability.INT).withToolProficiency(
+      "Thieves' Tools",
+    );
+    const parsed = JSON.parse(JSON.stringify(original)) as {
+      kind: "skill";
+      skill: Skill;
+      ability: Ability;
+      toolProficiency: ToolProficiency;
+    };
+
+    expect(parsed).toEqual({
+      kind: "skill",
+      skill: "investigation",
+      ability: "intelligence",
+      toolProficiency: { source: "Thieves' Tools" },
+    });
+    expect(new SkillCheck(parsed.skill, parsed.ability, parsed.toolProficiency)).toEqual(original);
+  });
+
+  it("round-trips SkillCheck with unlabeled toolProficiency cleanly through JSON", () => {
+    const original = skillCheck(Skill.INVESTIGATION).withToolProficiency();
+    const parsed = JSON.parse(JSON.stringify(original)) as {
+      kind: "skill";
+      skill: Skill;
+      toolProficiency: ToolProficiency;
+    };
+
+    expect(parsed).toEqual({
+      kind: "skill",
+      skill: "investigation",
+      toolProficiency: {},
+    });
+    expect(new SkillCheck(parsed.skill, undefined, parsed.toolProficiency)).toEqual(original);
+  });
+
   it("throws RangeError when abilityCheck receives an unknown runtime ability", () => {
     expect(() => abilityCheck("luck" as Ability)).toThrow(RangeError);
   });
@@ -170,6 +246,12 @@ describe("AbilityCheck prompts", () => {
     expect(() => new RawAbilityCheck(Ability.DEX, [] as unknown as ToolProficiency)).toThrow(
       TypeError,
     );
+  });
+
+  it("throws TypeError when SkillCheck receives null toolProficiency", () => {
+    expect(
+      () => new SkillCheck(Skill.INVESTIGATION, undefined, null as unknown as ToolProficiency),
+    ).toThrow(TypeError);
   });
 });
 
