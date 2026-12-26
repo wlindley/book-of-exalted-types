@@ -104,11 +104,11 @@ describe("AbilityCheck prompts", () => {
   });
 
   it("preserves ability override when setting toolProficiency on SkillCheck", () => {
-    const check = skillCheck(Skill.INVESTIGATION, Ability.INT).withToolProficiency(
+    const check = skillCheck(Skill.INVESTIGATION, Ability.STR).withToolProficiency(
       "Thieves' Tools",
     );
 
-    expect(check.ability).toBe(Ability.INT);
+    expect(check.ability).toBe(Ability.STR);
     expect(check.toolProficiency).toStrictEqual({ source: "Thieves' Tools" });
   });
 
@@ -183,7 +183,7 @@ describe("AbilityCheck prompts", () => {
   });
 
   it("round-trips SkillCheck with labeled toolProficiency cleanly through JSON", () => {
-    const original = skillCheck(Skill.INVESTIGATION, Ability.INT).withToolProficiency(
+    const original = skillCheck(Skill.INVESTIGATION, Ability.STR).withToolProficiency(
       "Thieves' Tools",
     );
     const parsed = JSON.parse(JSON.stringify(original)) as {
@@ -196,7 +196,7 @@ describe("AbilityCheck prompts", () => {
     expect(parsed).toEqual({
       kind: "skill",
       skill: "investigation",
-      ability: "intelligence",
+      ability: "strength",
       toolProficiency: { source: "Thieves' Tools" },
     });
     expect(new SkillCheck(parsed.skill, parsed.ability, parsed.toolProficiency)).toEqual(original);
@@ -251,6 +251,23 @@ describe("AbilityCheck prompts", () => {
   it("throws TypeError when SkillCheck receives null toolProficiency", () => {
     expect(
       () => new SkillCheck(Skill.INVESTIGATION, undefined, null as unknown as ToolProficiency),
+    ).toThrow(TypeError);
+  });
+
+  it("throws TypeError when SkillCheck receives a non-object toolProficiency", () => {
+    expect(
+      () =>
+        new SkillCheck(
+          Skill.INVESTIGATION,
+          undefined,
+          "Thieves' Tools" as unknown as ToolProficiency,
+        ),
+    ).toThrow(TypeError);
+  });
+
+  it("throws TypeError when SkillCheck receives an array toolProficiency", () => {
+    expect(
+      () => new SkillCheck(Skill.INVESTIGATION, undefined, [] as unknown as ToolProficiency),
     ).toThrow(TypeError);
   });
 });
@@ -850,11 +867,18 @@ describe("AbilityCheckProfile", () => {
     expect(result.total).toBe(12);
   });
 
+  it("freezes toolProficiency on produced AbilityCheckContext", () => {
+    const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
+    const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
+
+    expect(test.context.toolProficiency).toBeDefined();
+    expect(Object.isFrozen(test.context.toolProficiency)).toBe(true);
+  });
+
   it("serializes AbilityCheckContext with toolProficiency cleanly to JSON", () => {
     const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
 
-    expect(Object.isFrozen(test.context.toolProficiency)).toBe(true);
     expect(JSON.parse(JSON.stringify(test.context))).toEqual({
       kind: "ability-check",
       ability: "dexterity",
