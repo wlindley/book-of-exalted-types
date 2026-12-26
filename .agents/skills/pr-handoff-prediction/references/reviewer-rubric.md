@@ -23,9 +23,9 @@ Use when **all** of the following hold:
 - No specific diff hunk is likely to trigger a `"wait, why?"` question.
 
 ### `Medium`
-Use when the PR complies with `AGENTS.md` and approved chat agreements, **and** you can cite **1–2 isolated hunks** where a cold reader might pause for a brief clarifying question or weigh a minor secondary trade-off (e.g., a subtle edge-case setup that is valid but takes a moment to decode, or an unsettled minor naming/error choice).
+Use when the PR complies with `AGENTS.md` and approved chat agreements, **and** you can cite **1–2 isolated hunks** where a cold reader might pause for a brief clarifying question or weigh an unsettled domain/API/cross-module trade-off (e.g., an SRD-unspecified rule interaction or a subtle edge-case setup that genuinely takes effort to decode).
 
-- **Anti-hedging rule:** Never choose `Medium` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"). If you cannot name a specific hunk and plausible reviewer question, rate **`High`**.
+- **Anti-hedging rule:** Never choose `Medium` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean, single-behavior PR solely for low-salience micro-nits (e.g., an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, or a harmless `+ 0` normalization). If you cannot name a specific hunk with genuine cold-read friction or an unsettled domain/API choice, rate **`High`**.
 
 ### `Low`
 Triggered by **any single disqualifier**:
@@ -53,10 +53,13 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
 | `High` | 0 | 0 | 0 |
-| `Medium` | 0 | 0 | 0 |
+| `Medium` | 3 | 2 | 1 |
 | `Low` | 0 | 0 | 0 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
+| #66 | `Medium` | No-comment (`LGTM`) | Over-cautious | Minor `isFrozen` check in JSON test & accurate `HALF`/PB assertion did not draw comments. |
+| #68 | `Medium` | No-comment (`LGTM`) | Over-cautious | Omitting duplicate sibling `TypeError` cases & `Ability.INT` override test did not draw comments. |
+| #67 | `Medium` | 1 clarifying thread | Hit | Flagged SRD-unspecified passive floor + Disadvantage order; drew exact consistency question on `ability-check.test.ts:1009`. |
