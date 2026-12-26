@@ -384,6 +384,7 @@ describe("AbilityCheckProfile", () => {
         customSkills: [],
         defaultHalfProficiency: "none",
         abilityBonuses: [],
+        flatBonuses: [],
       },
     });
   });

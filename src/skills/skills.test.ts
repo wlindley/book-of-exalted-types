@@ -262,13 +262,76 @@ describe("Skills", () => {
     ]);
   });
 
+  it("adds flat bonuses with plus and negates flat penalties with minus", () => {
+    const updated = skills()
+      .plus(Skill.STEALTH, 2, "Boots")
+      .minus(Skill.ATHLETICS, 3, "Encumbered");
+
+    expect(updated.flatBonuses).toEqual([
+      { skill: Skill.STEALTH, value: 2, source: "Boots" },
+      { skill: Skill.ATHLETICS, value: -3, source: "Encumbered" },
+    ]);
+  });
+
+  it("negates negative values passed to minus into positive flat bonuses", () => {
+    const updated = skills().minus(Skill.STEALTH, -3);
+
+    expect(updated.flatBonuses).toStrictEqual([{ skill: Skill.STEALTH, value: 3 }]);
+  });
+
+  it("deeply freezes flatBonuses entries", () => {
+    const updated = skills().plus(Skill.STEALTH, 2);
+
+    expect(Object.isFrozen(updated.flatBonuses)).toBe(true);
+    expect(Object.isFrozen(updated.flatBonuses[0])).toBe(true);
+  });
+
+  it("returns the same frozen instance when plus receives zero", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(trained.plus(Skill.STEALTH, 0, "No-op")).toBe(trained);
+  });
+
+  it("returns the same frozen instance when minus receives zero", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(trained.minus(Skill.STEALTH, 0, "No-op")).toBe(trained);
+  });
+
+  it("strips zero-value flatBonuses passed to the Skills constructor", () => {
+    const initialized = new Skills({
+      flatBonuses: [{ skill: Skill.STEALTH, value: -0, source: "Zero" }],
+    });
+
+    expect(initialized.flatBonuses).toEqual([]);
+  });
+
+  it("preserves flatBonuses across withProficiency updates", () => {
+    const updated = skills()
+      .plus(Skill.STEALTH, 2)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+
+    expect(updated.flatBonuses).toStrictEqual([{ skill: Skill.STEALTH, value: 2 }]);
+  });
+
+  it("preserves proficiencies and abilityBonuses across plus updates", () => {
+    const updated = skills()
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
+      .plus(Skill.STEALTH, 2);
+
+    expect(updated.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.PROFICIENT);
+    expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
+  });
+
   it("round-trips all Skills fields cleanly through JSON", () => {
     const original = skills()
       .withCustomSkill(skill("sailing"), Ability.WIS)
       .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
       .withProficiency(skill("toString"), ProficiencyTier.PROFICIENT)
       .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
-      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" });
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" })
+      .plus(Skill.STEALTH, 2, "Gloves");
     const parsed = JSON.parse(JSON.stringify(original)) as SkillsInit;
     expect(parsed).toEqual({
       proficiencies: [
@@ -278,6 +341,7 @@ describe("Skills", () => {
       customSkills: [{ skill: "sailing", defaultAbility: "wisdom" }],
       defaultHalfProficiency: "skills",
       abilityBonuses: [{ skill: "arcana", ability: "wisdom", min: 1, source: "Thaumaturge" }],
+      flatBonuses: [{ skill: "stealth", value: 2, source: "Gloves" }],
     });
     expect(new Skills(parsed)).toEqual(original);
   });
@@ -336,6 +400,12 @@ describe("Skills", () => {
     ).toThrow(TypeError);
   });
 
+  it("throws TypeError when Skills constructor receives null flatBonuses", () => {
+    expect(() =>
+      new Skills({ flatBonuses: null as unknown as readonly never[] }),
+    ).toThrow(TypeError);
+  });
+
   it("throws RangeError when withAbilityBonus receives an unknown runtime ability", () => {
     expect(() => skills().withAbilityBonus(Skill.ARCANA, "luck" as Ability)).toThrow(RangeError);
   });
@@ -344,6 +414,18 @@ describe("Skills", () => {
     expect(() => skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1.5 })).toThrow(
       RangeError,
     );
+  });
+
+  it("throws RangeError when plus receives a non-integer value", () => {
+    expect(() => skills().plus(Skill.STEALTH, 1.5)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when minus receives a non-integer value", () => {
+    expect(() => skills().minus(Skill.STEALTH, Number.NaN)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when plus receives an empty skill name even with zero value", () => {
+    expect(() => skills().plus("" as Skill, 0)).toThrow(RangeError);
   });
 
   it("throws RangeError on empty skill name", () => {
