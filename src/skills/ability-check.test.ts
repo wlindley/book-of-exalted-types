@@ -436,6 +436,8 @@ describe("AbilityCheckProfile", () => {
         defaultHalfProficiency: "none",
         abilityBonuses: [],
         flatBonuses: [],
+        advantageSources: [],
+        disadvantageSources: [],
       },
     });
   });
