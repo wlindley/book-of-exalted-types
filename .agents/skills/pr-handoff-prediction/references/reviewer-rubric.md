@@ -10,8 +10,7 @@ This rubric complements `AGENTS.md` without duplicating its rules. Always evalua
 - **Substantive comment:** Any inline review thread, `"wait, why?"` question, request to split/clarify/add tests, naming/API critique, or cross-module consistency question—even if resolved by explanation without code edits.
 - **Calibration scoring per predicted tier:**
   - `High`: **Hit** = no-comment approval; **Miss** = substantive comment(s).
-  - `Medium`: **Hit** = 1–2 targeted clarifying/minor review comments; **Over-cautious** = no-comment approval; **Under-predicted** = broad rework or 3+ substantive threads.
-  - `Low`: **Hit** = substantive comment(s); **Miss** = no-comment approval.
+  - `Low`: **Hit** = substantive comment(s); **Over-cautious** = no-comment approval.
 
 ## Anchored Prediction Tiers & Anti-Hedging Rules
 
@@ -22,22 +21,22 @@ Use when **all** of the following hold:
 - Zero unexplained divergences from verbatim approved chat examples/decisions (`No approved chat examples or decisions supplied in packet.` satisfies this criterion when the change itself needs no unsettled API choices).
 - No specific diff hunk is likely to trigger a `"wait, why?"` question.
 
-### `Medium`
-Use when the PR complies with `AGENTS.md` and approved chat agreements, **and** you can cite **1–2 isolated hunks** where a cold reader might pause for a brief clarifying question or weigh an unsettled domain/API/cross-module trade-off (e.g., an SRD-unspecified rule interaction or a subtle edge-case setup that genuinely takes effort to decode).
-
-- **Anti-hedging rule:** Never choose `Medium` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean, single-behavior PR solely for low-salience micro-nits (e.g., an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, or a harmless `+ 0` normalization). If you cannot name a specific hunk with genuine cold-read friction or an unsettled domain/API choice, rate **`High`**.
-
 ### `Low`
-Triggered by **any single disqualifier**:
+Use when **any** of the following hold:
 - Unexplained divergence from verbatim approved chat examples or decisions.
-- Violation of `AGENTS.md` (`§1`–`§5`)—especially `§3` test-granularity/symmetry/non-vacuity rules, `§2` public API/ergonomics/serializability rules, `§4` PR size/slicing rules, or `§5` `README.md`/`index.ts` parity.
-- A test whose math or setup requires reverse-engineering on a cold read (not merely a brief pause), or an unsettled/awkward public API shape or cross-module inconsistency likely to prompt design discussion.
+- Violation of `AGENTS.md` (`§1`–`§5`)—especially `§3` test-granularity/self-containment/symmetry/non-vacuity rules, `§2` public API/ergonomics/serializability rules, `§4` PR size/slicing/test-scoping rules, or `§5` `README.md`/`index.ts` parity and clear naming.
+- One or more concrete diff hunks with genuine cold-read friction or an unsettled domain, API, or cross-module trade-off.
+
+In `**Rationale:**`, distinguish whether `Low` reflects a single isolated hunk to double-check or broader test-clarity/design friction.
+
+### Anti-Hedging Rule
+Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, harmless `+ 0` normalization, or minor `RangeError`/`TypeError` choice on runtime-cast invalid inputs that already fail fast). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
 
 ## Empirical Comment Triggers (Weighted Lens Beyond `AGENTS.md`)
 
-1. **Test granularity & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Even rule-compliant tests draw `"Explain this test"` or `"Does this mean X is mutable?"` threads when subtle structural-typing edge cases, sign semantics, or immutable no-op identity checks (`toBe`) are not immediately self-evident from the test title and inline setup.
+1. **Test granularity & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Even otherwise rule-compliant tests draw `"Explain this test"` or `"What's the bonus here?"` threads whenever a quick cold read cannot immediately verify the math, intent, or why two adjacent tests differ (enforce `AGENTS.md §3` and `§5` strictly here).
 2. **Cold-read `"wait, why?"` terminology & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), or a test/hunk that *appears* to contradict an earlier design agreement on a quick read (even when consistent on closer inspection), reliably draw clarifying threads.
-3. **Cross-module parity questions:** Introducing a new testing pattern or convention in one module often triggers `"Have we put this on the other modules too?"` unless parity or scope is obvious.
+3. **Cross-module parity & stack hygiene:** Introducing a new testing pattern in one module, duplicating setup helpers across files (`AGENTS.md §3`), or spilling tests between stacked PRs (`AGENTS.md §4`) reliably draws `"Have we done this elsewhere?"`, `"Extract a shared helper"`, or `"Why is this test in this PR?"` threads.
 
 ## Major Decisions vs. Noise
 
@@ -46,22 +45,28 @@ Triggered by **any single disqualifier**:
 
 ## Calibration Log
 
-Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative totals in `Aggregate Accuracy` (never decrement when evicting older rows) and keep at most the last 15 rows in `Recent PRs`. When a recurring miss graduates into a durable rule in `AGENTS.md`, prune the duplicated detail from this rubric.
+Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative totals in `Aggregate Accuracy` (never decrement when evicting older rows; historical pre-collapse `Medium` predictions are folded into `Low` in `Aggregate Accuracy` and scored under the binary rubric in `Recent PRs` while retaining their original labels) and keep at most the last 15 rows in `Recent PRs`. When a recurring miss graduates into a durable rule in `AGENTS.md`, prune the duplicated detail from this rubric.
 
 ### Aggregate Accuracy
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 2 | 2 | 0 |
-| `Medium` | 3 | 2 | 1 |
-| `Low` | 0 | 0 | 0 |
+| `High` | 5 | 5 | 0 |
+| `Low` (incl. pre-collapse `Medium`) | 7 | 2 | 5 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
 | #66 | `Medium` | No-comment (`LGTM`) | Over-cautious | Minor `isFrozen` check in JSON test & accurate `HALF`/PB assertion did not draw comments. |
-| #68 | `Medium` | No-comment (`LGTM`) | Over-cautious | Omitting duplicate sibling `TypeError` cases & `Ability.INT` override test did not draw comments. |
 | #67 | `Medium` | 1 clarifying thread | Hit | Flagged SRD-unspecified passive floor + Disadvantage order; drew exact consistency question on `ability-check.test.ts:1009`. |
+| #68 | `Medium` | No-comment (`LGTM`) | Over-cautious | Omitting duplicate sibling `TypeError` cases & `Ability.INT` override test did not draw comments. |
 | #73 | `High` | No-comment | Hit | Focused `!== undefined` parity fix with mirrored `TypeError` tests merged cleanly with no comments. |
 | #74 | `High` | No-comment | Hit | Focused test-hygiene cleanup (non-default override, sibling `TypeError` symmetry, guarded `isFrozen` split) merged cleanly. |
+| #76 | `High` | No-comment (`LGTM`) | Hit | Focused default-parameter PR mirroring `withDefaultHalfProficiency` merged cleanly. |
+| #77 | `Medium` | 3 substantive threads | Hit | All 3 threads were test cold-read clarity (`fromCR` hiding math, unclear adjacent test, overflow title), not cited `-0`/`assertPlainObject` nits. |
+| #78 | `Medium` | 1 substantive thread | Hit | Drew test-helper readability thread on sequential nested objects (`load({ ... }, { ... })`), not predicted error-type nuance. |
+| #79 | `Medium` | 6 substantive threads | Hit | Hidden helper default `pb`, `EV` abbreviation, unclear test math/titles, and duplicated test helpers drove broad feedback. |
+| #80 | `High` | No-comment (`LGTM`) | Hit | Tight single-method PR with symmetric tests and non-default override check merged cleanly. |
+| #81 | `Medium` | 2 substantive threads | Hit | Exact hunk hit: flagged 5 unrelated PR #79 expected-value tests bundled into PR #81; both threads targeted those tests. |
+| #83 | `High` | No-comment (`LGTM`) | Hit | Mechanical 84-call-site migration to shared `abilityCheckProfile` with explicit `pb` merged cleanly. |
