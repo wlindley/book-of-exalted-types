@@ -21,6 +21,12 @@ export class Die {
   }
 }
 
+export function assertDie(die: unknown): asserts die is Die {
+  if (!(die instanceof Die)) {
+    throw new TypeError("die must be a Die");
+  }
+}
+
 export const D4 = new Die(4);
 export const D6 = new Die(6);
 export const D8 = new Die(8);

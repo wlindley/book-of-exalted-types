@@ -30,12 +30,99 @@ describe("DicePool and dice()", () => {
     });
   });
 
+  it.each([null, "not-an-array", new Set()])(
+    "rejects non-array groups %j on direct DicePool construction",
+    (badGroups) => {
+      expect(() => new DicePool(badGroups as unknown as readonly never[])).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse groups array on direct DicePool construction", () => {
+    const sparse = new Array(1);
+    expect(() => new DicePool(sparse)).toThrow(TypeError);
+  });
+
+  it.each([null, 42, []])(
+    "rejects non-object group entry %j on direct DicePool construction",
+    (badGroup) => {
+      expect(() => new DicePool([badGroup as never])).toThrow(TypeError);
+    },
+  );
+
   it("rejects zero dice count on direct DicePool construction", () => {
     expect(() => new DicePool([{ count: 0, die: D6, sign: 1 }])).toThrow(RangeError);
   });
 
+  it("rejects non-Die group entry on direct DicePool construction", () => {
+    expect(() => new DicePool([{ count: 1, die: { sides: 6 } as Die, sign: 1 }])).toThrow(
+      TypeError,
+    );
+  });
+
+  it.each([0, 2, -2, Number.NaN])(
+    "rejects invalid sign %s on direct DicePool construction",
+    (badSign) => {
+      expect(() => new DicePool([{ count: 1, die: D6, sign: badSign as 1 | -1 }])).toThrow(
+        RangeError,
+      );
+    },
+  );
+
+  it.each([null, "12", new Set([1])])(
+    "rejects non-array modifiers %j on direct DicePool construction",
+    (badModifiers) => {
+      expect(() => new DicePool([], badModifiers as unknown as readonly number[])).toThrow(
+        TypeError,
+      );
+    },
+  );
+
   it("rejects non-integer modifier on direct DicePool construction", () => {
     expect(() => new DicePool([], [1.5])).toThrow(RangeError);
+  });
+
+  it("strips zero modifiers on direct DicePool construction", () => {
+    const pool = new DicePool([], [3, 0, -0, -1]);
+
+    expect(pool.modifiers).toEqual([3, -1]);
+  });
+
+  it("rejects non-Die in plus()", () => {
+    expect(() => dice().plus(1, { sides: 6 } as Die)).toThrow(TypeError);
+  });
+
+  it("rejects non-Die in plus() even when count is zero", () => {
+    expect(() => dice().plus(0, null as unknown as Die)).toThrow(TypeError);
+  });
+
+  it("rejects explicit undefined die in 2-argument plus()", () => {
+    expect(() => dice().plus(2, undefined as unknown as Die)).toThrow(TypeError);
+  });
+
+  it("rejects non-Die in minus()", () => {
+    expect(() => dice().minus(1, null as unknown as Die)).toThrow(TypeError);
+  });
+
+  it("rejects non-Die in minus() even when count is zero", () => {
+    expect(() => dice().minus(0, null as unknown as Die)).toThrow(TypeError);
+  });
+
+  it("rejects explicit undefined die in 2-argument minus()", () => {
+    expect(() => dice().minus(2, undefined as unknown as Die)).toThrow(TypeError);
+  });
+
+  it("rejects non-Die in dice() even when count is zero", () => {
+    expect(() => dice(0, null as unknown as Die)).toThrow(TypeError);
+  });
+
+  it("rejects partial dice() call missing die", () => {
+    expect(() => (dice as (count?: number, die?: Die) => DicePool)(2)).toThrow(TypeError);
+  });
+
+  it("rejects partial dice() call missing count", () => {
+    expect(() => (dice as (count?: number, die?: Die) => DicePool)(undefined, D6)).toThrow(
+      RangeError,
+    );
   });
 
   it("rolls an empty pool to zero", () => {
