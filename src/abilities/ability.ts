@@ -1,3 +1,5 @@
+import { assertOneOf } from "../internal/validation.js";
+
 export enum Ability {
   STR = "strength",
   DEX = "dexterity",
@@ -19,7 +21,5 @@ export const ALL_ABILITIES = Object.freeze([
 const ABILITY_SET: ReadonlySet<string> = new Set(ALL_ABILITIES);
 
 export function assertAbility(value: Ability): void {
-  if (!ABILITY_SET.has(value)) {
-    throw new RangeError(`Unknown ability: ${String(value)}`);
-  }
+  assertOneOf(value, ABILITY_SET, "ability");
 }
