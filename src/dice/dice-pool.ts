@@ -1,7 +1,12 @@
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
-import type { Die } from "./die.js";
+import {
+  assertObject,
+  assertSafeInteger,
+  assertSafeIntegerAtLeast,
+} from "../internal/validation.js";
+import { assertDie, type Die } from "./die.js";
 import { defaultRandom, type RandomGenerator } from "./random.js";
 import { RollResult, type DiceGroupResult } from "./roll-result.js";
+import { assertArray, assertSign, normalizeModifiers } from "./validation.js";
 
 export interface DiceGroup {
   readonly count: number;
@@ -10,17 +15,15 @@ export interface DiceGroup {
 }
 
 function freezeGroup(group: DiceGroup): DiceGroup {
+  assertObject(group, "group");
   assertSafeIntegerAtLeast(group.count, 1, "count");
+  assertDie(group.die);
+  assertSign(group.sign);
   return Object.freeze({
     count: group.count,
     die: group.die,
     sign: group.sign,
   });
-}
-
-function validateModifier(modifier: number): number {
-  assertSafeInteger(modifier, "modifier");
-  return modifier + 0;
 }
 
 function doubleGroup(group: DiceGroup): DiceGroup {
@@ -50,13 +53,15 @@ export class DicePool {
     groups: readonly DiceGroup[] = [],
     modifiers: readonly number[] = [],
   ) {
-    this.groups = Object.freeze(groups.map(freezeGroup));
-    this.modifiers = Object.freeze(modifiers.map(validateModifier));
+    assertArray(groups, "groups");
+    this.groups = Object.freeze(Array.from(groups, freezeGroup));
+    this.modifiers = normalizeModifiers(modifiers);
     Object.freeze(this);
   }
 
   #addDice(count: number, die: Die, sign: 1 | -1): DicePool {
     assertSafeIntegerAtLeast(count, 0, "count");
+    assertDie(die);
     if (count === 0) {
       return this;
     }
@@ -74,8 +79,8 @@ export class DicePool {
   plus(modifier: number): DicePool;
   plus(count: number, die: Die): DicePool;
   plus(countOrModifier: number, die?: Die): DicePool {
-    if (die !== undefined) {
-      return this.#addDice(countOrModifier, die, 1);
+    if (arguments.length >= 2) {
+      return this.#addDice(countOrModifier, die as Die, 1);
     }
     return this.#addModifier(countOrModifier, 1);
   }
@@ -83,8 +88,8 @@ export class DicePool {
   minus(modifier: number): DicePool;
   minus(count: number, die: Die): DicePool;
   minus(countOrModifier: number, die?: Die): DicePool {
-    if (die !== undefined) {
-      return this.#addDice(countOrModifier, die, -1);
+    if (arguments.length >= 2) {
+      return this.#addDice(countOrModifier, die as Die, -1);
     }
     return this.#addModifier(countOrModifier, -1);
   }
@@ -108,8 +113,8 @@ const EMPTY_DICE_POOL = new DicePool();
 export function dice(): DicePool;
 export function dice(count: number, die: Die): DicePool;
 export function dice(count?: number, die?: Die): DicePool {
-  if (count !== undefined && die !== undefined) {
-    return EMPTY_DICE_POOL.plus(count, die);
+  if (arguments.length === 0) {
+    return EMPTY_DICE_POOL;
   }
-  return EMPTY_DICE_POOL;
+  return EMPTY_DICE_POOL.plus(count as number, die as Die);
 }
