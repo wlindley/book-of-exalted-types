@@ -38,3 +38,9 @@ export function assertIntegerInRange(
     );
   }
 }
+
+export function assertObject(value: unknown, label: string): void {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${label} must be an object`);
+  }
+}
