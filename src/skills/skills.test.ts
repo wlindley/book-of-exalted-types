@@ -91,6 +91,96 @@ describe("Skills", () => {
     expect(trained.withProficiency(Skill.ARCANA, ProficiencyTier.NONE)).toBe(trained);
   });
 
+  it("sets proficiency for multiple standard and custom skills in declaration order", () => {
+    const sailing = skill("sailing");
+    const trained = skills().withProficiency(
+      [Skill.STEALTH, sailing, Skill.PERCEPTION],
+      ProficiencyTier.EXPERTISE,
+    );
+
+    expect(trained.proficiencies).toEqual([
+      { skill: Skill.STEALTH, tier: ProficiencyTier.EXPERTISE },
+      { skill: sailing, tier: ProficiencyTier.EXPERTISE },
+      { skill: Skill.PERCEPTION, tier: ProficiencyTier.EXPERTISE },
+    ]);
+  });
+
+  it("defaults batch withProficiency tier to PROFICIENT when omitted", () => {
+    const trained = skills().withProficiency([Skill.ACROBATICS, Skill.DECEPTION]);
+
+    expect(trained.proficiencies).toEqual([
+      { skill: Skill.ACROBATICS, tier: ProficiencyTier.PROFICIENT },
+      { skill: Skill.DECEPTION, tier: ProficiencyTier.PROFICIENT },
+    ]);
+  });
+
+  it("updates existing entries in place and appends new skills in order for batch updates", () => {
+    const trained = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+    const updated = trained.withProficiency(
+      [Skill.STEALTH, Skill.ACROBATICS],
+      ProficiencyTier.EXPERTISE,
+    );
+
+    expect(updated.proficiencies).toEqual([
+      { skill: Skill.STEALTH, tier: ProficiencyTier.EXPERTISE },
+      { skill: Skill.PERCEPTION, tier: ProficiencyTier.PROFICIENT },
+      { skill: Skill.ACROBATICS, tier: ProficiencyTier.EXPERTISE },
+    ]);
+  });
+
+  it("removes multiple proficiencies when passed an array with NONE", () => {
+    const trained = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+      .withProficiency(Skill.ACROBATICS, ProficiencyTier.PROFICIENT);
+    const removed = trained.withProficiency(
+      [Skill.STEALTH, Skill.ARCANA, Skill.ACROBATICS],
+      ProficiencyTier.NONE,
+    );
+
+    expect(removed.proficiencies).toEqual([
+      { skill: Skill.PERCEPTION, tier: ProficiencyTier.PROFICIENT },
+    ]);
+  });
+
+  it("returns the same frozen instance when passing an empty skill array", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(trained.withProficiency([])).toBe(trained);
+  });
+
+  it("returns the same frozen instance when all skills in a batch already have the target tier", () => {
+    const trained = skills().withProficiency(
+      [Skill.STEALTH, Skill.PERCEPTION],
+      ProficiencyTier.EXPERTISE,
+    );
+
+    expect(trained.withProficiency([Skill.STEALTH, Skill.PERCEPTION], ProficiencyTier.EXPERTISE)).toBe(
+      trained,
+    );
+  });
+
+  it("returns the same frozen instance when batch-removing skills that are all absent", () => {
+    const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
+
+    expect(trained.withProficiency([Skill.ARCANA, Skill.HISTORY], ProficiencyTier.NONE)).toBe(
+      trained,
+    );
+  });
+
+  it("preserves other fields across batch withProficiency updates", () => {
+    const sailing = skill("sailing");
+    const updated = skills()
+      .withCustomSkill(sailing, Ability.WIS)
+      .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
+      .withProficiency([Skill.STEALTH, Skill.PERCEPTION]);
+
+    expect(updated.defaultAbility(sailing)).toBe(Ability.WIS);
+    expect(updated.abilityBonuses).toEqual([{ skill: Skill.ARCANA, ability: Ability.WIS, min: 1 }]);
+  });
+
   it("returns SRD default ability for standard skills", () => {
     expect(skills().defaultAbility(Skill.STEALTH)).toBe(Ability.DEX);
   });
@@ -708,5 +798,25 @@ describe("Skills", () => {
     expect(() => skills().withProficiency("" as Skill, ProficiencyTier.PROFICIENT)).toThrow(
       RangeError,
     );
+  });
+
+  it("throws RangeError on duplicate skills in a batch withProficiency call", () => {
+    expect(() =>
+      skills().withProficiency([Skill.STEALTH, " Stealth " as Skill], ProficiencyTier.PROFICIENT),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError on invalid tier even when batch withProficiency receives an empty array", () => {
+    expect(() => skills().withProficiency([], "master" as ProficiencyTier)).toThrow(RangeError);
+  });
+
+  it("throws RangeError when batch withProficiency contains an empty skill name", () => {
+    expect(() => skills().withProficiency([Skill.STEALTH, "" as Skill])).toThrow(RangeError);
+  });
+
+  it("throws TypeError when batch withProficiency contains a sparse array hole", () => {
+    const sparse = new Array<Skill>(2);
+    sparse[1] = Skill.STEALTH;
+    expect(() => skills().withProficiency(sparse)).toThrow(TypeError);
   });
 });

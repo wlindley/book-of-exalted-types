@@ -96,6 +96,54 @@ function normalizeProficiencies(
   return Object.freeze(normalized);
 }
 
+function normalizeTargetSkills(target: Skill | readonly Skill[]): readonly Skill[] {
+  if (!Array.isArray(target)) {
+    return [skill(target as Skill)];
+  }
+  const seen = new Set<Skill>();
+  const ids: Skill[] = [];
+  for (const entry of target) {
+    const id = skill(entry);
+    if (seen.has(id)) {
+      throw new RangeError(`Duplicate skill proficiency entry: ${id}`);
+    }
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function applyProficiencies(
+  current: readonly SkillProficiencyEntry[],
+  ids: readonly Skill[],
+  tier: ProficiencyTier,
+): readonly SkillProficiencyEntry[] | undefined {
+  const targetSet = new Set(ids);
+  const existing = new Set<Skill>();
+  let changed = false;
+  const next: SkillProficiencyEntry[] = [];
+  for (const entry of current) {
+    if (!targetSet.has(entry.skill)) {
+      next.push(entry);
+      continue;
+    }
+    existing.add(entry.skill);
+    if (tier !== ProficiencyTier.NONE) {
+      next.push(entry.tier === tier ? entry : { skill: entry.skill, tier });
+    }
+    if (entry.tier !== tier) changed = true;
+  }
+  if (tier !== ProficiencyTier.NONE) {
+    for (const id of ids) {
+      if (!existing.has(id)) {
+        next.push({ skill: id, tier });
+        changed = true;
+      }
+    }
+  }
+  return changed ? next : undefined;
+}
+
 function validateCustomSkillEntry(target: Skill, defaultAbility: Ability): CustomSkillEntry {
   const id = skill(target);
   if (isStandardSkill(id)) {
@@ -360,20 +408,14 @@ export class Skills {
     return this.customSkills.find((item) => item.skill === id)?.defaultAbility;
   }
 
-  withProficiency(target: Skill, tier: ProficiencyTier = ProficiencyTier.PROFICIENT): Skills {
-    const id = skill(target);
+  withProficiency(
+    target: Skill | readonly Skill[],
+    tier: ProficiencyTier = ProficiencyTier.PROFICIENT,
+  ): Skills {
     assertOneOf(tier, PROFICIENCY_TIERS, "proficiency tier");
-    const existing = this.proficiencies.find((item) => item.skill === id);
-    if ((existing?.tier ?? ProficiencyTier.NONE) === tier) {
-      return this;
-    }
-    const next =
-      tier === ProficiencyTier.NONE
-        ? this.proficiencies.filter((item) => item.skill !== id)
-        : existing
-          ? this.proficiencies.map((item) => (item.skill === id ? { skill: id, tier } : item))
-          : [...this.proficiencies, { skill: id, tier }];
-    return this.#with({ proficiencies: next });
+    const ids = normalizeTargetSkills(target);
+    const next = applyProficiencies(this.proficiencies, ids, tier);
+    return next !== undefined ? this.#with({ proficiencies: next }) : this;
   }
 
   withCustomSkill(target: Skill, defaultAbility: Ability): Skills {
