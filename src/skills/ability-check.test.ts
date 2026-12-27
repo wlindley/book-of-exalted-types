@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
+import { Ability } from "../abilities/index.js";
 import { D20TestResolver } from "../d20-test/index.js";
+import { abilityCheckProfile } from "../testing/ability-check.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
-  AbilityCheckProfile,
   HalfProficiencyScope,
   ProficiencyTier,
   RawAbilityCheck,
@@ -14,24 +14,8 @@ import {
   skillCheck,
   skills,
   type AbilityCheckContext,
-  type Skills,
   type ToolProficiency,
 } from "./index.js";
-
-function makeProfile(
-  scores: [number, number, number, number, number, number],
-  pb: number,
-  skillSet: Skills = skills(),
-): AbilityCheckProfile {
-  return new AbilityCheckProfile({
-    abilities: new AbilityScores({
-      [Ability.STR]: scores[0], [Ability.DEX]: scores[1], [Ability.CON]: scores[2],
-      [Ability.INT]: scores[3], [Ability.WIS]: scores[4], [Ability.CHA]: scores[5],
-    }),
-    proficiencyBonus: new ProficiencyBonus(pb),
-    skills: skillSet,
-  });
-}
 
 function resolver(rolls: readonly number[]): D20TestResolver<AbilityCheckContext> {
   return new D20TestResolver<AbilityCheckContext>(sequenceRng(rolls));
@@ -274,7 +258,7 @@ describe("AbilityCheck prompts", () => {
 
 describe("AbilityCheckProfile", () => {
   it("resolves a raw ability check asynchronously with frozen context omitting skill", async () => {
-    const profile = makeProfile([10, 16, 10, 10, 10, 10], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 16 }, pb: 3 });
     const result = await resolver([11]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(14);
@@ -288,7 +272,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("resolves an unproficient skill check using its default ability", async () => {
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 4);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 4 });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERCEPTION)));
 
     expect(result.total).toBe(12);
@@ -302,7 +286,7 @@ describe("AbilityCheckProfile", () => {
 
   it("adds proficiency bonus on a proficient skill check", async () => {
     const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([10, 18, 10, 10, 10, 10], 4, trained);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 18 }, pb: 4, skills: trained });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
 
     expect(result.total).toBe(18);
@@ -311,7 +295,7 @@ describe("AbilityCheckProfile", () => {
 
   it("doubles proficiency bonus on an expertise skill check", async () => {
     const expert = skills().withProficiency(Skill.HISTORY, ProficiencyTier.EXPERTISE);
-    const profile = makeProfile([10, 10, 10, 18, 10, 10], 4, expert);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 18 }, pb: 4, skills: expert });
     const result = await resolver([5]).resolve(profile.d20Test(skillCheck(Skill.HISTORY)));
 
     expect(result.total).toBe(17);
@@ -319,7 +303,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("applies negative ability modifiers to skill checks", async () => {
-    const profile = makeProfile([10, 10, 10, 8, 10, 10], 2);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 8 }, pb: 2 });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
 
     expect(result.total).toBe(9);
@@ -327,14 +311,14 @@ describe("AbilityCheckProfile", () => {
 
   it("omits zero ability and proficiency modifiers from D20Test", () => {
     const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 0, trained);
+    const profile = abilityCheckProfile({ pb: 0, skills: trained });
 
     expect(profile.d20Test(skillCheck(Skill.STEALTH)).modifiers).toEqual([]);
   });
 
   it("overrides a skill check's default ability directly", async () => {
     const trained = skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([18, 10, 10, 10, 10, 10], 3, trained);
+    const profile = abilityCheckProfile({ abilities: { [Ability.STR]: 18 }, pb: 3, skills: trained });
     const result = await resolver([8]).resolve(profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR)));
 
     expect(result.total).toBe(15);
@@ -344,7 +328,7 @@ describe("AbilityCheckProfile", () => {
   it("resolves a custom skill check with an explicit ability", async () => {
     const sailing = skill("sailing");
     const trained = skills().withProficiency(sailing, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, trained);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 2, skills: trained });
     const result = await resolver([9]).resolve(profile.d20Test(skillCheck(sailing, Ability.WIS)));
 
     expect(result.total).toBe(13);
@@ -356,7 +340,7 @@ describe("AbilityCheckProfile", () => {
     const trained = skills()
       .withCustomSkill(sailing, Ability.WIS)
       .withProficiency(sailing, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([10, 10, 10, 10, 16, 10], 2, trained);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 16 }, pb: 2, skills: trained });
     const result = await resolver([9]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(14);
@@ -369,7 +353,7 @@ describe("AbilityCheckProfile", () => {
     const trained = skills()
       .withCustomSkill(sailing, Ability.WIS)
       .withProficiency(sailing, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([18, 10, 10, 10, 10, 10], 2, trained);
+    const profile = abilityCheckProfile({ abilities: { [Ability.STR]: 18 }, pb: 2, skills: trained });
     const result = await resolver([9]).resolve(profile.d20Test(skillCheck(sailing, Ability.STR)));
 
     expect(result.total).toBe(15);
@@ -377,14 +361,14 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("throws RangeError when resolving an unregistered custom skill without an ability", () => {
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2);
+    const profile = abilityCheckProfile({ pb: 2 });
 
     expect(() => profile.d20Test(skillCheck(skill("sailing")))).toThrow(RangeError);
   });
 
   it("adds rounded-down half proficiency bonus for a per-skill HALF tier", async () => {
     const trained = skills().withProficiency(Skill.ATHLETICS, ProficiencyTier.HALF);
-    const profile = makeProfile([14, 10, 10, 10, 10, 10], 3, trained);
+    const profile = abilityCheckProfile({ abilities: { [Ability.STR]: 14 }, pb: 3, skills: trained });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ATHLETICS)));
 
     expect(result.total).toBe(13);
@@ -393,7 +377,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies HalfProficiencyScope.SKILLS to unproficient skill checks", async () => {
     const bard = skills().withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, bard);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 5, skills: bard });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
 
     expect(result.total).toBe(14);
@@ -405,7 +389,7 @@ describe("AbilityCheckProfile", () => {
     const bard = skills()
       .withCustomSkill(sailing, Ability.WIS)
       .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 5, bard);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 5, skills: bard });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(14);
@@ -414,7 +398,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply HalfProficiencyScope.SKILLS to raw ability checks", async () => {
     const bard = skills().withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, bard);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 5, skills: bard });
     const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(12);
@@ -423,7 +407,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies HalfProficiencyScope.ALL_CHECKS to unproficient skill checks", async () => {
     const generalist = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, generalist);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 5, skills: generalist });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
 
     expect(result.total).toBe(14);
@@ -432,7 +416,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies HalfProficiencyScope.ALL_CHECKS to raw ability checks", async () => {
     const generalist = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 5, generalist);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 5, skills: generalist });
     const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(14);
@@ -441,14 +425,14 @@ describe("AbilityCheckProfile", () => {
 
   it("omits zero half proficiency bonus when proficiency bonus is 1", () => {
     const trained = skills().withProficiency(Skill.ATHLETICS, ProficiencyTier.HALF);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 1, trained);
+    const profile = abilityCheckProfile({ pb: 1, skills: trained });
 
     expect(profile.d20Test(skillCheck(Skill.ATHLETICS)).modifiers).toEqual([]);
   });
 
   it("adds an additional ability modifier to a matching skill check", async () => {
     const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { source: "Thaumaturge" });
-    const profile = makeProfile([10, 10, 10, 14, 16, 10], 2, cleric);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 14, [Ability.WIS]: 16 }, pb: 2, skills: cleric });
     const test = profile.d20Test(skillCheck(Skill.ARCANA));
     const result = await resolver([10]).resolve(test);
 
@@ -458,7 +442,7 @@ describe("AbilityCheckProfile", () => {
 
   it("clamps an additional ability modifier to its minimum", async () => {
     const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
-    const profile = makeProfile([10, 10, 10, 12, 8, 10], 2, cleric);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 12, [Ability.WIS]: 8 }, pb: 2, skills: cleric });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
 
     expect(result.total).toBe(12);
@@ -466,7 +450,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies a negative additional ability modifier when no minimum is set", async () => {
     const courtier = skills().withAbilityBonus(Skill.PERSUASION, Ability.WIS);
-    const profile = makeProfile([10, 10, 10, 10, 8, 14], 2, courtier);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 8, [Ability.CHA]: 14 }, pb: 2, skills: courtier });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERSUASION)));
 
     expect(result.total).toBe(11);
@@ -474,7 +458,7 @@ describe("AbilityCheckProfile", () => {
 
   it("omits a zero additional ability modifier when no minimum is set", () => {
     const courtier = skills().withAbilityBonus(Skill.PERSUASION, Ability.WIS);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, courtier);
+    const profile = abilityCheckProfile({ pb: 2, skills: courtier });
 
     expect(profile.d20Test(skillCheck(Skill.PERSUASION)).modifiers).toEqual([]);
   });
@@ -483,7 +467,7 @@ describe("AbilityCheckProfile", () => {
     const scholar = skills()
       .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 })
       .withAbilityBonus(Skill.ARCANA, Ability.CHA);
-    const profile = makeProfile([10, 10, 10, 10, 14, 16], 2, scholar);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14, [Ability.CHA]: 16 }, pb: 2, skills: scholar });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
 
     expect(result.total).toBe(15);
@@ -491,7 +475,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply a skill ability bonus to a different skill", async () => {
     const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
-    const profile = makeProfile([10, 10, 10, 10, 18, 10], 2, cleric);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 18 }, pb: 2, skills: cleric });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.HISTORY)));
 
     expect(result.total).toBe(10);
@@ -499,7 +483,7 @@ describe("AbilityCheckProfile", () => {
 
   it("defaults an additional ability modifier source to the bonus ability when omitted", () => {
     const courtier = skills().withAbilityBonus(Skill.PERSUASION, Ability.WIS);
-    const profile = makeProfile([10, 10, 10, 10, 16, 10], 2, courtier);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 16 }, pb: 2, skills: courtier });
     const test = profile.d20Test(skillCheck(Skill.PERSUASION));
 
     expect(test.modifiers.map((m) => m.source)).toEqual([Ability.WIS]);
@@ -507,7 +491,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not cap an additional ability modifier that exceeds its minimum", async () => {
     const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
-    const profile = makeProfile([10, 10, 10, 10, 16, 10], 2, cleric);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 16 }, pb: 2, skills: cleric });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ARCANA)));
 
     expect(result.total).toBe(13);
@@ -518,7 +502,7 @@ describe("AbilityCheckProfile", () => {
     const navigator = skills()
       .withCustomSkill(sailing, Ability.WIS)
       .withAbilityBonus(sailing, Ability.INT, { min: 1 });
-    const profile = makeProfile([10, 10, 10, 16, 14, 10], 2, navigator);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 16, [Ability.WIS]: 14 }, pb: 2, skills: navigator });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(15);
@@ -526,7 +510,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply skill ability bonuses to raw ability checks", async () => {
     const cleric = skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1 });
-    const profile = makeProfile([10, 10, 10, 10, 18, 10], 2, cleric);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 18 }, pb: 2, skills: cleric });
     const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.INT)));
 
     expect(result.total).toBe(10);
@@ -534,7 +518,7 @@ describe("AbilityCheckProfile", () => {
 
   it("adds a flat bonus to a matching skill check", async () => {
     const equipped = skills().plus(Skill.STEALTH, 2, "Boots of Stealth");
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 2, equipped);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 2, skills: equipped });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([10]).resolve(test);
 
@@ -544,7 +528,7 @@ describe("AbilityCheckProfile", () => {
 
   it("subtracts a flat penalty from a matching skill check", async () => {
     const penalized = skills().minus(Skill.ATHLETICS, 3, "Exhausted");
-    const profile = makeProfile([14, 10, 10, 10, 10, 10], 2, penalized);
+    const profile = abilityCheckProfile({ abilities: { [Ability.STR]: 14 }, pb: 2, skills: penalized });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ATHLETICS)));
 
     expect(result.total).toBe(9);
@@ -552,7 +536,7 @@ describe("AbilityCheckProfile", () => {
 
   it("stacks multiple flat bonuses on the same skill", async () => {
     const stacked = skills().plus(Skill.PERCEPTION, 2, "Goggles").plus(Skill.PERCEPTION, 1);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, stacked);
+    const profile = abilityCheckProfile({ pb: 2, skills: stacked });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.PERCEPTION)));
 
     expect(result.total).toBe(13);
@@ -560,7 +544,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply a flat skill bonus to a different skill", async () => {
     const equipped = skills().plus(Skill.STEALTH, 5);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, equipped);
+    const profile = abilityCheckProfile({ pb: 2, skills: equipped });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(Skill.ACROBATICS)));
 
     expect(result.total).toBe(10);
@@ -569,7 +553,7 @@ describe("AbilityCheckProfile", () => {
   it("applies a flat bonus to a custom skill check", async () => {
     const sailing = skill("sailing");
     const sailor = skills().withCustomSkill(sailing, Ability.WIS).plus(sailing, 3, "Compass");
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, sailor);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 2, skills: sailor });
     const result = await resolver([10]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(15);
@@ -577,7 +561,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply flat skill bonuses to raw ability checks", async () => {
     const equipped = skills().plus(Skill.STEALTH, 5);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, equipped);
+    const profile = abilityCheckProfile({ pb: 2, skills: equipped });
     const result = await resolver([10]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(10);
@@ -585,7 +569,7 @@ describe("AbilityCheckProfile", () => {
 
   it("grants advantage on a matching skill check", async () => {
     const cloaked = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, cloaked);
+    const profile = abilityCheckProfile({ pb: 2, skills: cloaked });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([4, 17]).resolve(test);
 
@@ -596,7 +580,7 @@ describe("AbilityCheckProfile", () => {
 
   it("imposes disadvantage on a matching skill check", async () => {
     const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
+    const profile = abilityCheckProfile({ pb: 2, skills: armored });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([17, 4]).resolve(test);
 
@@ -609,7 +593,7 @@ describe("AbilityCheckProfile", () => {
     const mixed = skills()
       .withAdvantage(Skill.STEALTH, "Boots of Elvenkind")
       .withDisadvantage(Skill.STEALTH, "Plate Armor");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, mixed);
+    const profile = abilityCheckProfile({ pb: 2, skills: mixed });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([11, 19]).resolve(test);
 
@@ -625,7 +609,7 @@ describe("AbilityCheckProfile", () => {
     const stacked = skills()
       .withAdvantage(Skill.STEALTH, "Boots of Elvenkind")
       .withAdvantage(Skill.STEALTH, "Cloak of Elvenkind");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, stacked);
+    const profile = abilityCheckProfile({ pb: 2, skills: stacked });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([4, 17, 20]).resolve(test);
 
@@ -640,7 +624,7 @@ describe("AbilityCheckProfile", () => {
   it("applies advantage to a custom skill check", async () => {
     const sailing = skill("sailing");
     const sailor = skills().withCustomSkill(sailing, Ability.WIS).withAdvantage(sailing);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, sailor);
+    const profile = abilityCheckProfile({ pb: 2, skills: sailor });
     const result = await resolver([3, 18]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(18);
@@ -649,7 +633,7 @@ describe("AbilityCheckProfile", () => {
   it("applies disadvantage to a custom skill check", async () => {
     const sailing = skill("sailing");
     const sailor = skills().withCustomSkill(sailing, Ability.WIS).withDisadvantage(sailing);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, sailor);
+    const profile = abilityCheckProfile({ pb: 2, skills: sailor });
     const result = await resolver([18, 3]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(3);
@@ -657,7 +641,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply skill advantage to a different skill", async () => {
     const cloaked = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, cloaked);
+    const profile = abilityCheckProfile({ pb: 2, skills: cloaked });
     const result = await resolver([4, 17]).resolve(profile.d20Test(skillCheck(Skill.ACROBATICS)));
 
     expect(result.total).toBe(4);
@@ -665,7 +649,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply skill disadvantage to a different skill", async () => {
     const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
+    const profile = abilityCheckProfile({ pb: 2, skills: armored });
     const result = await resolver([17, 4]).resolve(profile.d20Test(skillCheck(Skill.ACROBATICS)));
 
     expect(result.total).toBe(17);
@@ -673,7 +657,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply skill advantage to raw ability checks", async () => {
     const cloaked = skills().withAdvantage(Skill.STEALTH, "Boots of Elvenkind");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, cloaked);
+    const profile = abilityCheckProfile({ pb: 2, skills: cloaked });
     const result = await resolver([4, 17]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(4);
@@ -681,7 +665,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply skill disadvantage to raw ability checks", async () => {
     const armored = skills().withDisadvantage(Skill.STEALTH, "Plate Armor");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armored);
+    const profile = abilityCheckProfile({ pb: 2, skills: armored });
     const result = await resolver([17, 4]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(17);
@@ -689,7 +673,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies a per-skill floor to a matching skill check", async () => {
     const eloquent = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
-    const profile = makeProfile([10, 10, 10, 10, 10, 14], 2, eloquent);
+    const profile = abilityCheckProfile({ abilities: { [Ability.CHA]: 14 }, pb: 2, skills: eloquent });
     const test = profile.d20Test(skillCheck(Skill.PERSUASION));
     const result = await resolver([3]).resolve(test);
 
@@ -700,7 +684,7 @@ describe("AbilityCheckProfile", () => {
   it("applies a per-skill floor to a custom skill check", async () => {
     const sailing = skill("sailing");
     const captain = skills().withCustomSkill(sailing, Ability.WIS).withFloor(sailing, 10);
-    const profile = makeProfile([10, 10, 10, 10, 12, 10], 2, captain);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 12 }, pb: 2, skills: captain });
     const result = await resolver([2]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(11);
@@ -708,7 +692,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply a per-skill floor to a different skill", async () => {
     const eloquent = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, eloquent);
+    const profile = abilityCheckProfile({ pb: 2, skills: eloquent });
     const result = await resolver([3]).resolve(profile.d20Test(skillCheck(Skill.DECEPTION)));
 
     expect(result.total).toBe(3);
@@ -716,7 +700,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply per-skill floors to raw ability checks", async () => {
     const eloquent = skills().withFloor(Skill.PERSUASION, 10, "Silver Tongue");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, eloquent);
+    const profile = abilityCheckProfile({ pb: 2, skills: eloquent });
     const result = await resolver([3]).resolve(profile.d20Test(abilityCheck(Ability.CHA)));
 
     expect(result.total).toBe(3);
@@ -726,7 +710,7 @@ describe("AbilityCheckProfile", () => {
     const rogue = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
       .withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 2, skills: rogue });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([3]).resolve(test);
 
@@ -738,7 +722,7 @@ describe("AbilityCheckProfile", () => {
     const rogue = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
       .withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: rogue });
     const result = await resolver([4]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
 
     expect(result.total).toBe(14);
@@ -748,7 +732,7 @@ describe("AbilityCheckProfile", () => {
     const rogue = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
       .withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([14, 10, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ abilities: { [Ability.STR]: 14 }, pb: 2, skills: rogue });
     const result = await resolver([3]).resolve(
       profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR)),
     );
@@ -762,7 +746,7 @@ describe("AbilityCheckProfile", () => {
       .withCustomSkill(sailing, Ability.WIS)
       .withProficiency(sailing, ProficiencyTier.PROFICIENT)
       .withProficientFloor(10);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: rogue });
     const result = await resolver([2]).resolve(profile.d20Test(skillCheck(sailing)));
 
     expect(result.total).toBe(12);
@@ -770,7 +754,7 @@ describe("AbilityCheckProfile", () => {
 
   it("does not apply a proficient floor to unproficient skill checks", async () => {
     const rogue = skills().withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: rogue });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
     const result = await resolver([3]).resolve(test);
 
@@ -782,7 +766,7 @@ describe("AbilityCheckProfile", () => {
     const bardRogue = skills()
       .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
       .withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: bardRogue });
     const result = await resolver([3]).resolve(profile.d20Test(skillCheck(Skill.STEALTH)));
 
     expect(result.total).toBe(4);
@@ -792,7 +776,7 @@ describe("AbilityCheckProfile", () => {
     const bardRogue = skills()
       .withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS)
       .withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: bardRogue });
     const result = await resolver([3]).resolve(profile.d20Test(abilityCheck(Ability.DEX)));
 
     expect(result.total).toBe(4);
@@ -803,7 +787,7 @@ describe("AbilityCheckProfile", () => {
       .withProficiency(Skill.PERSUASION, ProficiencyTier.PROFICIENT)
       .withProficientFloor(10, "Reliable Talent")
       .withFloor(Skill.PERSUASION, 12, "Silver Tongue");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: bardRogue });
     const test = profile.d20Test(skillCheck(Skill.PERSUASION));
     const result = await resolver([5]).resolve(test);
 
@@ -817,7 +801,7 @@ describe("AbilityCheckProfile", () => {
       .withProficiency(Skill.PERSUASION, ProficiencyTier.PROFICIENT)
       .withProficientFloor(12, "Reliable Talent")
       .withFloor(Skill.PERSUASION, 10, "Silver Tongue");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, bardRogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: bardRogue });
     const test = profile.d20Test(skillCheck(Skill.PERSUASION));
     const result = await resolver([5]).resolve(test);
 
@@ -827,7 +811,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("adds proficiency bonus without advantage for a raw ability check with labeled tool proficiency", async () => {
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 3 });
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
     const result = await resolver([5, 18]).resolve(test);
 
@@ -837,7 +821,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("defaults unlabeled tool proficiency modifier source to Tool Proficiency on raw checks", async () => {
-    const profile = makeProfile([10, 12, 10, 10, 10, 10], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 12 }, pb: 3 });
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency());
     const result = await resolver([4]).resolve(test);
 
@@ -847,7 +831,7 @@ describe("AbilityCheckProfile", () => {
 
   it("replaces half proficiency bonus on a raw ability check with tool proficiency", async () => {
     const jack = skills().withDefaultHalfProficiency(HalfProficiencyScope.ALL_CHECKS);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 4, jack);
+    const profile = abilityCheckProfile({ pb: 4, skills: jack });
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
     const result = await resolver([5]).resolve(test);
 
@@ -859,7 +843,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies proficient floors to raw ability checks with tool proficiency", async () => {
     const rogue = skills().withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: rogue });
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
     const result = await resolver([3]).resolve(test);
 
@@ -868,7 +852,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("freezes toolProficiency on produced AbilityCheckContext", () => {
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 3 });
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
 
     expect(test.context.toolProficiency).toBeDefined();
@@ -876,7 +860,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("serializes AbilityCheckContext with toolProficiency cleanly to JSON", () => {
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 3 });
     const test = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools"));
 
     expect(JSON.parse(JSON.stringify(test.context))).toEqual({
@@ -888,7 +872,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("adds proficiency bonus without advantage for an unproficient skill with tool proficiency", async () => {
-    const profile = makeProfile([10, 10, 10, 12, 10, 10], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 12 }, pb: 3 });
     const test = profile.d20Test(skillCheck(Skill.INVESTIGATION).withToolProficiency());
     const result = await resolver([4, 19]).resolve(test);
 
@@ -900,7 +884,7 @@ describe("AbilityCheckProfile", () => {
 
   it("replaces half proficiency bonus without advantage for a half-proficient skill with tool proficiency", async () => {
     const jack = skills().withDefaultHalfProficiency(HalfProficiencyScope.SKILLS);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 4, jack);
+    const profile = abilityCheckProfile({ pb: 4, skills: jack });
     const test = profile.d20Test(
       skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
     );
@@ -914,7 +898,7 @@ describe("AbilityCheckProfile", () => {
 
   it("grants advantage without stacking proficiency bonus for a proficient skill with tool proficiency", async () => {
     const rogue = skills().withProficiency(Skill.INVESTIGATION, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 3, rogue);
+    const profile = abilityCheckProfile({ pb: 3, skills: rogue });
     const test = profile.d20Test(
       skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
     );
@@ -927,7 +911,7 @@ describe("AbilityCheckProfile", () => {
 
   it("grants advantage without stacking proficiency bonus for an expertise skill with unlabeled tool proficiency", async () => {
     const rogue = skills().withProficiency(Skill.INVESTIGATION, ProficiencyTier.EXPERTISE);
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 3, rogue);
+    const profile = abilityCheckProfile({ pb: 3, skills: rogue });
     const test = profile.d20Test(skillCheck(Skill.INVESTIGATION).withToolProficiency());
     const result = await resolver([4, 16]).resolve(test);
 
@@ -940,7 +924,7 @@ describe("AbilityCheckProfile", () => {
     const armoredRogue = skills()
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
       .withDisadvantage(Skill.STEALTH, "Plate Armor");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, armoredRogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: armoredRogue });
     const test = profile.d20Test(skillCheck(Skill.STEALTH).withToolProficiency("Thieves' Tools"));
     const result = await resolver([11, 3]).resolve(test);
 
@@ -952,7 +936,7 @@ describe("AbilityCheckProfile", () => {
 
   it("applies proficient floors to unproficient skill checks with tool proficiency", async () => {
     const rogue = skills().withProficientFloor(10, "Reliable Talent");
-    const profile = makeProfile([10, 10, 10, 10, 10, 10], 2, rogue);
+    const profile = abilityCheckProfile({ pb: 2, skills: rogue });
     const test = profile.d20Test(
       skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools"),
     );
@@ -963,7 +947,7 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("computes passive score as 10 plus ability modifier for a raw ability check", () => {
-    const profile = makeProfile([10, 16, 10, 10, 10, 10], 2);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 16 }, pb: 2 });
 
     expect(profile.passiveScore(abilityCheck(Ability.DEX))).toBe(13);
   });
@@ -973,14 +957,14 @@ describe("AbilityCheckProfile", () => {
       .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
       .withAbilityBonus(Skill.PERCEPTION, Ability.INT, { source: "Insightful" })
       .plus(Skill.PERCEPTION, 5, "Observant");
-    const profile = makeProfile([10, 10, 10, 12, 15, 10], 2, observant);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 12, [Ability.WIS]: 15 }, pb: 2, skills: observant });
 
     expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(20);
   });
 
   it("computes passive score with negative ability and flat modifiers", () => {
     const burdened = skills().minus(Skill.STEALTH, 2, "Clanking Gear");
-    const profile = makeProfile([10, 8, 10, 10, 10, 10], 2, burdened);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 8 }, pb: 2, skills: burdened });
 
     expect(profile.passiveScore(skillCheck(Skill.STEALTH))).toBe(7);
   });
@@ -990,7 +974,7 @@ describe("AbilityCheckProfile", () => {
     const sailor = skills()
       .withCustomSkill(sailing, Ability.WIS)
       .withProficiency(sailing, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([16, 10, 10, 10, 10, 10], 2, sailor);
+    const profile = abilityCheckProfile({ abilities: { [Ability.STR]: 16 }, pb: 2, skills: sailor });
 
     expect(profile.passiveScore(skillCheck(sailing, Ability.STR))).toBe(15);
   });
@@ -999,7 +983,7 @@ describe("AbilityCheckProfile", () => {
     const alert = skills()
       .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
       .withAdvantage(Skill.PERCEPTION, "Keen Sight");
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, alert);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 2, skills: alert });
 
     expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(19);
   });
@@ -1008,7 +992,7 @@ describe("AbilityCheckProfile", () => {
     const dim = skills()
       .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
       .withDisadvantage(Skill.PERCEPTION, "Dim Light");
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, dim);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 2, skills: dim });
 
     expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(9);
   });
@@ -1017,14 +1001,14 @@ describe("AbilityCheckProfile", () => {
     const mixed = skills()
       .withAdvantage(Skill.PERCEPTION, "Keen Sight")
       .withDisadvantage(Skill.PERCEPTION, "Dim Light");
-    const profile = makeProfile([10, 10, 10, 10, 14, 10], 2, mixed);
+    const profile = abilityCheckProfile({ abilities: { [Ability.WIS]: 14 }, pb: 2, skills: mixed });
 
     expect(profile.passiveScore(skillCheck(Skill.PERCEPTION))).toBe(12);
   });
 
   it("applies tool proficiency bonus and skill synergy advantage to passive score", () => {
     const rogue = skills().withProficiency(Skill.INVESTIGATION, ProficiencyTier.PROFICIENT);
-    const profile = makeProfile([10, 10, 10, 12, 10, 10], 3, rogue);
+    const profile = abilityCheckProfile({ abilities: { [Ability.INT]: 12 }, pb: 3, skills: rogue });
     const check = skillCheck(Skill.INVESTIGATION).withToolProficiency("Thieves' Tools");
 
     expect(profile.passiveScore(check)).toBe(19);
@@ -1034,7 +1018,7 @@ describe("AbilityCheckProfile", () => {
     const eloquent = skills()
       .withFloor(Skill.PERSUASION, 10, "Silver Tongue")
       .withDisadvantage(Skill.PERSUASION, "Hostile");
-    const profile = makeProfile([10, 10, 10, 10, 10, 14], 2, eloquent);
+    const profile = abilityCheckProfile({ abilities: { [Ability.CHA]: 14 }, pb: 2, skills: eloquent });
 
     expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(12);
   });
@@ -1044,14 +1028,14 @@ describe("AbilityCheckProfile", () => {
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
       .withProficientFloor(10, "Reliable Talent")
       .withDisadvantage(Skill.STEALTH, "Plate Armor");
-    const profile = makeProfile([10, 14, 10, 10, 10, 10], 2, armoredRogue);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 14 }, pb: 2, skills: armoredRogue });
 
     expect(profile.passiveScore(skillCheck(Skill.STEALTH))).toBe(14);
   });
 
   it("raises a straight passive score when the floor exceeds 10", () => {
     const eloquent = skills().withFloor(Skill.PERSUASION, 12, "Mastery");
-    const profile = makeProfile([10, 10, 10, 10, 10, 12], 2, eloquent);
+    const profile = abilityCheckProfile({ abilities: { [Ability.CHA]: 12 }, pb: 2, skills: eloquent });
 
     expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(13);
   });
@@ -1060,7 +1044,7 @@ describe("AbilityCheckProfile", () => {
     const eloquent = skills()
       .withAdvantage(Skill.PERSUASION, "Charm")
       .withFloor(Skill.PERSUASION, 10, "Silver Tongue");
-    const profile = makeProfile([10, 10, 10, 10, 10, 12], 2, eloquent);
+    const profile = abilityCheckProfile({ abilities: { [Ability.CHA]: 12 }, pb: 2, skills: eloquent });
 
     expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(16);
   });
@@ -1069,13 +1053,13 @@ describe("AbilityCheckProfile", () => {
     const eloquent = skills()
       .withAdvantage(Skill.PERSUASION, "Charm")
       .withFloor(Skill.PERSUASION, 18, "Boon");
-    const profile = makeProfile([10, 10, 10, 10, 10, 12], 2, eloquent);
+    const profile = abilityCheckProfile({ abilities: { [Ability.CHA]: 12 }, pb: 2, skills: eloquent });
 
     expect(profile.passiveScore(skillCheck(Skill.PERSUASION))).toBe(19);
   });
 
   it("freezes AbilityCheckProfile and its produced D20Test context", () => {
-    const profile = makeProfile([10, 18, 14, 12, 15, 8], 3);
+    const profile = abilityCheckProfile({ abilities: { [Ability.DEX]: 18, [Ability.CON]: 14, [Ability.INT]: 12, [Ability.WIS]: 15, [Ability.CHA]: 8 }, pb: 3 });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
 
     expect(Object.isFrozen(profile)).toBe(true);
@@ -1083,11 +1067,14 @@ describe("AbilityCheckProfile", () => {
   });
 
   it("serializes AbilityCheckProfile and produced D20Test context cleanly to JSON", () => {
-    const profile = makeProfile(
-      [10, 18, 14, 12, 15, 8],
-      3,
-      skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT),
-    );
+    const profile = abilityCheckProfile({
+      abilities: {
+        [Ability.STR]: 10, [Ability.DEX]: 18, [Ability.CON]: 14,
+        [Ability.INT]: 12, [Ability.WIS]: 15, [Ability.CHA]: 8,
+      },
+      pb: 3,
+      skills: skills().withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT),
+    });
     const test = profile.d20Test(skillCheck(Skill.STEALTH));
 
     expect(JSON.parse(JSON.stringify(test.context))).toEqual({
