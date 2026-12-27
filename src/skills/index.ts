@@ -27,12 +27,15 @@ export {
 } from "./skills.js";
 export {
   AbilityCheckProfile,
+  AnySkillCheck,
   RawAbilityCheck,
   SkillCheck,
   abilityCheck,
+  anySkillCheck,
   skillCheck,
   type AbilityCheck,
   type AbilityCheckContext,
   type AbilityCheckSubject,
+  type AnySkillCheckCandidate,
   type ToolProficiency,
 } from "./ability-check.js";

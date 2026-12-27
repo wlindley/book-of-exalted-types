@@ -62,7 +62,31 @@ export class SkillCheck {
   }
 }
 
-export type AbilityCheck = RawAbilityCheck | SkillCheck;
+export type AnySkillCheckCandidate = Skill | SkillCheck;
+
+function normalizeSkillCandidate(entry: AnySkillCheckCandidate): SkillCheck {
+  if (typeof entry === "string") return new SkillCheck(entry);
+  if (entry instanceof SkillCheck) return entry;
+  throw new TypeError("Each candidate must be a Skill or SkillCheck");
+}
+
+export class AnySkillCheck {
+  readonly kind = "any-skill" as const;
+  readonly checks: readonly SkillCheck[];
+
+  constructor(checks: readonly AnySkillCheckCandidate[]) {
+    if (!Array.isArray(checks)) {
+      throw new TypeError("checks must be an array");
+    }
+    if (checks.length === 0) {
+      throw new RangeError("checks must contain at least one skill check");
+    }
+    this.checks = Object.freeze(Array.from(checks, normalizeSkillCandidate));
+    Object.freeze(this);
+  }
+}
+
+export type AbilityCheck = RawAbilityCheck | SkillCheck | AnySkillCheck;
 
 export function abilityCheck(ability: Ability): RawAbilityCheck {
   return new RawAbilityCheck(ability);
@@ -70,6 +94,10 @@ export function abilityCheck(ability: Ability): RawAbilityCheck {
 
 export function skillCheck(target: Skill, ability?: Ability): SkillCheck {
   return new SkillCheck(target, ability);
+}
+
+export function anySkillCheck(checks: readonly AnySkillCheckCandidate[]): AnySkillCheck {
+  return new AnySkillCheck(checks);
 }
 
 export interface AbilityCheckContext {
@@ -102,7 +130,10 @@ function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability
   throw new RangeError(`No default ability registered for custom skill: ${target}`);
 }
 
-function buildCheckContext(check: AbilityCheck, skillSet: Skills): AbilityCheckContext {
+function buildCheckContext(
+  check: RawAbilityCheck | SkillCheck,
+  skillSet: Skills,
+): AbilityCheckContext {
   const tool =
     check.toolProficiency !== undefined ? freezeToolProficiency(check.toolProficiency) : undefined;
   if (check.kind === "skill") {
@@ -137,6 +168,7 @@ interface CheckModifier {
 interface EvaluatedCheck {
   readonly test: D20Test<AbilityCheckContext>;
   readonly flatBonus: number;
+  readonly flatBonusBig: bigint;
 }
 
 function proficiencyModifier(
@@ -238,7 +270,10 @@ function applyFloors(
   return next;
 }
 
-function evaluateCheck(subject: AbilityCheckSubject, check: AbilityCheck): EvaluatedCheck {
+function evaluateCheck(
+  subject: AbilityCheckSubject,
+  check: RawAbilityCheck | SkillCheck,
+): EvaluatedCheck {
   const context = buildCheckContext(check, subject.skills);
   const modifiers: CheckModifier[] = [
     { value: subject.abilities.modifier(context.ability), source: context.ability },
@@ -252,12 +287,58 @@ function evaluateCheck(subject: AbilityCheckSubject, check: AbilityCheck): Evalu
   }
   let test = d20Test(context);
   let flatBonus = 0;
+  let flatBonusBig = 0n;
   for (const entry of modifiers) {
     test = test.plus(entry.value, entry.source);
     flatBonus += entry.value;
+    flatBonusBig += BigInt(entry.value);
   }
   const withAdvantage = applyAdvantageSources(test, context, subject.skills);
-  return { test: applyFloors(withAdvantage, context, subject.skills), flatBonus };
+  return { test: applyFloors(withAdvantage, context, subject.skills), flatBonus, flatBonusBig };
+}
+
+function dieWeight(face: number, test: D20Test<AbilityCheckContext>): number {
+  if (test.hasAdvantage) return 2 * face - 1;
+  if (test.hasDisadvantage) return 41 - 2 * face;
+  return 20;
+}
+
+function expectedValue400(evaluated: EvaluatedCheck): bigint {
+  const floor = evaluated.test.floor !== undefined ? evaluated.test.floor.minValue : 1;
+  let dieSum = 0;
+  for (let face = 1; face <= 20; face++) {
+    dieSum += dieWeight(face, evaluated.test) * Math.max(face, floor);
+  }
+  return 400n * evaluated.flatBonusBig + BigInt(dieSum);
+}
+
+function selectBestCheck(subject: AbilityCheckSubject, checks: readonly SkillCheck[]): EvaluatedCheck {
+  let best = evaluateCheck(subject, checks[0]!);
+  let bestExpectedValue = expectedValue400(best);
+  for (let i = 1; i < checks.length; i++) {
+    const candidate = evaluateCheck(subject, checks[i]!);
+    const expectedValue = expectedValue400(candidate);
+    if (expectedValue > bestExpectedValue) {
+      best = candidate;
+      bestExpectedValue = expectedValue;
+    }
+  }
+  return best;
+}
+
+function passiveScoreOf({ test, flatBonus }: EvaluatedCheck): number {
+  const adjustment = test.hasAdvantage ? 5 : test.hasDisadvantage ? -5 : 0;
+  const base = 10 + adjustment;
+  const clampedBase = test.floor !== undefined ? Math.max(test.floor.minValue, base) : base;
+  return clampedBase + flatBonus + 0;
+}
+
+function maxPassiveScore(subject: AbilityCheckSubject, checks: readonly SkillCheck[]): number {
+  let best = passiveScoreOf(evaluateCheck(subject, checks[0]!));
+  for (let i = 1; i < checks.length; i++) {
+    best = Math.max(best, passiveScoreOf(evaluateCheck(subject, checks[i]!)));
+  }
+  return best;
 }
 
 export class AbilityCheckProfile implements AbilityCheckSubject {
@@ -273,14 +354,14 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   }
 
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
-    return evaluateCheck(this, check).test;
+    return check.kind === "any-skill"
+      ? selectBestCheck(this, check.checks).test
+      : evaluateCheck(this, check).test;
   }
 
   passiveScore(check: AbilityCheck): number {
-    const { test, flatBonus } = evaluateCheck(this, check);
-    const adjustment = test.hasAdvantage ? 5 : test.hasDisadvantage ? -5 : 0;
-    const base = 10 + adjustment;
-    const clampedBase = test.floor !== undefined ? Math.max(test.floor.minValue, base) : base;
-    return clampedBase + flatBonus + 0;
+    return check.kind === "any-skill"
+      ? maxPassiveScore(this, check.checks)
+      : passiveScoreOf(evaluateCheck(this, check));
   }
 }
