@@ -51,7 +51,7 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 5 | 5 | 0 |
+| `High` | 6 | 6 | 0 |
 | `Low` (incl. pre-collapse `Medium`) | 7 | 2 | 5 |
 
 ### Recent PRs (Max 15)
@@ -70,3 +70,4 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | #80 | `High` | No-comment (`LGTM`) | Hit | Tight single-method PR with symmetric tests and non-default override check merged cleanly. |
 | #81 | `Medium` | 2 substantive threads | Hit | Exact hunk hit: flagged 5 unrelated PR #79 expected-value tests bundled into PR #81; both threads targeted those tests. |
 | #83 | `High` | No-comment (`LGTM`) | Hit | Mechanical 84-call-site migration to shared `abilityCheckProfile` with explicit `pb` merged cleanly. |
+| #85 | `High` | No-comment | Hit | Tight single-method array widening (`Skill \| readonly Skill[]`) with README parity and single-purpose tests merged cleanly. |
