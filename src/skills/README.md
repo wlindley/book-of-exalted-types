@@ -74,7 +74,7 @@ Immutable, JSON-serializable proficiency and custom-skill configuration usable f
 - `skillSet.proficientFloors: readonly D20Floor[]`: Frozen list of `{ minValue, source? }` minimum d20 roll floors (`D20Floor` from `book-of-exalted-types/d20-test`) applied to checks with `PROFICIENT` or `EXPERTISE` proficiency or tool proficiency (e.g., Rogue Reliable Talent).
 - `skillSet.proficiency(target: Skill): ProficiencyTier`: Returns the effective proficiency tier for `target`: its explicit entry if set, otherwise `ProficiencyTier.HALF` when `defaultHalfProficiency` is not `NONE`, otherwise `ProficiencyTier.NONE`. Throws `RangeError` for an empty skill name.
 - `skillSet.defaultAbility(target: Skill): Ability | undefined`: Returns the SRD default `Ability` for a standard skill, the registered `defaultAbility` for a custom skill, or `undefined` if unregistered. Throws `RangeError` for an empty skill name.
-- `skillSet.withProficiency(target: Skill, tier?: ProficiencyTier): Skills`: Updates or removes the explicit proficiency entry for `target` (`tier` defaults to `ProficiencyTier.PROFICIENT`; setting `NONE` removes any explicit entry, falling back to `HALF` if `defaultHalfProficiency` is enabled), or returns the same frozen instance if the explicit entry is unchanged. Throws `RangeError` for an empty skill name or unknown runtime tier.
+- `skillSet.withProficiency(target: Skill | readonly Skill[], tier?: ProficiencyTier): Skills`: Updates or removes the explicit proficiency entry for one skill or an array of skills (`tier` defaults to `ProficiencyTier.PROFICIENT`; setting `NONE` removes any explicit entry, falling back to `HALF` if `defaultHalfProficiency` is enabled; an empty array is a no-op after validating `tier`), preserving existing entry order and returning the same frozen instance if unchanged. Throws `RangeError` for an empty skill name, duplicate skills in an array, or unknown runtime tier, or `TypeError` for non-string skill entries (including sparse array holes).
 - `skillSet.withCustomSkill(target: Skill, defaultAbility: Ability): Skills`: Registers or updates a custom skill's default `Ability` (preserving entry order, or returning the same frozen instance if unchanged). Throws `RangeError` if `target` is empty, a standard skill, or `defaultAbility` is invalid.
 - `skillSet.withDefaultHalfProficiency(scope?: HalfProficiencyScope): Skills`: Sets `defaultHalfProficiency` (defaults to `HalfProficiencyScope.SKILLS`), or returns the same frozen instance if unchanged. Throws `RangeError` for an unknown runtime scope.
 - `skillSet.withAbilityBonus(target: Skill, ability: Ability, options?: SkillAbilityBonusOptions): Skills`: Appends an additional ability modifier for `target` (`SkillAbilityBonusOptions`: `{ readonly min?: number; readonly source?: string }`; omitted `source` defaults to `ability` on the produced `D20Test` modifier). Throws `RangeError` for an empty skill name, unknown runtime ability, or non-safe-integer `min`.
@@ -129,7 +129,7 @@ const profile = new AbilityCheckProfile({
   skills: skills()
     .withCustomSkill(sailing, Ability.WIS)
     .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
-    .withProficiency(sailing)
+    .withProficiency([sailing, Skill.DECEPTION])
     .withDefaultHalfProficiency(HalfProficiencyScope.SKILLS)
     .withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1, source: "Thaumaturge" })
     .plus(Skill.STEALTH, 2, "Gloves")
