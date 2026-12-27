@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
+import { Ability, ProficiencyBonus } from "../abilities/index.js";
+import { abilityScores } from "../testing/ability-check.js";
 import {
   AbilityCheckProfile,
   ProficiencyTier,
@@ -12,14 +13,6 @@ import {
   type StatBlockSkillsInit,
 } from "./index.js";
 
-function scores(overrides: Partial<Record<Ability, number>> = {}): AbilityScores {
-  return new AbilityScores({
-    [Ability.STR]: 10, [Ability.DEX]: 10, [Ability.CON]: 10,
-    [Ability.INT]: 10, [Ability.WIS]: 10, [Ability.CHA]: 10,
-    ...overrides,
-  });
-}
-
 function load(options: {
   skills: StatBlockSkillsInit["skills"];
   abilities?: Partial<Record<Ability, number>>;
@@ -27,7 +20,7 @@ function load(options: {
   source?: string;
 }): Skills {
   return Skills.fromStatBlock({
-    abilities: scores(options.abilities),
+    abilities: abilityScores(options.abilities),
     proficiencyBonus: new ProficiencyBonus(options.pb ?? 2),
     skills: options.skills,
     ...(options.source !== undefined ? { source: options.source } : {}),
@@ -94,7 +87,7 @@ describe("Skills.fromStatBlock", () => {
   });
 
   it("recalculates decomposed skills when ability scores change", () => {
-    const baseAbilities = scores({ [Ability.DEX]: 10 });
+    const baseAbilities = abilityScores({ [Ability.DEX]: 10 });
     const pb = new ProficiencyBonus(6);
     const loaded = Skills.fromStatBlock({
       abilities: baseAbilities, proficiencyBonus: pb, skills: { [Skill.STEALTH]: 6 },
@@ -106,7 +99,7 @@ describe("Skills.fromStatBlock", () => {
   });
 
   it("recalculates decomposed skills for variant ability checks", () => {
-    const abilities = scores({ [Ability.STR]: 18, [Ability.DEX]: 10 });
+    const abilities = abilityScores({ [Ability.STR]: 18, [Ability.DEX]: 10 });
     const pb = new ProficiencyBonus(6);
     const loaded = Skills.fromStatBlock({ abilities, proficiencyBonus: pb, skills: { [Skill.STEALTH]: 6 } });
     const profile = new AbilityCheckProfile({ abilities, proficiencyBonus: pb, skills: loaded });
@@ -200,7 +193,7 @@ describe("Skills.fromStatBlock", () => {
 
   it("registers a custom skill even when decomposed tier is NONE and residual is zero", () => {
     const swampLore = skill("Swamp Lore");
-    const abilities = scores({ [Ability.WIS]: 12 });
+    const abilities = abilityScores({ [Ability.WIS]: 12 });
     const pb = new ProficiencyBonus(2);
     const loaded = Skills.fromStatBlock({
       abilities, proficiencyBonus: pb,
@@ -219,7 +212,9 @@ describe("Skills.fromStatBlock", () => {
   });
 
   it("uses per-entry source over default Stat Block label when init.source is omitted", () => {
-    const loaded = load({ skills: { [Skill.PERCEPTION]: { bonus: 1, source: "Alertness" } } });
+    const loaded = load({
+      abilities: { [Ability.WIS]: 10 }, pb: 2, skills: { [Skill.PERCEPTION]: { bonus: 1, source: "Alertness" } },
+    });
     expect(loaded.flatBonuses).toStrictEqual([{ skill: Skill.PERCEPTION, value: 1, source: "Alertness" }]);
   });
 
