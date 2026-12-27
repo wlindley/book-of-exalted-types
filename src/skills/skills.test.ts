@@ -119,13 +119,30 @@ describe("Skills", () => {
       .withProficiency(Skill.STEALTH, ProficiencyTier.PROFICIENT)
       .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
     const updated = trained.withProficiency(
-      [Skill.STEALTH, Skill.ACROBATICS],
+      [Skill.STEALTH, Skill.HISTORY, Skill.ACROBATICS],
       ProficiencyTier.EXPERTISE,
     );
 
     expect(updated.proficiencies).toEqual([
       { skill: Skill.STEALTH, tier: ProficiencyTier.EXPERTISE },
       { skill: Skill.PERCEPTION, tier: ProficiencyTier.PROFICIENT },
+      { skill: Skill.HISTORY, tier: ProficiencyTier.EXPERTISE },
+      { skill: Skill.ACROBATICS, tier: ProficiencyTier.EXPERTISE },
+    ]);
+  });
+
+  it("applies remaining changes when an earlier skill in a batch already has the target tier", () => {
+    const trained = skills()
+      .withProficiency(Skill.STEALTH, ProficiencyTier.EXPERTISE)
+      .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT);
+    const updated = trained.withProficiency(
+      [Skill.STEALTH, Skill.PERCEPTION, Skill.ACROBATICS],
+      ProficiencyTier.EXPERTISE,
+    );
+
+    expect(updated.proficiencies).toEqual([
+      { skill: Skill.STEALTH, tier: ProficiencyTier.EXPERTISE },
+      { skill: Skill.PERCEPTION, tier: ProficiencyTier.EXPERTISE },
       { skill: Skill.ACROBATICS, tier: ProficiencyTier.EXPERTISE },
     ]);
   });
