@@ -1,6 +1,11 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import type { D20Floor } from "../d20-test/index.js";
-import { assertIntegerInRange, assertOneOf, assertSafeInteger } from "../internal/validation.js";
+import {
+  assertIntegerInRange,
+  assertObject,
+  assertOneOf,
+  assertSafeInteger,
+} from "../internal/validation.js";
 import {
   assertAbility,
   defaultAbilityOf,
@@ -242,12 +247,6 @@ export interface StatBlockSkillsInit {
 
 const DEFAULT_STAT_BLOCK_SOURCE = "Stat Block";
 
-function assertPlainObject(value: unknown, label: string): void {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(`${label} must be an object`);
-  }
-}
-
 function decomposeStatBlockBonus(
   bonus: number,
   modifier: number,
@@ -287,7 +286,7 @@ function parseStatBlockEntry(id: Skill, rawValue: unknown): StatBlockSkillSpec {
     assertSafeInteger(rawValue, "bonus");
     return { bonus: rawValue };
   }
-  assertPlainObject(rawValue, `stat block skill entry for ${id}`);
+  assertObject(rawValue, `stat block skill entry for ${id}`);
   const spec = rawValue as StatBlockSkillSpec;
   assertSafeInteger(spec.bonus, "bonus");
   return {
@@ -354,8 +353,8 @@ export class Skills {
   }
 
   static fromStatBlock(init: StatBlockSkillsInit): Skills {
-    assertPlainObject(init, "stat block init");
-    assertPlainObject(init.skills, "stat block skills");
+    assertObject(init, "stat block init");
+    assertObject(init.skills, "stat block skills");
     const entries = Object.entries(init.skills);
     if (entries.length === 0) return EMPTY_SKILLS;
     const defaultSource = init.source !== undefined ? init.source : DEFAULT_STAT_BLOCK_SOURCE;

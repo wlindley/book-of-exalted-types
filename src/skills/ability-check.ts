@@ -1,5 +1,6 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
+import { assertObject } from "../internal/validation.js";
 import { assertAbility, skill, type Skill } from "./skill.js";
 import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
 
@@ -8,9 +9,7 @@ export interface ToolProficiency {
 }
 
 function freezeToolProficiency(entry: ToolProficiency): ToolProficiency {
-  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
-    throw new TypeError("toolProficiency must be an object");
-  }
+  assertObject(entry, "toolProficiency");
   return Object.freeze(entry.source !== undefined ? { source: entry.source } : {});
 }
 
