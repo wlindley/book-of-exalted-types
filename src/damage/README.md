@@ -38,7 +38,7 @@ Branded string union representing the 13 standard SRD 5.2.1 damage types plus va
 - `StandardDamageType`: Union of the 13 standard string literals.
 - `CustomDamageType`: Branded string type for custom damage types.
 - `DamageType`: `StandardDamageType | CustomDamageType`. Standard literals can be used directly; unbranded strings and `DamageTag` values are rejected at compile time.
-- `damageType(name: string): DamageType`: Trims and lowercases `name` and returns it as a `DamageType`. Throws `RangeError` if `name` is empty after trimming.
+- `damageType(name: string): DamageType`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageType`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
 
 ### `DamageTag` & `damageTag()`
 Branded string union for tagging subsets of damage (for example, distinguishing weapon damage from other damage of the same type).
@@ -47,7 +47,7 @@ Branded string union for tagging subsets of damage (for example, distinguishing 
 - `StandardDamageTag`: Union of the 7 built-in tag literals.
 - `CustomDamageTag`: Branded string type for custom damage tags.
 - `DamageTag`: `StandardDamageTag | CustomDamageTag`. Built-in literals can be used directly; unbranded strings and `DamageType` values are rejected at compile time.
-- `damageTag(name: string): DamageTag`: Trims and lowercases `name` and returns it as a `DamageTag`. Throws `RangeError` if `name` is empty after trimming.
+- `damageTag(name: string): DamageTag`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageTag`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
 
 ### `damage()` & `DamagePool`
 Immutable fluent builder for multi-type, tagged damage rolls and untyped roll-level reductions.

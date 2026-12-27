@@ -50,6 +50,11 @@ describe("DamageTag and damageTag()", () => {
     expectTypeOf<string>().not.toExtend<DamageType>();
   });
 
+  it("collapses internal whitespace to a single space to match standard tags", () => {
+    expect(damageTag("Sneak   Attack")).toBe("sneak attack");
+    expect(damageTag("Sneak\t\nAttack")).toBe("sneak attack");
+  });
+
   it("throws RangeError for an empty string", () => {
     expect(() => damageTag("")).toThrow(RangeError);
   });
@@ -58,6 +63,13 @@ describe("DamageTag and damageTag()", () => {
     "throws RangeError for whitespace-only input %j",
     (input) => {
       expect(() => damageTag(input)).toThrow(RangeError);
+    },
+  );
+
+  it.each([null, undefined, 42])(
+    "throws TypeError for non-string input %j",
+    (input) => {
+      expect(() => damageTag(input as never)).toThrow(new TypeError("DamageTag must be a string"));
     },
   );
 });

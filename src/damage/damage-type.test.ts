@@ -48,6 +48,11 @@ describe("DamageType and damageType()", () => {
     expect(damageType("Necrotic-2")).toBe("necrotic-2");
   });
 
+  it("collapses internal whitespace to a single space", () => {
+    expect(damageType("Cold   Iron")).toBe("cold iron");
+    expect(damageType("Cold\t\nIron")).toBe("cold iron");
+  });
+
   it("throws RangeError for an empty string", () => {
     expect(() => damageType("")).toThrow(RangeError);
   });
@@ -56,6 +61,13 @@ describe("DamageType and damageType()", () => {
     "throws RangeError for whitespace-only input %j",
     (input) => {
       expect(() => damageType(input)).toThrow(RangeError);
+    },
+  );
+
+  it.each([null, undefined, 42])(
+    "throws TypeError for non-string input %j",
+    (input) => {
+      expect(() => damageType(input as never)).toThrow(new TypeError("DamageType must be a string"));
     },
   );
 });
