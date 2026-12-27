@@ -26,9 +26,21 @@ describe("Skill and skill()", () => {
     expect(skill("Sailing")).toBe("sailing");
   });
 
+  it("collapses internal whitespace to a single space to match standard skills", () => {
+    expect(skill("Animal   Handling")).toBe(Skill.ANIMAL_HANDLING);
+    expect(skill("Sleight\t of\n Hand")).toBe(Skill.SLEIGHT_OF_HAND);
+  });
+
   it.each(["", "   "])("throws RangeError for blank skill name %j", (input) => {
     expect(() => skill(input)).toThrow(RangeError);
   });
+
+  it.each([null, undefined, 42])(
+    "throws TypeError for non-string skill name %j",
+    (input) => {
+      expect(() => skill(input as never)).toThrow(new TypeError("Skill must be a string"));
+    },
+  );
 
   it("distinguishes standard and custom skills", () => {
     expect(isStandardSkill(Skill.STEALTH)).toBe(true);
