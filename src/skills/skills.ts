@@ -96,49 +96,43 @@ function normalizeProficiencies(
   return Object.freeze(normalized);
 }
 
-function normalizeTargetSkills(target: Skill | readonly Skill[]): readonly Skill[] {
+function normalizeTargetSkills(target: Skill | readonly Skill[]): ReadonlySet<Skill> {
   if (!Array.isArray(target)) {
-    return [skill(target as Skill)];
+    return new Set([skill(target as Skill)]);
   }
-  const seen = new Set<Skill>();
-  const ids: Skill[] = [];
+  const ids = new Set<Skill>();
   for (const entry of target) {
     const id = skill(entry);
-    if (seen.has(id)) {
+    if (ids.has(id)) {
       throw new RangeError(`Duplicate skill proficiency entry: ${id}`);
     }
-    seen.add(id);
-    ids.push(id);
+    ids.add(id);
   }
   return ids;
 }
 
 function applyProficiencies(
   current: readonly SkillProficiencyEntry[],
-  ids: readonly Skill[],
+  targets: ReadonlySet<Skill>,
   tier: ProficiencyTier,
 ): readonly SkillProficiencyEntry[] | undefined {
-  const targetSet = new Set(ids);
-  const existing = new Set<Skill>();
+  const missing = new Set(targets);
   let changed = false;
   const next: SkillProficiencyEntry[] = [];
   for (const entry of current) {
-    if (!targetSet.has(entry.skill)) {
+    if (!missing.delete(entry.skill)) {
       next.push(entry);
       continue;
     }
-    existing.add(entry.skill);
     if (tier !== ProficiencyTier.NONE) {
       next.push(entry.tier === tier ? entry : { skill: entry.skill, tier });
     }
     if (entry.tier !== tier) changed = true;
   }
   if (tier !== ProficiencyTier.NONE) {
-    for (const id of ids) {
-      if (!existing.has(id)) {
-        next.push({ skill: id, tier });
-        changed = true;
-      }
+    for (const id of missing) {
+      next.push({ skill: id, tier });
+      changed = true;
     }
   }
   return changed ? next : undefined;
@@ -413,8 +407,11 @@ export class Skills {
     tier: ProficiencyTier = ProficiencyTier.PROFICIENT,
   ): Skills {
     assertOneOf(tier, PROFICIENCY_TIERS, "proficiency tier");
-    const ids = normalizeTargetSkills(target);
-    const next = applyProficiencies(this.proficiencies, ids, tier);
+    const targets = normalizeTargetSkills(target);
+    if (targets.size === 0) {
+      return this;
+    }
+    const next = applyProficiencies(this.proficiencies, targets, tier);
     return next !== undefined ? this.#with({ proficiencies: next }) : this;
   }
 
