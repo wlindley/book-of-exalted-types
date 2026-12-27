@@ -69,7 +69,7 @@ Invoke **one** strictly read-only clean-room subagent covering the entire PR sta
 Before posting, verify that the subagent output:
 - Has no outer markdown code fence wrapping the blocks and no trailing commentary.
 - Matches `^<!-- PR #(\d+) -->$` line-anchored exactly once for every PR in the stack (1:1 match on count and PR numbers, with no missing or duplicate blocks).
-- Contains for each PR: `### Handoff Review Prediction`, an exact tier (`High`, `Medium`, or `Low`), `**Rationale:**`, `**Major decisions**`, and `**Divergences from approved chat examples**`.
+- Contains for each PR: `### Handoff Review Prediction`, an exact tier (`High` or `Low`), `**Rationale:**`, `**Major decisions**`, and `**Divergences from approved chat examples**`.
 
 If formatting or required schema fields are malformed, re-prompt that **same** subagent once to fix formatting only without changing its evaluation (if the runtime cannot send a follow-up to the same subagent, report the formatting failure at handoff rather than silently re-rolling).
 

@@ -13,7 +13,7 @@ Read these files before inspecting diffs:
 1. **Inspect exact per-PR diffs:** For each PR in stack order (base-to-tip), inspect its pinned three-dot range via read-only `git diff <base_sha>...<head_sha>` (or use the verbatim diff supplied in the packet if local `git` is unavailable). Never infer PR boundaries from the checked-out working tree.
 2. **Check sibling consistency without stack bleed:** Inspect relevant neighboring files (such as sibling modules' `index.ts`, `README.md`, tests, and `src/internal/`) using `git show <head_sha>:<path>` when evaluating earlier PRs in a stack so edits from later PRs in the working tree do not contaminate earlier-PR assessments.
 3. **Verify claims independently:** Treat PR titles and commit messages (and PR descriptions, if ever present) as unverified claims—ground every observation in the actual diff and code.
-4. **Cold-read every test and diff hunk:** Evaluate each PR against `AGENTS.md` and [reviewer-rubric.md](./reviewer-rubric.md), applying the anchored tiers and anti-hedging tie-breakers strictly.
+4. **Cold-read every test and diff hunk:** Evaluate each PR against `AGENTS.md` and [reviewer-rubric.md](./reviewer-rubric.md), applying the anchored tiers and anti-hedging rule strictly.
 5. **Compare against verbatim chat examples/decisions:** Compare the implemented API, names, parameters, defaults, and error behavior directly against the verbatim user-approved chat examples/decisions supplied in the packet.
    - If an approved chat example/decision spans multiple PRs in the stack, list the later piece as `- *Deferred to PR #<M>:* ...` on the earlier PR (in addition to `None (...)` or any actual divergences) rather than flagging it as missing.
    - Distinguish zero divergences (`None (checked against <K> verbatim chat example(s)/decision(s)).`) from absent packet input (`No approved chat examples or decisions supplied in packet.`).
@@ -25,7 +25,7 @@ Return **only** one delimited block per PR in stack order—no preamble, no post
 <!-- PR #<N> -->
 ### Handoff Review Prediction
 
-**No-comment approval likelihood:** <High | Medium | Low>
+**No-comment approval likelihood:** <High | Low>
 **Rationale:** <1–2 sentences naming the specific hunk(s) or top risk(s), or why the PR aligns cleanly with prior no-comment approvals.>
 
 **Major decisions**
