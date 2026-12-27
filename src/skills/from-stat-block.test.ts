@@ -24,11 +24,13 @@ function load(options: {
   skills: StatBlockSkillsInit["skills"];
   abilities?: Partial<Record<Ability, number>>;
   pb?: number;
+  source?: string;
 }): Skills {
   return Skills.fromStatBlock({
     abilities: scores(options.abilities),
     proficiencyBonus: new ProficiencyBonus(options.pb ?? 2),
     skills: options.skills,
+    ...(options.source !== undefined ? { source: options.source } : {}),
   });
 }
 
@@ -149,7 +151,7 @@ describe("Skills.fromStatBlock", () => {
     expect(() => load({ skills: undefined as unknown as StatBlockSkillsInit["skills"] })).toThrow(TypeError);
   });
 
-  it("throws TypeError when a skill bonus is not a number", () => {
+  it("throws TypeError when a skill entry value is a string", () => {
     expect(() => load({ skills: { [Skill.STEALTH]: "5" as unknown as number } })).toThrow(TypeError);
   });
 
@@ -182,5 +184,103 @@ describe("Skills.fromStatBlock", () => {
     expect(() =>
       load({ abilities: { [Ability.DEX]: 8 }, pb: 0, skills: { [Skill.STEALTH]: Number.MAX_SAFE_INTEGER } }),
     ).toThrow(RangeError);
+  });
+
+  it("registers and decomposes a custom skill with defaultAbility", () => {
+    const sailing = skill("Sailing");
+    const loaded = load({
+      abilities: { [Ability.WIS]: 14 },
+      pb: 2,
+      skills: { [sailing]: { bonus: 5, defaultAbility: Ability.WIS } },
+    });
+    expect(loaded.defaultAbility(sailing)).toBe(Ability.WIS);
+    expect(loaded.proficiency(sailing)).toBe(ProficiencyTier.PROFICIENT);
+    expect(loaded.flatBonuses).toStrictEqual([{ skill: sailing, value: 1, source: "Stat Block" }]);
+  });
+
+  it("registers a custom skill even when decomposed tier is NONE and residual is zero", () => {
+    const swampLore = skill("Swamp Lore");
+    const abilities = scores({ [Ability.WIS]: 12 });
+    const pb = new ProficiencyBonus(2);
+    const loaded = Skills.fromStatBlock({
+      abilities, proficiencyBonus: pb,
+      skills: { [swampLore]: { bonus: 1, defaultAbility: Ability.WIS } },
+    });
+    const profile = new AbilityCheckProfile({ abilities, proficiencyBonus: pb, skills: loaded });
+    expect(loaded.defaultAbility(swampLore)).toBe(Ability.WIS);
+    expect(profile.passiveScore(skillCheck(swampLore))).toBe(11);
+  });
+
+  it("uses init.source as the residual flat bonus source", () => {
+    const loaded = load({
+      abilities: { [Ability.DEX]: 13 }, pb: 2, source: "Monster Trait", skills: { [Skill.STEALTH]: 4 },
+    });
+    expect(loaded.flatBonuses).toStrictEqual([{ skill: Skill.STEALTH, value: 1, source: "Monster Trait" }]);
+  });
+
+  it("uses per-entry source over default Stat Block label when init.source is omitted", () => {
+    const loaded = load({ skills: { [Skill.PERCEPTION]: { bonus: 1, source: "Alertness" } } });
+    expect(loaded.flatBonuses).toStrictEqual([{ skill: Skill.PERCEPTION, value: 1, source: "Alertness" }]);
+  });
+
+  it("prefers per-entry source over init.source", () => {
+    const loaded = load({
+      abilities: { [Ability.WIS]: 10 }, pb: 2, source: "Monster Trait",
+      skills: { [Skill.PERCEPTION]: { bonus: 1, source: "Alertness" } },
+    });
+    expect(loaded.flatBonuses).toStrictEqual([{ skill: Skill.PERCEPTION, value: 1, source: "Alertness" }]);
+  });
+
+  it("preserves an explicit empty string source without falling back to Stat Block", () => {
+    const loaded = load({
+      abilities: { [Ability.WIS]: 10 }, pb: 2, source: "", skills: { [Skill.PERCEPTION]: 1 },
+    });
+    expect(loaded.flatBonuses).toStrictEqual([{ skill: Skill.PERCEPTION, value: 1, source: "" }]);
+  });
+
+  it("supports fluent chaining on stat-block-constructed Skills", () => {
+    const loaded = load({
+      abilities: { [Ability.WIS]: 13 }, pb: 6, skills: { [Skill.PERCEPTION]: 13 },
+    }).withAdvantage(Skill.PERCEPTION, "Keen Sight");
+    expect(loaded.proficiency(Skill.PERCEPTION)).toBe(ProficiencyTier.EXPERTISE);
+    expect(loaded.advantageSources).toStrictEqual([{ skill: Skill.PERCEPTION, source: "Keen Sight" }]);
+  });
+
+  it("throws RangeError when defaultAbility is provided for a standard skill", () => {
+    expect(() => load({ skills: { [Skill.STEALTH]: { bonus: 6, defaultAbility: Ability.DEX } } })).toThrow(RangeError);
+  });
+
+  it("throws RangeError when a custom skill object entry omits defaultAbility", () => {
+    expect(() => load({ skills: { [skill("Sailing")]: { bonus: 4 } } })).toThrow(RangeError);
+  });
+
+  it("throws RangeError when a custom skill has an unknown runtime defaultAbility", () => {
+    expect(() =>
+      load({ skills: { [skill("Sailing")]: { bonus: 4, defaultAbility: "luck" as Ability } } }),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when a custom skill has null defaultAbility", () => {
+    expect(() =>
+      load({ skills: { [skill("Sailing")]: { bonus: 4, defaultAbility: null as unknown as Ability } } }),
+    ).toThrow(RangeError);
+  });
+
+  it("throws TypeError when a skill entry value is null", () => {
+    expect(() => load({ skills: { [Skill.STEALTH]: null as unknown as number } })).toThrow(TypeError);
+  });
+
+  it("throws TypeError when a skill entry value is an array", () => {
+    expect(() => load({ skills: { [Skill.STEALTH]: [] as unknown as number } })).toThrow(TypeError);
+  });
+
+  it("throws RangeError when an object skill entry is missing bonus", () => {
+    expect(() =>
+      load({ skills: { [skill("Sailing")]: { defaultAbility: Ability.WIS } as unknown as number } }),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when an object skill entry has a non-safe-integer bonus", () => {
+    expect(() => load({ skills: { [Skill.STEALTH]: { bonus: 1.5 } } })).toThrow(RangeError);
   });
 });
