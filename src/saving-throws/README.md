@@ -6,11 +6,16 @@ Immutable, serializable D&D 5e (SRD 5.2.1) saving throw proficiencies, prompts, 
 
 ```ts
 import {
+  ALL_SAVES,
   SavingThrows,
   savingThrows,
   AbilitySavingThrow,
   SavingThrowProfile,
   savingThrow,
+  type SaveProficiencyTarget,
+  type SaveProficiencyScope,
+  type SaveTarget,
+  type SaveScope,
   type SavingThrowsInit,
   type SavingThrow,
   type AbilitySavingThrowContext,
@@ -21,14 +26,22 @@ import {
 
 ## Public Interface
 
+### `ALL_SAVES`, `SaveTarget`, & `SaveScope`
+Scope constants and types for configuring saving throws (reusing `Ability` from `book-of-exalted-types/abilities`).
+
+- `ALL_SAVES`: Scope constant `"all"` applying to all saving throws.
+- `SaveProficiencyTarget` / `SaveTarget`: `Ability`.
+- `SaveProficiencyScope` / `SaveScope`: `Ability | typeof ALL_SAVES`.
+
 ### `SavingThrows` & `savingThrows()`
 Immutable, JSON-serializable saving throw proficiency configuration for player characters and monsters.
 
 - `savingThrows()`: Returns an empty frozen `SavingThrows` instance.
-- `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly Ability[] }`). Throws `RangeError` for duplicate proficiencies.
-- `saves.proficiencies: readonly Ability[]`: Frozen list of proficient abilities.
-- `saves.proficient(ability: Ability): boolean`: Returns `true` if `ability` is in `proficiencies`.
-- `saves.withProficiency(target: Ability | readonly Ability[], proficient?: boolean): SavingThrows`: Grants (`proficient` defaults to `true`) or revokes (`false`) proficiency for one ability or an array of abilities (empty array or unchanged state returns the same frozen instance). Throws `RangeError` for duplicate abilities in an array.
+- `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly SaveProficiencyTarget[]; readonly allSavesProficient?: boolean }`). Throws `RangeError` for duplicate proficiencies.
+- `saves.proficiencies: readonly SaveProficiencyTarget[]`: Frozen list of explicitly proficient saves.
+- `saves.allSavesProficient: boolean`: Whether proficiency applies to all saving throws (e.g., Monk Disciplined Survivor).
+- `saves.proficient(target: SaveTarget): boolean`: Returns `true` if `allSavesProficient` is enabled or `target` is in `proficiencies`.
+- `saves.withProficiency(target: SaveProficiencyScope | readonly SaveProficiencyScope[], proficient?: boolean): SavingThrows`: Grants (`proficient` defaults to `true`) or revokes (`false`) proficiency for one scope or an array of scopes (preserving individual `proficiencies` when `ALL_SAVES` is cleared; empty array or unchanged state returns the same frozen instance). Throws `RangeError` for duplicate scopes in an array.
 
 ### `AbilitySavingThrow` & `SavingThrowProfile`
 Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubject` into `D20Test<SavingThrowContext>` specifications (using `Ability`, `AbilityScoreLookup`, and `ProficiencyBonus` from `book-of-exalted-types/abilities`, and `D20Test` from `book-of-exalted-types/d20-test`).
@@ -51,6 +64,7 @@ import {
 } from "book-of-exalted-types/abilities";
 import { D20TestResolver } from "book-of-exalted-types/d20-test";
 import {
+  ALL_SAVES,
   SavingThrowProfile,
   savingThrow,
   savingThrows,
@@ -58,16 +72,16 @@ import {
 
 const resolver = new D20TestResolver();
 
-const paladin = new SavingThrowProfile({
+const monk = new SavingThrowProfile({
   abilities: new AbilityScores({
-    [Ability.STR]: 16, [Ability.DEX]: 10, [Ability.CON]: 14,
-    [Ability.INT]: 10, [Ability.WIS]: 12, [Ability.CHA]: 18,
+    [Ability.STR]: 12, [Ability.DEX]: 20, [Ability.CON]: 14,
+    [Ability.INT]: 10, [Ability.WIS]: 18, [Ability.CHA]: 10,
   }),
-  proficiencyBonus: ProficiencyBonus.fromLevel(6),
-  savingThrows: savingThrows().withProficiency([Ability.WIS, Ability.CHA]),
+  proficiencyBonus: ProficiencyBonus.fromLevel(14),
+  savingThrows: savingThrows().withProficiency([Ability.STR, Ability.DEX, ALL_SAVES]),
 });
 
-const wisSave = paladin.d20Test(savingThrow(Ability.WIS));
+const wisSave = monk.d20Test(savingThrow(Ability.WIS));
 const outcome = await resolver.resolveAgainst(wisSave, 15);
 
 const sentientSword = new SavingThrowProfile({

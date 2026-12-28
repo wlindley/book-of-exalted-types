@@ -1,4 +1,11 @@
 export {
+  ALL_SAVES,
+  type SaveProficiencyScope,
+  type SaveProficiencyTarget,
+  type SaveScope,
+  type SaveTarget,
+} from "./scope.js";
+export {
   SavingThrows,
   savingThrows,
   type SavingThrowsInit,
