@@ -1,6 +1,7 @@
 export {
   ALL_SAVES,
   CONCENTRATION_SAVE,
+  DEATH_SAVE,
   type SaveProficiencyScope,
   type SaveProficiencyTarget,
   type SaveScope,
@@ -9,6 +10,7 @@ export {
 export {
   SavingThrows,
   savingThrows,
+  type DeathSaveCriticalFace,
   type SaveAbilityBonus,
   type SaveAbilityBonusOptions,
   type SaveAdvantageEntry,
@@ -23,11 +25,16 @@ export {
 export {
   AbilitySavingThrow,
   ConcentrationSavingThrow,
+  DEATH_SAVE_DC,
+  DeathSaveEvaluator,
+  DeathSavingThrow,
   SavingThrowProfile,
   concentrationSaveDc,
   concentrationSavingThrow,
+  deathSavingThrow,
   savingThrow,
   type AbilitySavingThrowContext,
+  type DeathSavingThrowContext,
   type SavingThrow,
   type SavingThrowContext,
   type SavingThrowSubject,

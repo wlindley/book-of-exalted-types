@@ -3,20 +3,44 @@ import {
   ProficiencyBonus,
   type AbilityScoreLookup,
 } from "../abilities/index.js";
-import { d20Test, type D20Test } from "../d20-test/index.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import {
+  d20Test,
+  type D20Test,
+  type TargetOutcomeEvaluator,
+  type TargetRollSnapshot,
+} from "../d20-test/index.js";
+import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { savingThrows, type SavingThrows } from "./saving-throws.js";
-import { CONCENTRATION_SAVE, matchesSaveScope, type SaveTarget } from "./scope.js";
+import { CONCENTRATION_SAVE, DEATH_SAVE, matchesSaveScope, type SaveTarget } from "./scope.js";
 
 export interface VoluntaryFailure {
   readonly source?: string;
 }
+
+export const DEATH_SAVE_DC = 10;
 
 const DEFAULT_VOLUNTARY_FAILURE_SOURCE = "Chose to fail";
 const ZERO_PROFICIENCY_BONUS = new ProficiencyBonus(0);
 
 function freezeVoluntaryFailure(entry: VoluntaryFailure): VoluntaryFailure {
   return Object.freeze(entry.source !== undefined ? { source: entry.source } : {});
+}
+
+export class DeathSaveEvaluator implements TargetOutcomeEvaluator {
+  readonly kind = "death-save" as const;
+  readonly criticalSuccessFace: number;
+
+  constructor(criticalSuccessFace = 20) {
+    assertIntegerInRange(criticalSuccessFace, 2, 20, "criticalSuccessFace");
+    this.criticalSuccessFace = criticalSuccessFace;
+    Object.freeze(this);
+  }
+
+  evaluate(roll: TargetRollSnapshot, target: number): boolean {
+    if (roll.rawD20 === 1) return false;
+    if (roll.rawD20 >= this.criticalSuccessFace) return true;
+    return roll.total >= target;
+  }
 }
 
 export class AbilitySavingThrow {
@@ -60,9 +84,29 @@ export class ConcentrationSavingThrow {
   }
 }
 
-const DEFAULT_CONCENTRATION_SAVE = new ConcentrationSavingThrow();
+export class DeathSavingThrow {
+  readonly kind = "death" as const;
+  readonly voluntaryFailure?: VoluntaryFailure;
 
-export type SavingThrow = AbilitySavingThrow | ConcentrationSavingThrow;
+  constructor(voluntaryFailure?: VoluntaryFailure) {
+    if (voluntaryFailure !== undefined) {
+      this.voluntaryFailure = freezeVoluntaryFailure(voluntaryFailure);
+    }
+    Object.freeze(this);
+  }
+
+  withVoluntaryFailure(source?: string): DeathSavingThrow {
+    if (this.voluntaryFailure !== undefined && this.voluntaryFailure.source === source) {
+      return this;
+    }
+    return new DeathSavingThrow(source !== undefined ? { source } : {});
+  }
+}
+
+const DEFAULT_CONCENTRATION_SAVE = new ConcentrationSavingThrow();
+const DEFAULT_DEATH_SAVE = new DeathSavingThrow();
+
+export type SavingThrow = AbilitySavingThrow | ConcentrationSavingThrow | DeathSavingThrow;
 
 export function savingThrow(ability: Ability): AbilitySavingThrow {
   return new AbilitySavingThrow(ability);
@@ -70,6 +114,10 @@ export function savingThrow(ability: Ability): AbilitySavingThrow {
 
 export function concentrationSavingThrow(): ConcentrationSavingThrow {
   return DEFAULT_CONCENTRATION_SAVE;
+}
+
+export function deathSavingThrow(): DeathSavingThrow {
+  return DEFAULT_DEATH_SAVE;
 }
 
 export function concentrationSaveDc(damage: number): number {
@@ -85,7 +133,14 @@ export interface AbilitySavingThrowContext {
   readonly proficient: boolean;
 }
 
-export type SavingThrowContext = AbilitySavingThrowContext;
+export interface DeathSavingThrowContext {
+  readonly kind: "saving-throw";
+  readonly saveKind: "death";
+  readonly proficient: boolean;
+  readonly criticalSuccessFace: number;
+}
+
+export type SavingThrowContext = AbilitySavingThrowContext | DeathSavingThrowContext;
 
 export interface SavingThrowSubject {
   readonly abilities?: AbilityScoreLookup;
@@ -153,7 +208,21 @@ export class SavingThrowProfile implements SavingThrowSubject {
     Object.freeze(this);
   }
 
+  d20Test(save: DeathSavingThrow): D20Test<DeathSavingThrowContext>;
+  d20Test(
+    save: AbilitySavingThrow | ConcentrationSavingThrow,
+  ): D20Test<AbilitySavingThrowContext>;
+  d20Test(save: SavingThrow): D20Test<SavingThrowContext>;
   d20Test(save: SavingThrow): D20Test<SavingThrowContext> {
+    if (save instanceof DeathSavingThrow) {
+      return this.#buildDeathSaveTest(save);
+    }
+    return this.#buildAbilitySaveTest(save);
+  }
+
+  #buildAbilitySaveTest(
+    save: AbilitySavingThrow | ConcentrationSavingThrow,
+  ): D20Test<AbilitySavingThrowContext> {
     const isConcentration = save instanceof ConcentrationSavingThrow;
     const target: SaveTarget = isConcentration ? CONCENTRATION_SAVE : save.ability;
     const proficient = this.savingThrows.proficient(target);
@@ -168,18 +237,33 @@ export class SavingThrowProfile implements SavingThrowSubject {
     if (abilityModifier === undefined) {
       return d20Test(context).withForcedOutcome(false, `No ${save.ability} score`);
     }
-    let test = d20Test(context).plus(abilityModifier, save.ability);
-    if (proficient) {
-      test = test.plus(this.proficiencyBonus.value, "Proficiency");
-    }
-    test = applySaveBonuses(test, target, this.savingThrows, this.abilities);
-    test = applySaveRollRules(test, target, this.savingThrows);
-    if (save.voluntaryFailure !== undefined) {
-      test = test.withForcedOutcome(
-        false,
-        save.voluntaryFailure.source ?? DEFAULT_VOLUNTARY_FAILURE_SOURCE,
-      );
-    }
-    return test;
+    const base = d20Test(context).plus(abilityModifier, save.ability);
+    return this.#applyCommonModifiers(base, target, proficient, save.voluntaryFailure);
+  }
+
+  #buildDeathSaveTest(save: DeathSavingThrow): D20Test<DeathSavingThrowContext> {
+    const proficient = this.savingThrows.proficient(DEATH_SAVE);
+    const criticalSuccessFace = this.savingThrows.deathSaveCriticalFace?.minFace ?? 20;
+    const context: DeathSavingThrowContext = Object.freeze({
+      kind: "saving-throw",
+      saveKind: "death",
+      proficient,
+      criticalSuccessFace,
+    });
+    const base = d20Test(context).withEvaluator(new DeathSaveEvaluator(criticalSuccessFace));
+    return this.#applyCommonModifiers(base, DEATH_SAVE, proficient, save.voluntaryFailure);
+  }
+
+  #applyCommonModifiers<TContext>(
+    test: D20Test<TContext>,
+    target: SaveTarget,
+    proficient: boolean,
+    voluntaryFailure: VoluntaryFailure | undefined,
+  ): D20Test<TContext> {
+    let next = proficient ? test.plus(this.proficiencyBonus.value, "Proficiency") : test;
+    next = applySaveBonuses(next, target, this.savingThrows, this.abilities);
+    next = applySaveRollRules(next, target, this.savingThrows);
+    if (voluntaryFailure === undefined) return next;
+    return next.withForcedOutcome(false, voluntaryFailure.source ?? DEFAULT_VOLUNTARY_FAILURE_SOURCE);
   }
 }
