@@ -66,6 +66,7 @@ export async function runBeforeRoll<TContext>(
       ? createContestBeforeRollEvent(current)
       : createStandaloneBeforeRollEvent(current);
     const next = await interceptor.beforeRoll(event);
+    if (next === undefined) continue;
     if (next instanceof ShortCircuitDecision) {
       if (!canShortCircuit) {
         throw new TypeError("Cannot short-circuit a standalone D20Test");
@@ -74,7 +75,9 @@ export async function runBeforeRoll<TContext>(
     }
     if (next instanceof D20Test) {
       current = next;
+      continue;
     }
+    throw new TypeError("beforeRoll must return a D20Test, ShortCircuitDecision, or undefined");
   }
   return { test: current, forced: undefined };
 }
@@ -101,6 +104,7 @@ export async function runAfterRoll<TContext>(
       ? createRolledAfterRollEvent(current.test, current.result, rng)
       : createSkippedAfterRollEvent(current.test, current.forced, rng);
     const next = await interceptor.afterRoll(event);
+    if (next === undefined) continue;
     if (next instanceof D20TestResult) {
       current = { rolled: true, test: current.test, result: next };
     } else if (next instanceof ShortCircuitDecision) {
@@ -108,6 +112,10 @@ export async function runAfterRoll<TContext>(
         throw new TypeError("Cannot short-circuit a rolled D20Test in afterRoll");
       }
       current = { rolled: false, test: current.test, forced: next };
+    } else {
+      throw new TypeError(
+        "afterRoll must return a D20TestResult, ShortCircuitDecision, or undefined",
+      );
     }
   }
   return current;

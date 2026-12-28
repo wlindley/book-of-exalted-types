@@ -165,6 +165,24 @@ describe("d20-test async interceptors end-to-end", () => {
     ).rejects.toThrow(TypeError);
   });
 
+  it("rejects unexpected non-undefined return value from beforeRoll", async () => {
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    await expect(
+      resolver.resolve(d20Test(), {
+        interceptors: [{ beforeRoll: () => ({}) as never }],
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("rejects unexpected non-undefined return value from afterRoll", async () => {
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    await expect(
+      resolver.resolve(d20Test(), {
+        interceptors: [{ afterRoll: () => ({}) as never }],
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
   it("aborts without firing resolved if an interceptor throws", async () => {
     let resolvedFired = false;
     const resolver = new D20TestResolver(sequenceRng([10]));

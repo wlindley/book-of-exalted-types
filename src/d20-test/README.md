@@ -122,7 +122,7 @@ Concrete outcome classes narrowed via `instanceof` (`D20TestOutcome`, `TargetTes
   - `SkippedAfterRollEvent`: `rolled === false`, `test`, `forced`, `rng`, `roll(test)`, `fail(source?)`, `succeed(source?)`.
 - `AfterEvaluateEvent<TContext>`: `outcome` (`ContestOutcome`), `rng`, `roll(test)`.
 - `ResolvedEvent<TContext>`: `outcome` (`ResolvedOutcome`).
-- `D20TestInterceptor<TContext>`: `{ priority?, beforeRoll?, afterRoll?, afterEvaluate?, resolved? }` with return types `BeforeRollReturn`, `AfterRollReturn`, `AfterEvaluateReturn`. Returning a `ShortCircuitDecision` on a standalone `beforeRoll` or rolled `afterRoll`, or returning the wrong outcome family in `afterEvaluate`, throws `TypeError`.
+- `D20TestInterceptor<TContext>`: `{ priority?, beforeRoll?, afterRoll?, afterEvaluate?, resolved? }` with return types `BeforeRollReturn`, `AfterRollReturn`, `AfterEvaluateReturn`. Returning a `ShortCircuitDecision` on a standalone `beforeRoll` or rolled `afterRoll`, returning the wrong outcome family in `afterEvaluate`, or returning an unexpected non-`undefined` value from `beforeRoll`, `afterRoll`, or `afterEvaluate` throws `TypeError`.
 
 ### `D20TestResolver<TContext>`
 - `new D20TestResolver(rng?)`: Uses `SystemRandom` by default.
