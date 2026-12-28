@@ -16,7 +16,9 @@ import {
   ConcentrationSavingThrow,
   DeathSavingThrow,
   DeathSaveEvaluator,
+  DeathSaveEffect,
   DeathSaveStatus,
+  DeathSaveTransition,
   DeathSaves,
   SavingThrowProfile,
   savingThrow,
@@ -106,15 +108,18 @@ Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubj
 - `new SavingThrowProfile(subject: SavingThrowSubject)`: Immutable holder implementing `SavingThrowSubject` (defaults `proficiencyBonus` to `0` and `savingThrows` to `savingThrows()`).
 - `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Overloaded to narrow `DeathSavingThrow` to `D20Test<DeathSavingThrowContext>` and `AbilitySavingThrow | ConcentrationSavingThrow` to `D20Test<AbilitySavingThrowContext>`. Builds a `D20Test` with ability modifier (for ability/Concentration saves), proficiency bonus when proficient, matching ability/flat bonuses, advantage/disadvantage sources, d20 floors, and frozen structured context (Concentration saves inherit `ALL_SAVES`, `Ability.CON`, and `CONCENTRATION_SAVE` modifiers). Death Saving Throws never auto-fail for absent ability scores and embed `new DeathSaveEvaluator(criticalSuccessFace)` automatically. When an ability/Concentration save lacks its ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
 
-### `DeathSaves`
-Immutable, JSON-serializable Death Saving Throw state tracker.
+### `DeathSaves` & `DeathSaveTransition`
+Immutable, JSON-serializable Death Saving Throw state tracker and transition record (accepting `TargetOutcome` from `book-of-exalted-types/d20-test`).
 
 - `DeathSaveStatus`: Closed string enum with `DYING` (`"dying"`), `STABLE` (`"stable"`), and `DEAD` (`"dead"`).
+- `DeathSaveEffect`: Closed string enum with `REGAINED_HIT_POINT` (`"regained-hit-point"`), `SUCCESS` (`"success"`), `FAILURE` (`"failure"`), and `CRITICAL_FAILURE` (`"critical-failure"`).
 - `deathSaves()`: Returns the shared empty frozen `DeathSaves` instance (`status: DYING`, `successes: 0`, `failures: 0`).
 - `new DeathSaves(init?: DeathSavesInit)`: Constructs a frozen `DeathSaves` (`DeathSavesInit`: `{ readonly status?: DeathSaveStatus; readonly successes?: number; readonly failures?: number }`; defaults `failures` to `3` when `status === DEAD`). Enforces SRD 5.2.1 invariants (`DYING`: `0..2`/`0..2`, `STABLE`: `0`/`0`, `DEAD`: `0..2`/`3`), throwing `RangeError` otherwise.
+- `tracker.applySave<TContext>(outcome: TargetOutcome<TContext>): DeathSaveTransition<TContext>`: Applies a resolved death save outcome to a `DYING` tracker (throws `RangeError` if `STABLE` or `DEAD`). Skipped or overridden outcomes add a single success or failure without critical triggers; natural 1 adds 2 failures; natural 20 (or `>= criticalSuccessFace` when `outcome.evaluator` is a `DeathSaveEvaluator`) regains 1 HP and resets `next` to `deathSaves()`; 3 successes transition to `STABLE` (`0/0`); 3 failures transition to `DEAD`.
 - `tracker.applyDamage(options?: DeathSaveDamageOptions): DeathSaves`: Applies damage taken at 0 Hit Points (`DeathSaveDamageOptions`: `{ readonly critical?: boolean }`), adding `1` failure (or `2` when `critical: true`), breaking `STABLE` back to `DYING`, transitioning to `DEAD` at `3` failures, and returning the same frozen instance if already `DEAD`. Massive damage instant death belongs to the Hit Points layer.
 - `tracker.stabilize(): DeathSaves`: Transitions `DYING` to `STABLE` (`0/0`), returns the same frozen instance if already `STABLE`, and throws `RangeError` if `DEAD`.
 - `tracker.reset(): DeathSaves`: Returns `deathSaves()` (`DYING` `0/0`), or the same frozen instance if already reset.
+- `DeathSaveTransition<TContext>`: Library-produced frozen transition record exposing `outcome`, `effect`, `previous`, `next`, and derived getters `successesAdded`, `failuresAdded`, and `hitPointsRegained`.
 
 ## Examples
 
@@ -126,31 +131,53 @@ import {
   ProficiencyBonus,
 } from "book-of-exalted-types/abilities";
 import { D20TestResolver } from "book-of-exalted-types/d20-test";
+import { D4 } from "book-of-exalted-types/dice";
 import {
   ALL_SAVES,
+  CONCENTRATION_SAVE,
+  DEATH_SAVE,
+  DEATH_SAVE_DC,
+  DeathSaveEffect,
+  DeathSaveStatus,
   SavingThrowProfile,
+  SavingThrows,
+  concentrationSaveDc,
+  concentrationSavingThrow,
+  deathSaves,
+  deathSavingThrow,
   savingThrow,
   savingThrows,
 } from "book-of-exalted-types/saving-throws";
 
 const resolver = new D20TestResolver();
 
-const monk = new SavingThrowProfile({
+const warlockPaladin = new SavingThrowProfile({
   abilities: new AbilityScores({
-    [Ability.STR]: 12, [Ability.DEX]: 20, [Ability.CON]: 14,
-    [Ability.INT]: 10, [Ability.WIS]: 18, [Ability.CHA]: 10,
+    [Ability.STR]: 14, [Ability.DEX]: 10, [Ability.CON]: 16,
+    [Ability.INT]: 10, [Ability.WIS]: 12, [Ability.CHA]: 18,
   }),
-  proficiencyBonus: ProficiencyBonus.fromLevel(14),
-  savingThrows: savingThrows().withProficiency([Ability.STR, Ability.DEX, ALL_SAVES]),
+  proficiencyBonus: ProficiencyBonus.fromLevel(8),
+  savingThrows: savingThrows()
+    .withProficiency([Ability.WIS, Ability.CHA])
+    .withAbilityBonus(ALL_SAVES, Ability.CHA, { min: 1, source: "Aura of Protection" })
+    .plus(ALL_SAVES, 1, "Cloak of Protection")
+    .withAdvantage([Ability.INT, Ability.WIS, Ability.CHA], "Gnomish Cunning")
+    .withAdvantage(CONCENTRATION_SAVE, "Eldritch Mind")
+    .withFloor(CONCENTRATION_SAVE, 10, "Starry Form: Dragon"),
 });
 
-const wisSave = monk.d20Test(savingThrow(Ability.WIS));
-const outcome = await resolver.resolveAgainst(wisSave, 15);
-
-const willingFail = monk.d20Test(
-  savingThrow(Ability.CHA).withVoluntaryFailure("Willing target of Teleport"),
+const poisonOutcome = await resolver.resolveAgainst(
+  warlockPaladin.d20Test(savingThrow(Ability.CON)).plus(1, D4, "Bless"),
+  15,
 );
-const failOutcome = await resolver.resolveAgainst(willingFail, 15);
+const concOutcome = await resolver.resolveAgainst(
+  warlockPaladin.d20Test(concentrationSavingThrow()),
+  concentrationSaveDc(25),
+);
+const willingFailOutcome = await resolver.resolveAgainst(
+  warlockPaladin.d20Test(savingThrow(Ability.CHA).withVoluntaryFailure("Willing target")),
+  15,
+);
 
 const sentientSword = new SavingThrowProfile({
   abilities: new PartialAbilityScores({
@@ -161,4 +188,40 @@ const autoFailStr = await resolver.resolveAgainst(
   sentientSword.d20Test(savingThrow(Ability.STR)),
   15,
 );
+
+const dragonSaves = SavingThrows.fromStatBlock({
+  abilities: new AbilityScores({
+    [Ability.STR]: 27, [Ability.DEX]: 10, [Ability.CON]: 25,
+    [Ability.INT]: 16, [Ability.WIS]: 13, [Ability.CHA]: 23,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromCR(17),
+  savingThrows: { [Ability.DEX]: 6, [Ability.WIS]: 7 },
+});
+
+const champion = new SavingThrowProfile({
+  abilities: new AbilityScores({
+    [Ability.STR]: 20, [Ability.DEX]: 14, [Ability.CON]: 18,
+    [Ability.INT]: 10, [Ability.WIS]: 12, [Ability.CHA]: 10,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromLevel(18),
+  savingThrows: savingThrows()
+    .withProficiency([Ability.STR, Ability.CON])
+    .withAdvantage(DEATH_SAVE, "Defy Death")
+    .withDeathSaveCriticalFace(18, "Defy Death")
+    .plus(ALL_SAVES, 4, "Ally's Aura of Protection"),
+});
+
+let tracker = deathSaves();
+const deathOutcome = await resolver.resolveAgainst(
+  champion.d20Test(deathSavingThrow()),
+  DEATH_SAVE_DC,
+);
+const step = tracker.applySave(deathOutcome);
+tracker = step.next;
+if (step.effect !== DeathSaveEffect.REGAINED_HIT_POINT) {
+  tracker = tracker.applyDamage({ critical: true });
+  if (tracker.status !== DeathSaveStatus.DEAD) {
+    tracker = tracker.stabilize();
+  }
+}
 ```
