@@ -6,15 +6,35 @@ import {
 import { d20Test, type D20Test } from "../d20-test/index.js";
 import { savingThrows, type SavingThrows } from "./saving-throws.js";
 
+export interface VoluntaryFailure {
+  readonly source?: string;
+}
+
+const DEFAULT_VOLUNTARY_FAILURE_SOURCE = "Chose to fail";
 const ZERO_PROFICIENCY_BONUS = new ProficiencyBonus(0);
+
+function freezeVoluntaryFailure(entry: VoluntaryFailure): VoluntaryFailure {
+  return Object.freeze(entry.source !== undefined ? { source: entry.source } : {});
+}
 
 export class AbilitySavingThrow {
   readonly kind = "ability" as const;
   readonly ability: Ability;
+  readonly voluntaryFailure?: VoluntaryFailure;
 
-  constructor(ability: Ability) {
+  constructor(ability: Ability, voluntaryFailure?: VoluntaryFailure) {
     this.ability = ability;
+    if (voluntaryFailure !== undefined) {
+      this.voluntaryFailure = freezeVoluntaryFailure(voluntaryFailure);
+    }
     Object.freeze(this);
+  }
+
+  withVoluntaryFailure(source?: string): AbilitySavingThrow {
+    if (this.voluntaryFailure !== undefined && this.voluntaryFailure.source === source) {
+      return this;
+    }
+    return new AbilitySavingThrow(this.ability, source !== undefined ? { source } : {});
   }
 }
 
@@ -68,6 +88,12 @@ export class SavingThrowProfile implements SavingThrowSubject {
     let test = d20Test(context).plus(abilityModifier, save.ability);
     if (proficient) {
       test = test.plus(this.proficiencyBonus.value, "Proficiency");
+    }
+    if (save.voluntaryFailure !== undefined) {
+      test = test.withForcedOutcome(
+        false,
+        save.voluntaryFailure.source ?? DEFAULT_VOLUNTARY_FAILURE_SOURCE,
+      );
     }
     return test;
   }
