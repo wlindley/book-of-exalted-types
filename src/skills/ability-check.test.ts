@@ -202,57 +202,8 @@ describe("AbilityCheck prompts", () => {
     expect(new SkillCheck(parsed.skill, undefined, parsed.toolProficiency)).toEqual(original);
   });
 
-  it("throws RangeError when abilityCheck receives an unknown runtime ability", () => {
-    expect(() => abilityCheck("luck" as Ability)).toThrow(RangeError);
-  });
-
-  it("throws RangeError when skillCheck receives an unknown runtime ability", () => {
-    expect(() => skillCheck(Skill.STEALTH, "toString" as Ability)).toThrow(RangeError);
-  });
-
   it("throws RangeError when skillCheck receives an empty skill name", () => {
     expect(() => skillCheck("" as Skill)).toThrow(RangeError);
-  });
-
-  it("throws TypeError when RawAbilityCheck receives null toolProficiency", () => {
-    expect(() => new RawAbilityCheck(Ability.DEX, null as unknown as ToolProficiency)).toThrow(
-      TypeError,
-    );
-  });
-
-  it("throws TypeError when RawAbilityCheck receives a non-object toolProficiency", () => {
-    expect(
-      () => new RawAbilityCheck(Ability.DEX, "Thieves' Tools" as unknown as ToolProficiency),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when RawAbilityCheck receives an array toolProficiency", () => {
-    expect(() => new RawAbilityCheck(Ability.DEX, [] as unknown as ToolProficiency)).toThrow(
-      TypeError,
-    );
-  });
-
-  it("throws TypeError when SkillCheck receives null toolProficiency", () => {
-    expect(
-      () => new SkillCheck(Skill.INVESTIGATION, undefined, null as unknown as ToolProficiency),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when SkillCheck receives a non-object toolProficiency", () => {
-    expect(
-      () =>
-        new SkillCheck(
-          Skill.INVESTIGATION,
-          undefined,
-          "Thieves' Tools" as unknown as ToolProficiency,
-        ),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when SkillCheck receives an array toolProficiency", () => {
-    expect(
-      () => new SkillCheck(Skill.INVESTIGATION, undefined, [] as unknown as ToolProficiency),
-    ).toThrow(TypeError);
   });
 });
 

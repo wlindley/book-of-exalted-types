@@ -1,7 +1,6 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
-import { assertObject } from "../internal/validation.js";
-import { assertAbility, skill, type Skill } from "./skill.js";
+import { skill, type Skill } from "./skill.js";
 import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
 
 export interface ToolProficiency {
@@ -9,7 +8,6 @@ export interface ToolProficiency {
 }
 
 function freezeToolProficiency(entry: ToolProficiency): ToolProficiency {
-  assertObject(entry, "toolProficiency");
   return Object.freeze(entry.source !== undefined ? { source: entry.source } : {});
 }
 
@@ -19,7 +17,6 @@ export class RawAbilityCheck {
   readonly toolProficiency?: ToolProficiency;
 
   constructor(ability: Ability, toolProficiency?: ToolProficiency) {
-    assertAbility(ability);
     this.ability = ability;
     if (toolProficiency !== undefined) {
       this.toolProficiency = freezeToolProficiency(toolProficiency);
@@ -44,7 +41,6 @@ export class SkillCheck {
   constructor(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency) {
     this.skill = skill(target);
     if (ability !== undefined) {
-      assertAbility(ability);
       this.ability = ability;
     }
     if (toolProficiency !== undefined) {
@@ -68,12 +64,9 @@ function normalizeSkillCandidate(
   ability: Ability | undefined,
 ): SkillCheck {
   if (typeof entry === "string") return new SkillCheck(entry, ability);
-  if (entry instanceof SkillCheck) {
-    return ability !== undefined && entry.ability !== ability
-      ? new SkillCheck(entry.skill, ability, entry.toolProficiency)
-      : entry;
-  }
-  throw new TypeError("Each candidate must be a Skill or SkillCheck");
+  return ability !== undefined && entry.ability !== ability
+    ? new SkillCheck(entry.skill, ability, entry.toolProficiency)
+    : entry;
 }
 
 export class AnySkillCheck {
@@ -81,16 +74,10 @@ export class AnySkillCheck {
   readonly checks: readonly SkillCheck[];
 
   constructor(checks: readonly AnySkillCheckCandidate[], ability?: Ability) {
-    if (!Array.isArray(checks)) {
-      throw new TypeError("checks must be an array");
-    }
     if (checks.length === 0) {
       throw new RangeError("checks must contain at least one skill check");
     }
-    if (ability !== undefined) {
-      assertAbility(ability);
-    }
-    this.checks = Object.freeze(Array.from(checks, (entry) => normalizeSkillCandidate(entry, ability)));
+    this.checks = Object.freeze(checks.map((entry) => normalizeSkillCandidate(entry, ability)));
     Object.freeze(this);
   }
 
