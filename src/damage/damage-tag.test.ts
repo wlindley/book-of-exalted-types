@@ -1,9 +1,11 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  DamageTag,
   STANDARD_DAMAGE_TAGS,
   damageTag,
-  type DamageTag,
+  isStandardDamageTag,
   type DamageType,
+  type StandardDamageTag,
 } from "./index.js";
 
 describe("DamageTag and damageTag()", () => {
@@ -19,8 +21,42 @@ describe("DamageTag and damageTag()", () => {
     ]);
   });
 
+  it("exposes frozen DamageTag constants matching STANDARD_DAMAGE_TAGS", () => {
+    expect(Object.isFrozen(DamageTag)).toBe(true);
+    expect(Object.values(DamageTag)).toEqual(STANDARD_DAMAGE_TAGS);
+    expect(DamageTag.WEAPON).toBe("weapon");
+    expect(DamageTag.SNEAK_ATTACK).toBe("sneak attack");
+  });
+
+  it("preserves an exact 7-element tuple type on STANDARD_DAMAGE_TAGS", () => {
+    expectTypeOf(STANDARD_DAMAGE_TAGS).toEqualTypeOf<
+      readonly [
+        "weapon",
+        "spell",
+        "unarmed",
+        "magical",
+        "silvered",
+        "adamantine",
+        "sneak attack",
+      ]
+    >();
+  });
+
   it("freezes STANDARD_DAMAGE_TAGS", () => {
     expect(Object.isFrozen(STANDARD_DAMAGE_TAGS)).toBe(true);
+  });
+
+  it("distinguishes standard and custom damage tags with isStandardDamageTag", () => {
+    const standard: DamageTag = damageTag("Sneak Attack");
+    const custom: DamageTag = damageTag("hex");
+
+    expect(isStandardDamageTag(DamageTag.SNEAK_ATTACK)).toBe(true);
+    expect(isStandardDamageTag(standard)).toBe(true);
+    expect(isStandardDamageTag(custom)).toBe(false);
+    expect(isStandardDamageTag(damageTag("toString"))).toBe(false);
+    if (isStandardDamageTag(standard)) {
+      expectTypeOf(standard).toEqualTypeOf<StandardDamageTag>();
+    }
   });
 
   it("creates a custom damage tag", () => {

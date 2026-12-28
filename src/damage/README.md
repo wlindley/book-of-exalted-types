@@ -6,19 +6,21 @@ Damage types, damage tags, fluent damage pools, and rolled damage results for 5t
 
 ```ts
 import {
+  DamageType,
   STANDARD_DAMAGE_TYPES,
-  STANDARD_DAMAGE_TAGS,
   damageType,
+  isStandardDamageType,
+  DamageTag,
+  STANDARD_DAMAGE_TAGS,
   damageTag,
+  isStandardDamageTag,
   DamagePool,
   damage,
   DamageResult,
   type StandardDamageType,
   type CustomDamageType,
-  type DamageType,
   type StandardDamageTag,
   type CustomDamageTag,
-  type DamageTag,
   type DamageComponent,
   type DamageComponentOptions,
   type DamageComponentFilter,
@@ -31,23 +33,25 @@ import {
 
 ## Public Interface
 
-### `DamageType` & `damageType()`
+### `DamageType`, `STANDARD_DAMAGE_TYPES`, & `damageType()`
 Branded string union representing the 13 standard SRD 5.2.1 damage types plus validated custom damage types.
 
+- `DamageType`: Frozen constants `DamageType.ACID` through `DamageType.THUNDER`. Also exported as the `DamageType` union type (`StandardDamageType | CustomDamageType`). Both constants (`DamageType.FIRE`) and standard lowercase literals (`"fire"`) can be used directly; unbranded strings and `DamageTag` values are rejected at compile time.
 - `STANDARD_DAMAGE_TYPES`: Frozen tuple of the 13 standard lowercase damage types: `"acid"`, `"bludgeoning"`, `"cold"`, `"fire"`, `"force"`, `"lightning"`, `"necrotic"`, `"piercing"`, `"poison"`, `"psychic"`, `"radiant"`, `"slashing"`, `"thunder"`.
 - `StandardDamageType`: Union of the 13 standard string literals.
 - `CustomDamageType`: Branded string type for custom damage types.
-- `DamageType`: `StandardDamageType | CustomDamageType`. Standard literals can be used directly; unbranded strings and `DamageTag` values are rejected at compile time.
 - `damageType(name: string): DamageType`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageType`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
+- `isStandardDamageType(value: DamageType): value is StandardDamageType`: Type guard checking whether `value` is one of the 13 standard SRD 5.2.1 damage types.
 
-### `DamageTag` & `damageTag()`
+### `DamageTag`, `STANDARD_DAMAGE_TAGS`, & `damageTag()`
 Branded string union for tagging subsets of damage (for example, distinguishing weapon damage from other damage of the same type).
 
+- `DamageTag`: Frozen constants `DamageTag.WEAPON`, `DamageTag.SPELL`, `DamageTag.UNARMED`, `DamageTag.MAGICAL`, `DamageTag.SILVERED`, `DamageTag.ADAMANTINE`, and `DamageTag.SNEAK_ATTACK` (`"sneak attack"`). Also exported as the `DamageTag` union type (`StandardDamageTag | CustomDamageTag`). Both constants (`DamageTag.SPELL`) and built-in literals (`"spell"`) can be used directly; unbranded strings and `DamageType` values are rejected at compile time.
 - `STANDARD_DAMAGE_TAGS`: Frozen tuple of the 7 built-in lowercase damage tags: `"weapon"`, `"spell"`, `"unarmed"`, `"magical"`, `"silvered"`, `"adamantine"`, `"sneak attack"`.
 - `StandardDamageTag`: Union of the 7 built-in tag literals.
 - `CustomDamageTag`: Branded string type for custom damage tags.
-- `DamageTag`: `StandardDamageTag | CustomDamageTag`. Built-in literals can be used directly; unbranded strings and `DamageType` values are rejected at compile time.
 - `damageTag(name: string): DamageTag`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageTag`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
+- `isStandardDamageTag(value: DamageTag): value is StandardDamageTag`: Type guard checking whether `value` is one of the 7 built-in damage tags.
 
 ### `damage()` & `DamagePool`
 Immutable fluent builder for multi-type, tagged damage rolls and untyped roll-level reductions.
@@ -77,18 +81,22 @@ Immutable result representing rolled damage components and untyped roll-level re
 ```ts
 import { D4, D6, D8, D10, dice } from "book-of-exalted-types/dice";
 import {
+  DamageType,
+  DamageTag,
   STANDARD_DAMAGE_TYPES,
   STANDARD_DAMAGE_TAGS,
   damageType,
   damageTag,
+  isStandardDamageType,
   damage,
 } from "book-of-exalted-types/damage";
 
-// Simple spell damage
-const fireball = damage(dice(8, D6), "fire", { tags: ["spell"] }).roll();
-fireball.total;           // sum of 8d6
-fireball.totalOf("fire"); // same
-fireball.totalOf("cold"); // 0
+// Simple spell damage (using constants or string literals)
+const fireball = damage(dice(8, D6), DamageType.FIRE, { tags: [DamageTag.SPELL] }).roll();
+fireball.total;                     // sum of 8d6
+fireball.totalOf(DamageType.FIRE);  // same
+fireball.totalOf("cold");           // 0
+isStandardDamageType(damageType("Fire")); // true
 
 // Multi-type, tagged weapon attack combined with rider damage and roll-level reductions
 const longsword = damage(dice(1, D8).plus(4), "slashing", {
