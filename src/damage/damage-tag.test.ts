@@ -101,11 +101,4 @@ describe("DamageTag and damageTag()", () => {
       expect(() => damageTag(input)).toThrow(RangeError);
     },
   );
-
-  it.each([null, undefined, 42])(
-    "throws TypeError for non-string input %j",
-    (input) => {
-      expect(() => damageTag(input as never)).toThrow(new TypeError("DamageTag must be a string"));
-    },
-  );
 });

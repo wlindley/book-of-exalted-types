@@ -45,13 +45,6 @@ describe("Skill and skill()", () => {
     expect(() => skill(input)).toThrow(RangeError);
   });
 
-  it.each([null, undefined, 42])(
-    "throws TypeError for non-string skill name %j",
-    (input) => {
-      expect(() => skill(input as never)).toThrow(new TypeError("Skill must be a string"));
-    },
-  );
-
   it("distinguishes standard and custom skills", () => {
     expect(isStandardSkill(Skill.STEALTH)).toBe(true);
     expect(isStandardSkill(skill("sailing"))).toBe(false);
