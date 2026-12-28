@@ -1,9 +1,5 @@
-import { DicePool, dice, type RandomGenerator } from "../dice/index.js";
-import {
-  assertArray,
-  assertObject,
-  assertSafeIntegerAtLeast,
-} from "../internal/validation.js";
+import { type DicePool, dice, type RandomGenerator } from "../dice/index.js";
+import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import {
   dedupeTags,
   matchesTagFilter,
@@ -34,23 +30,7 @@ export interface DamageReduction {
 
 export type DamageComponentFilter = TaggedFilter<DamageComponent>;
 
-function assertDicePool(pool: unknown): asserts pool is DicePool {
-  if (!(pool instanceof DicePool)) {
-    throw new TypeError("pool must be a DicePool");
-  }
-}
-
-function resolveOptionTags(options: DamageComponentOptions | undefined): readonly DamageTag[] {
-  if (options === undefined) {
-    return [];
-  }
-  assertObject(options, "options");
-  return options.tags !== undefined ? options.tags : [];
-}
-
 function freezeComponent(component: DamageComponent): DamageComponent {
-  assertObject(component, "component");
-  assertDicePool(component.pool);
   return Object.freeze({
     pool: component.pool,
     type: damageType(component.type),
@@ -59,8 +39,6 @@ function freezeComponent(component: DamageComponent): DamageComponent {
 }
 
 function freezeReduction(reduction: DamageReduction): DamageReduction {
-  assertObject(reduction, "reduction");
-  assertDicePool(reduction.pool);
   return Object.freeze({ pool: reduction.pool });
 }
 
@@ -72,10 +50,8 @@ export class DamagePool {
     components: readonly DamageComponent[] = [],
     reductions: readonly DamageReduction[] = [],
   ) {
-    assertArray(components, "components");
-    assertArray(reductions, "reductions");
-    this.components = Object.freeze(Array.from(components, freezeComponent));
-    this.reductions = Object.freeze(Array.from(reductions, freezeReduction));
+    this.components = Object.freeze(components.map(freezeComponent));
+    this.reductions = Object.freeze(reductions.map(freezeReduction));
     Object.freeze(this);
   }
 
@@ -98,8 +74,7 @@ export class DamagePool {
         [...this.reductions, ...poolOrOther.reductions],
       );
     }
-    assertDicePool(poolOrOther);
-    const tags = resolveOptionTags(options);
+    const tags = options?.tags ?? [];
     return new DamagePool(
       [...this.components, { pool: poolOrOther, type: type as DamageType, tags }],
       this.reductions,
@@ -117,7 +92,6 @@ export class DamagePool {
         { pool: dice().plus(reduction) },
       ]);
     }
-    assertDicePool(reduction);
     return new DamagePool(this.components, [...this.reductions, { pool: reduction }]);
   }
 
@@ -166,8 +140,8 @@ export function damage(
   type?: DamageType,
   options?: DamageComponentOptions,
 ): DamagePool {
-  if (pool === undefined && type === undefined && options === undefined) {
+  if (pool === undefined) {
     return EMPTY_DAMAGE_POOL;
   }
-  return EMPTY_DAMAGE_POOL.plus(pool as DicePool, type as DamageType, options);
+  return EMPTY_DAMAGE_POOL.plus(pool, type as DamageType, options);
 }
