@@ -1,4 +1,4 @@
-import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
+import { AbilityScores, ProficiencyBonus, type Ability } from "../abilities/index.js";
 import type { D20Floor } from "../d20-test/index.js";
 import {
   assertIntegerInRange,
@@ -313,6 +313,17 @@ function resolveStatBlockAbility(
   return { ability: defaultAbility, isCustom: true };
 }
 
+function assertStatBlockInit(init: StatBlockSkillsInit): void {
+  assertObject(init, "stat block init");
+  assertObject(init.skills, "stat block skills");
+  if (!(init.abilities instanceof AbilityScores)) {
+    throw new TypeError("abilities must be an AbilityScores");
+  }
+  if (!(init.proficiencyBonus instanceof ProficiencyBonus)) {
+    throw new TypeError("proficiencyBonus must be a ProficiencyBonus");
+  }
+}
+
 export class Skills {
   readonly proficiencies: readonly SkillProficiencyEntry[];
   readonly customSkills: readonly CustomSkillEntry[];
@@ -353,8 +364,7 @@ export class Skills {
   }
 
   static fromStatBlock(init: StatBlockSkillsInit): Skills {
-    assertObject(init, "stat block init");
-    assertObject(init.skills, "stat block skills");
+    assertStatBlockInit(init);
     const entries = Object.entries(init.skills);
     if (entries.length === 0) return EMPTY_SKILLS;
     const defaultSource = init.source !== undefined ? init.source : DEFAULT_STAT_BLOCK_SOURCE;

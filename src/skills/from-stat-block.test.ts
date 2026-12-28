@@ -278,4 +278,24 @@ describe("Skills.fromStatBlock", () => {
   it("throws RangeError when an object skill entry has a non-safe-integer bonus", () => {
     expect(() => load({ skills: { [Skill.STEALTH]: { bonus: 1.5 } } })).toThrow(RangeError);
   });
+
+  it("throws TypeError when abilities is not an AbilityScores even when skills is empty", () => {
+    expect(() =>
+      Skills.fromStatBlock({
+        abilities: {} as never,
+        proficiencyBonus: new ProficiencyBonus(2),
+        skills: {},
+      }),
+    ).toThrow(TypeError);
+  });
+
+  it("throws TypeError when proficiencyBonus is not a ProficiencyBonus even when skills is empty", () => {
+    expect(() =>
+      Skills.fromStatBlock({
+        abilities: abilityScores({}),
+        proficiencyBonus: { value: 2 } as never,
+        skills: {},
+      }),
+    ).toThrow(TypeError);
+  });
 });
