@@ -21,7 +21,7 @@ describe("d20-test target resolution end-to-end", () => {
     expect(outcome).toBeInstanceOf(RolledTargetOutcome);
     expect(outcome.rolled).toBe(true);
     expect(outcome.target).toBe(15);
-    if (outcome.rolled) expect(outcome.margin).toBe(0);
+    expect((outcome as RolledTargetOutcome).margin).toBe(0);
     expect(outcome.naturalSucceeded).toBe(true);
     expect(outcome.succeeded).toBe(true);
   });
@@ -32,7 +32,7 @@ describe("d20-test target resolution end-to-end", () => {
       15,
     );
     expect(outcome.rolled).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(-3);
+    expect((outcome as RolledTargetOutcome).margin).toBe(-3);
     expect(outcome.naturalSucceeded).toBe(false);
     expect(outcome.succeeded).toBe(false);
   });
@@ -53,7 +53,7 @@ describe("d20-test target resolution end-to-end", () => {
       { evaluator: alwaysSucceed },
     );
     expect(forcedPass.rolled).toBe(true);
-    if (forcedPass.rolled) expect(forcedPass.margin).toBe(-20);
+    expect((forcedPass as RolledTargetOutcome).margin).toBe(-20);
     expect(forcedPass.succeeded).toBe(true);
     expect(seenTotal).toBe(5);
     expect(seenTarget).toBe(25);
@@ -65,31 +65,29 @@ describe("d20-test target resolution end-to-end", () => {
       { evaluator: alwaysFail },
     );
     expect(forcedFail.rolled).toBe(true);
-    if (forcedFail.rolled) expect(forcedFail.margin).toBe(13);
+    expect((forcedFail as RolledTargetOutcome).margin).toBe(13);
     expect(forcedFail.succeeded).toBe(false);
   });
 
   it("recomputes outcome on withResult", async () => {
     const failed = await new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15);
     expect(failed.rolled).toBe(true);
-    if (failed.rolled) {
-      const boosted = failed.withResult(failed.result.plus(6, "Bardic Inspiration"));
-      expect(boosted.margin).toBe(1);
-      expect(boosted.succeeded).toBe(true);
-    }
+    const rolled = failed as RolledTargetOutcome;
+    const boosted = rolled.withResult(rolled.result.plus(6, "Bardic Inspiration"));
+    expect(boosted.margin).toBe(1);
+    expect(boosted.succeeded).toBe(true);
   });
 
   it("preserves post-roll overrides across withResult updates", async () => {
     const failed = await new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15);
     expect(failed.rolled).toBe(true);
-    if (failed.rolled) {
-      const overridden = failed.withOverride(true, "Legendary Resistance");
-      const lowered = overridden.withResult(failed.result.minus(2));
-      expect(overridden.naturalSucceeded).toBe(false);
-      expect(overridden.override).toEqual({ succeeded: true, source: "Legendary Resistance" });
-      expect(lowered.succeeded).toBe(true);
-      expect(lowered.margin).toBe(-7);
-    }
+    const rolled = failed as RolledTargetOutcome;
+    const overridden = rolled.withOverride(true, "Legendary Resistance");
+    const lowered = overridden.withResult(rolled.result.minus(2));
+    expect(overridden.naturalSucceeded).toBe(false);
+    expect(overridden.override).toEqual({ succeeded: true, source: "Legendary Resistance" });
+    expect(lowered.succeeded).toBe(true);
+    expect(lowered.margin).toBe(-7);
   });
 
   it("supports unlabeled overrides", async () => {

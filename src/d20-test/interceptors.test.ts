@@ -212,7 +212,7 @@ describe("d20-test async interceptors end-to-end", () => {
     const outcome = await resolver.resolveAgainst(d20Test().plus(2), 15);
     expect(outcome.rolled).toBe(true);
     expect(outcome.succeeded).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(3);
+    expect((outcome as RolledTargetOutcome).margin).toBe(3);
   });
 
   it("supports Countercharm-style reroll with changed advantage via event.roll", async () => {
@@ -229,7 +229,7 @@ describe("d20-test async interceptors end-to-end", () => {
     });
     expect(outcome.rolled).toBe(true);
     expect(outcome.succeeded).toBe(true);
-    if (outcome.rolled) expect(outcome.result.slots).toHaveLength(2);
+    expect((outcome as RolledTargetOutcome).result.slots).toHaveLength(2);
   });
 
   it("rejects runtime null priority on register", () => {

@@ -70,7 +70,7 @@ describe("d20-test opposed interceptors end-to-end", () => {
     expect(outcome).toBeInstanceOf(SkippedOpposedOutcome);
     expect(outcome.rolled).toBe(false);
     expect(outcome.succeeded).toBe(true);
-    if (!outcome.rolled) expect(outcome.forced.source).toBe("Blinded");
+    expect((outcome as SkippedOpposedOutcome<string>).forced.source).toBe("Blinded");
   });
 
   it("flips short-circuit polarity when opponent auto-succeeds beforeRoll", async () => {
@@ -86,7 +86,7 @@ describe("d20-test opposed interceptors end-to-end", () => {
     expect(outcome).toBeInstanceOf(SkippedOpposedOutcome);
     expect(outcome.rolled).toBe(false);
     expect(outcome.succeeded).toBe(false);
-    if (!outcome.rolled) expect(outcome.forced.source).toBe("Unstoppable");
+    expect((outcome as SkippedOpposedOutcome<string>).forced.source).toBe("Unstoppable");
   });
 
   it("skips an unrolled opponent when initiator short-circuits beforeRoll", async () => {
@@ -115,11 +115,10 @@ describe("d20-test opposed interceptors end-to-end", () => {
     expect(outcome).toBeInstanceOf(SkippedOpposedOutcome);
     expect(outcome.rolled).toBe(false);
     expect(outcome.succeeded).toBe(false);
-    if (!outcome.rolled) {
-      expect(outcome.opponent).toBe(opponent);
-      expect(outcome.opponent).toBeInstanceOf(D20Test);
-      expect(outcome.forced.source).toBe("Paralyzed");
-    }
+    const skipped = outcome as SkippedOpposedOutcome<string>;
+    expect(skipped.opponent).toBe(opponent);
+    expect(skipped.opponent).toBeInstanceOf(D20Test);
+    expect(skipped.forced.source).toBe("Paralyzed");
   });
 
   it("supports replacing a skipped initiator outcome and promoting it with overrides", async () => {
@@ -147,7 +146,7 @@ describe("d20-test opposed interceptors end-to-end", () => {
     });
     expect(outcome).toBeInstanceOf(RolledOpposedOutcome);
     expect(outcome.rolled).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(-4);
+    expect((outcome as RolledOpposedOutcome<string>).margin).toBe(-4);
     expect(outcome.succeeded).toBe(true);
   });
 
