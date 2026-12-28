@@ -52,11 +52,19 @@ export abstract class TargetTestOutcome<TContext = undefined> extends D20TestOut
   abstract override withOverride(succeeded: boolean, source?: string): TargetTestOutcome<TContext>;
 }
 
+export let createRolledTargetOutcome!: <TContext>(
+  test: D20Test<TContext>,
+  target: number,
+  result: D20TestResult<TContext>,
+  evaluator: TargetOutcomeEvaluator,
+  override?: OutcomeOverride,
+) => RolledTargetOutcome<TContext>;
+
 export class RolledTargetOutcome<TContext = undefined> extends TargetTestOutcome<TContext> {
   readonly rolled = true as const;
   readonly result: D20TestResult<TContext>;
 
-  constructor(
+  private constructor(
     test: D20Test<TContext>,
     target: number,
     result: D20TestResult<TContext>,
@@ -66,6 +74,16 @@ export class RolledTargetOutcome<TContext = undefined> extends TargetTestOutcome
     super(test, target, evaluator, override);
     this.result = result;
     Object.freeze(this);
+  }
+
+  static {
+    createRolledTargetOutcome = <TContext>(
+      test: D20Test<TContext>,
+      target: number,
+      result: D20TestResult<TContext>,
+      evaluator: TargetOutcomeEvaluator,
+      override?: OutcomeOverride,
+    ) => new RolledTargetOutcome(test, target, result, evaluator, override);
   }
 
   get margin(): number {
@@ -91,11 +109,19 @@ export class RolledTargetOutcome<TContext = undefined> extends TargetTestOutcome
   }
 }
 
+export let createSkippedTargetOutcome!: <TContext>(
+  test: D20Test<TContext>,
+  target: number,
+  forced: OutcomeOverride,
+  evaluator: TargetOutcomeEvaluator,
+  override?: OutcomeOverride,
+) => SkippedTargetOutcome<TContext>;
+
 export class SkippedTargetOutcome<TContext = undefined> extends TargetTestOutcome<TContext> {
   readonly rolled = false as const;
   readonly forced: OutcomeOverride;
 
-  constructor(
+  private constructor(
     test: D20Test<TContext>,
     target: number,
     forced: OutcomeOverride,
@@ -107,12 +133,22 @@ export class SkippedTargetOutcome<TContext = undefined> extends TargetTestOutcom
     Object.freeze(this);
   }
 
+  static {
+    createSkippedTargetOutcome = <TContext>(
+      test: D20Test<TContext>,
+      target: number,
+      forced: OutcomeOverride,
+      evaluator: TargetOutcomeEvaluator,
+      override?: OutcomeOverride,
+    ) => new SkippedTargetOutcome(test, target, forced, evaluator, override);
+  }
+
   get naturalSucceeded(): boolean {
     return this.forced.succeeded;
   }
 
   withResult(result: D20TestResult<TContext>): RolledTargetOutcome<TContext> {
-    return new RolledTargetOutcome(this.test, this.target, result, this.evaluator, this.override);
+    return createRolledTargetOutcome(this.test, this.target, result, this.evaluator, this.override);
   }
 
   override withOverride(succeeded: boolean, source?: string): SkippedTargetOutcome<TContext> {

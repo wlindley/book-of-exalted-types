@@ -44,7 +44,6 @@ export {
   OpposedTestOutcome,
   RolledOpposedOutcome,
   SkippedOpposedOutcome,
-  type OpposedOriginFlags,
   type OpposedOutcome,
 } from "./opposed-outcome.js";
 export { D20TestOutcome, type OutcomeOverride } from "./outcome.js";

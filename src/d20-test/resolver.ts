@@ -5,8 +5,8 @@ import { D20TestResult, defaultRandom } from "./d20-test-result.js";
 import type { ContestOutcome } from "./events.js";
 import {
   OpposedTestOutcome,
-  RolledOpposedOutcome,
-  SkippedOpposedOutcome,
+  createRolledOpposedOutcome,
+  createSkippedOpposedOutcome,
   type OpposedOriginFlags,
   type OpposedOutcome,
 } from "./opposed-outcome.js";
@@ -23,9 +23,9 @@ import {
 import { rollD20Test } from "./roll-core.js";
 import {
   MEET_OR_BEAT_EVALUATOR,
-  RolledTargetOutcome,
-  SkippedTargetOutcome,
   TargetTestOutcome,
+  createRolledTargetOutcome,
+  createSkippedTargetOutcome,
   type TargetOutcome,
   type TargetOutcomeEvaluator,
 } from "./target-outcome.js";
@@ -143,8 +143,8 @@ export class D20TestResolver<TContext = unknown> {
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const side = await runContestSide(test, interceptors, rng);
     const initial: TargetOutcome<TContext> = side.rolled
-      ? new RolledTargetOutcome(side.test, target, side.result, evaluator)
-      : new SkippedTargetOutcome(side.test, target, side.forced, evaluator);
+      ? createRolledTargetOutcome(side.test, target, side.result, evaluator)
+      : createSkippedTargetOutcome(side.test, target, side.forced, evaluator);
     const outcome = await runAfterEvaluate(
       initial,
       isTargetOutcome,
@@ -205,13 +205,13 @@ export class D20TestResolver<TContext = unknown> {
   ): Promise<OpposedOutcome<TContext>> {
     const initSide = await this.#resolveOpposedSide(initiator, interceptors, rng);
     if (!initSide.rolled) {
-      return new SkippedOpposedOutcome(initSide.test, opponent, initSide.forced, flags);
+      return createSkippedOpposedOutcome(initSide.test, opponent, initSide.forced, flags);
     }
     const oppSide = await this.#resolveOpposedSide(opponent, interceptors, rng);
     if (!oppSide.rolled) {
       const forced = createOutcomeOverride(!oppSide.forced.succeeded, oppSide.forced.source);
-      return new SkippedOpposedOutcome(initSide.result, oppSide.test, forced, flags);
+      return createSkippedOpposedOutcome(initSide.result, oppSide.test, forced, flags);
     }
-    return new RolledOpposedOutcome(initSide.result, oppSide.result, flags);
+    return createRolledOpposedOutcome(initSide.result, oppSide.result, flags);
   }
 }
