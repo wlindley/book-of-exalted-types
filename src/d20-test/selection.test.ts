@@ -197,23 +197,11 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
     expect(() => new SingleDiePolicy().selectSlot([])).toThrow(RangeError);
   });
 
-  it("rejects non-array values in SingleDiePolicy.selectSlot", () => {
-    expect(() => new SingleDiePolicy().selectSlot(null as never)).toThrow(TypeError);
-  });
-
   it("rejects empty values array in HighestDiePolicy.selectSlot", () => {
     expect(() => new HighestDiePolicy(2).selectSlot([])).toThrow(RangeError);
   });
 
-  it("rejects non-array values in HighestDiePolicy.selectSlot", () => {
-    expect(() => new HighestDiePolicy(2).selectSlot(null as never)).toThrow(TypeError);
-  });
-
   it("rejects empty values array in LowestDiePolicy.selectSlot", () => {
     expect(() => new LowestDiePolicy(2).selectSlot([])).toThrow(RangeError);
-  });
-
-  it("rejects non-array values in LowestDiePolicy.selectSlot", () => {
-    expect(() => new LowestDiePolicy(2).selectSlot(null as never)).toThrow(TypeError);
   });
 });

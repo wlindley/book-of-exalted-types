@@ -1,5 +1,5 @@
 import { Die } from "../dice/index.js";
-import { assertArray, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { DiceModifierSpec, FlatModifierSpec, type ModifierSpec } from "./modifiers.js";
 import type { D20RerollRule } from "./reroll-rule.js";
 import {
@@ -38,18 +38,13 @@ export interface D20TestInit<TContext = undefined> {
 
 function freezeEntries<T>(
   entries: readonly T[] | undefined,
-  label: string,
   freeze: (entry: T) => T,
 ): readonly T[] {
-  if (entries === undefined) return Object.freeze([]);
-  assertArray(entries, label);
-  return Object.freeze(Array.from(entries, freeze));
+  return Object.freeze((entries ?? []).map(freeze));
 }
 
-function copyEntries<T>(entries: readonly T[] | undefined, label: string): readonly T[] {
-  if (entries === undefined) return Object.freeze([]);
-  assertArray(entries, label);
-  return Object.freeze([...entries]);
+function copyEntries<T>(entries: readonly T[] | undefined): readonly T[] {
+  return Object.freeze([...(entries ?? [])]);
 }
 
 function freezeAdvantageSource(entry: AdvantageSource): AdvantageSource {
@@ -104,20 +99,12 @@ export class D20Test<TContext = undefined> {
       assertSafeIntegerAtLeast(init.customSelectionPolicy.dieCount, 1, "policy.dieCount");
     }
     this.context = init.context;
-    this.modifiers = copyEntries(init.modifiers, "modifiers");
-    this.advantageSources = freezeEntries(
-      init.advantageSources,
-      "advantageSources",
-      freezeAdvantageSource,
-    );
-    this.disadvantageSources = freezeEntries(
-      init.disadvantageSources,
-      "disadvantageSources",
-      freezeAdvantageSource,
-    );
+    this.modifiers = copyEntries(init.modifiers);
+    this.advantageSources = freezeEntries(init.advantageSources, freezeAdvantageSource);
+    this.disadvantageSources = freezeEntries(init.disadvantageSources, freezeAdvantageSource);
     this.customSelectionPolicy = init.customSelectionPolicy;
-    this.floors = freezeEntries(init.floors, "floors", freezeFloor);
-    this.rerollRules = copyEntries(init.rerollRules, "rerollRules");
+    this.floors = freezeEntries(init.floors, freezeFloor);
+    this.rerollRules = copyEntries(init.rerollRules);
     this.fixedD20 = init.fixedD20 !== undefined ? freezeFixedD20(init.fixedD20) : undefined;
     Object.freeze(this);
   }

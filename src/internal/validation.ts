@@ -44,9 +44,3 @@ export function assertObject(value: unknown, label: string): void {
     throw new TypeError(`${label} must be an object`);
   }
 }
-
-export function assertArray(value: unknown, label: string): asserts value is readonly unknown[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${label} must be an array`);
-  }
-}
