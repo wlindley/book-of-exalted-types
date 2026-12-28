@@ -10,7 +10,9 @@ export {
   savingThrows,
   type SaveAbilityBonus,
   type SaveAbilityBonusOptions,
+  type SaveAdvantageEntry,
   type SaveFlatBonus,
+  type SaveFloorEntry,
   type SavingThrowsInit,
 } from "./saving-throws.js";
 export {

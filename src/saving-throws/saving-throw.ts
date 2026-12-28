@@ -82,6 +82,30 @@ function applySaveBonuses<TContext>(
   return next;
 }
 
+function applySaveRollRules<TContext>(
+  test: D20Test<TContext>,
+  target: SaveTarget,
+  saves: SavingThrows,
+): D20Test<TContext> {
+  let next = test;
+  for (const entry of saves.advantageSources) {
+    if (matchesSaveScope(entry.scope, target)) {
+      next = next.withAdvantage(entry.source);
+    }
+  }
+  for (const entry of saves.disadvantageSources) {
+    if (matchesSaveScope(entry.scope, target)) {
+      next = next.withDisadvantage(entry.source);
+    }
+  }
+  for (const entry of saves.floors) {
+    if (matchesSaveScope(entry.scope, target)) {
+      next = next.withFloor(entry.minValue, entry.source);
+    }
+  }
+  return next;
+}
+
 export class SavingThrowProfile implements SavingThrowSubject {
   readonly abilities?: AbilityScoreLookup;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -113,6 +137,7 @@ export class SavingThrowProfile implements SavingThrowSubject {
       test = test.plus(this.proficiencyBonus.value, "Proficiency");
     }
     test = applySaveBonuses(test, save.ability, this.savingThrows, this.abilities);
+    test = applySaveRollRules(test, save.ability, this.savingThrows);
     if (save.voluntaryFailure !== undefined) {
       test = test.withForcedOutcome(
         false,

@@ -1,5 +1,5 @@
 import type { Ability } from "../abilities/index.js";
-import { assertSafeInteger } from "../internal/validation.js";
+import { assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
 import {
   ALL_SAVES,
   type SaveProficiencyScope,
@@ -26,11 +26,25 @@ export interface SaveFlatBonus {
   readonly source?: string;
 }
 
+export interface SaveAdvantageEntry {
+  readonly scope: SaveScope;
+  readonly source?: string;
+}
+
+export interface SaveFloorEntry {
+  readonly scope: SaveScope;
+  readonly minValue: number;
+  readonly source?: string;
+}
+
 export interface SavingThrowsInit {
   readonly proficiencies?: readonly SaveProficiencyTarget[];
   readonly allSavesProficient?: boolean;
   readonly abilityBonuses?: readonly SaveAbilityBonus[];
   readonly flatBonuses?: readonly SaveFlatBonus[];
+  readonly advantageSources?: readonly SaveAdvantageEntry[];
+  readonly disadvantageSources?: readonly SaveAdvantageEntry[];
+  readonly floors?: readonly SaveFloorEntry[];
 }
 
 function normalizeProficiencies(
@@ -108,17 +122,52 @@ function normalizeFlatBonuses(entries: readonly SaveFlatBonus[]): readonly SaveF
   return Object.freeze(normalized);
 }
 
+function buildAdvantageEntry(scope: SaveScope, source?: string): SaveAdvantageEntry {
+  return Object.freeze(source !== undefined ? { scope, source } : { scope });
+}
+
+function normalizeUniqueScopes(scope: SaveScope | readonly SaveScope[]): readonly SaveScope[] {
+  if (!Array.isArray(scope)) {
+    return [scope as SaveScope];
+  }
+  const seen = new Set<SaveScope>();
+  for (const entry of scope) {
+    if (seen.has(entry)) {
+      throw new RangeError(`Duplicate saving throw scope: ${entry}`);
+    }
+    seen.add(entry);
+  }
+  return scope;
+}
+
+function buildFloorEntry(scope: SaveScope, minValue: number, source?: string): SaveFloorEntry {
+  assertIntegerInRange(minValue, 1, 20, "minValue");
+  return Object.freeze(source !== undefined ? { scope, minValue, source } : { scope, minValue });
+}
+
 export class SavingThrows {
   readonly proficiencies: readonly SaveProficiencyTarget[];
   readonly allSavesProficient: boolean;
   readonly abilityBonuses: readonly SaveAbilityBonus[];
   readonly flatBonuses: readonly SaveFlatBonus[];
+  readonly advantageSources: readonly SaveAdvantageEntry[];
+  readonly disadvantageSources: readonly SaveAdvantageEntry[];
+  readonly floors: readonly SaveFloorEntry[];
 
   constructor(init: SavingThrowsInit = {}) {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.allSavesProficient = init.allSavesProficient ?? false;
     this.abilityBonuses = Object.freeze((init.abilityBonuses ?? []).map(normalizeAbilityBonus));
     this.flatBonuses = normalizeFlatBonuses(init.flatBonuses ?? []);
+    this.advantageSources = Object.freeze(
+      (init.advantageSources ?? []).map((e) => buildAdvantageEntry(e.scope, e.source)),
+    );
+    this.disadvantageSources = Object.freeze(
+      (init.disadvantageSources ?? []).map((e) => buildAdvantageEntry(e.scope, e.source)),
+    );
+    this.floors = Object.freeze(
+      (init.floors ?? []).map((e) => buildFloorEntry(e.scope, e.minValue, e.source)),
+    );
     Object.freeze(this);
   }
 
@@ -164,6 +213,34 @@ export class SavingThrows {
     return this.#addFlatBonus(scope, value, -1, source);
   }
 
+  withAdvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows {
+    const scopes = normalizeUniqueScopes(scope);
+    if (scopes.length === 0) return this;
+    return this.#with({
+      advantageSources: [
+        ...this.advantageSources,
+        ...scopes.map((entry) => buildAdvantageEntry(entry, source)),
+      ],
+    });
+  }
+
+  withDisadvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows {
+    const scopes = normalizeUniqueScopes(scope);
+    if (scopes.length === 0) return this;
+    return this.#with({
+      disadvantageSources: [
+        ...this.disadvantageSources,
+        ...scopes.map((entry) => buildAdvantageEntry(entry, source)),
+      ],
+    });
+  }
+
+  withFloor(scope: SaveScope, minValue: number, source?: string): SavingThrows {
+    return this.#with({
+      floors: [...this.floors, buildFloorEntry(scope, minValue, source)],
+    });
+  }
+
   #addFlatBonus(scope: SaveScope, value: number, sign: 1 | -1, source?: string): SavingThrows {
     assertSafeInteger(value, "value");
     if (value === 0) {
@@ -180,6 +257,9 @@ export class SavingThrows {
       allSavesProficient: this.allSavesProficient,
       abilityBonuses: this.abilityBonuses,
       flatBonuses: this.flatBonuses,
+      advantageSources: this.advantageSources,
+      disadvantageSources: this.disadvantageSources,
+      floors: this.floors,
     };
   }
 
