@@ -1,6 +1,4 @@
-import { assertArray, assertIntegerInRange, assertObject } from "../internal/validation.js";
-import { assertDie, type Die } from "./die.js";
-import { assertSign, normalizeModifiers } from "./validation.js";
+import type { Die } from "./die.js";
 
 export interface DiceGroupResult {
   readonly die: Die;
@@ -9,20 +7,9 @@ export interface DiceGroupResult {
 }
 
 function freezeGroup(group: DiceGroupResult): DiceGroupResult {
-  assertObject(group, "group");
-  assertDie(group.die);
-  assertSign(group.sign);
-  assertArray(group.rolls, "rolls");
-  if (group.rolls.length === 0) {
-    throw new RangeError("rolls must contain at least one die roll");
-  }
-  const rolls = Array.from(group.rolls, (roll) => {
-    assertIntegerInRange(roll, 1, group.die.sides, "roll");
-    return roll;
-  });
   return Object.freeze({
     die: group.die,
-    rolls: Object.freeze(rolls),
+    rolls: Object.freeze([...group.rolls]),
     sign: group.sign,
   });
 }
@@ -35,18 +22,23 @@ function sum(values: readonly number[]): number {
   return total;
 }
 
+export let createRollResult!: (
+  groups: readonly DiceGroupResult[],
+  modifiers: readonly number[],
+) => RollResult;
+
 export class RollResult {
   readonly groups: readonly DiceGroupResult[];
   readonly modifiers: readonly number[];
 
-  constructor(
-    groups: readonly DiceGroupResult[] = [],
-    modifiers: readonly number[] = [],
-  ) {
-    assertArray(groups, "groups");
-    this.groups = Object.freeze(Array.from(groups, freezeGroup));
-    this.modifiers = normalizeModifiers(modifiers);
+  private constructor(groups: readonly DiceGroupResult[], modifiers: readonly number[]) {
+    this.groups = Object.freeze(groups.map(freezeGroup));
+    this.modifiers = Object.freeze([...modifiers]);
     Object.freeze(this);
+  }
+
+  static {
+    createRollResult = (groups, modifiers) => new RollResult(groups, modifiers);
   }
 
   get diceTotal(): number {
