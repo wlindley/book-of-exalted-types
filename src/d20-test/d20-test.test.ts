@@ -121,6 +121,20 @@ describe("d20-test core end-to-end", () => {
     expect(result.total).toBe(13);
   });
 
+  it("rejects runtime null rng on D20TestResolver construction", () => {
+    expect(() => new D20TestResolver(null as never)).toThrow(TypeError);
+  });
+
+  it("rejects runtime null rng in resolve", async () => {
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    await expect(resolver.resolve(d20Test(), { rng: null as never })).rejects.toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in resolve", async () => {
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    await expect(resolver.resolve(d20Test(), null as never)).rejects.toThrow(TypeError);
+  });
+
   it("defaults rng to SystemRandom", async () => {
     const result = await new D20TestResolver().resolve(d20Test());
     expect(result.rawD20).toBeGreaterThanOrEqual(1);

@@ -32,7 +32,7 @@ export class RerollFacesRule implements D20RerollRule {
         unique.push(face);
       }
     }
-    const maxRerolls = options.maxRerolls ?? 1;
+    const maxRerolls = options.maxRerolls !== undefined ? options.maxRerolls : 1;
     assertSafeIntegerAtLeast(maxRerolls, 1, "maxRerolls");
     this.faces = Object.freeze(unique);
     this.maxRerolls = maxRerolls;

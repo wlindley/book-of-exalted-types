@@ -231,4 +231,9 @@ describe("d20-test async interceptors end-to-end", () => {
     expect(outcome.succeeded).toBe(true);
     if (outcome.rolled) expect(outcome.result.slots).toHaveLength(2);
   });
+
+  it("rejects runtime null priority on register", () => {
+    const resolver = new D20TestResolver(sequenceRng([10]));
+    expect(() => resolver.register({ priority: null as never })).toThrow(RangeError);
+  });
 });

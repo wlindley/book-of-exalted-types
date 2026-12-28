@@ -88,6 +88,20 @@ describe("d20-test opposed resolution end-to-end", () => {
     expect(outcome.succeeded).toBe(true);
   });
 
+  it("rejects runtime null rng in resolveOpposed", async () => {
+    const resolver = new D20TestResolver(sequenceRng([15, 8]));
+    await expect(
+      resolver.resolveOpposed(d20Test(), d20Test(), { rng: null as never }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in resolveOpposed", async () => {
+    const resolver = new D20TestResolver(sequenceRng([15, 8]));
+    await expect(
+      resolver.resolveOpposed(d20Test(), d20Test(), null as never),
+    ).rejects.toThrow(TypeError);
+  });
+
   it("serializes RolledOpposedOutcome cleanly to JSON", async () => {
     const outcome = await new D20TestResolver(sequenceRng([14, 10])).resolveOpposed(
       d20Test({ actorId: "rogue" }).plus(4, "Stealth"),

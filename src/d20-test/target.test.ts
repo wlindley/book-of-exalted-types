@@ -117,6 +117,26 @@ describe("d20-test target resolution end-to-end", () => {
     ).rejects.toThrow(RangeError);
   });
 
+  it("rejects runtime null rng in resolveAgainst", async () => {
+    await expect(
+      new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15, { rng: null as never }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("rejects runtime null evaluator in resolveAgainst", async () => {
+    await expect(
+      new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15, {
+        evaluator: null as never,
+      }),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in resolveAgainst", async () => {
+    await expect(
+      new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), 15, null as never),
+    ).rejects.toThrow(TypeError);
+  });
+
   it("serializes RolledTargetOutcome cleanly to JSON", async () => {
     const outcome = (
       await new D20TestResolver(sequenceRng([12])).resolveAgainst(

@@ -1,5 +1,9 @@
 import { D20, Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import {
+  assertObject,
+  assertSafeInteger,
+  assertSafeIntegerAtLeast,
+} from "../internal/validation.js";
 import type { D20Floor } from "./d20-test.js";
 import {
   appendRollStep,
@@ -16,6 +20,21 @@ import type { D20SelectionPolicy } from "./selection-policy.js";
 import { assertD20Face, assertSlotIndex } from "./validation.js";
 
 export const defaultRandom: RandomGenerator = new SystemRandom();
+
+export function assertOptionalObject(value: unknown, label: string): void {
+  if (value !== undefined) {
+    assertObject(value, label);
+  }
+}
+
+export function resolveRng(
+  rng: RandomGenerator | undefined,
+  fallback: RandomGenerator,
+): RandomGenerator {
+  if (rng === undefined) return fallback;
+  assertObject(rng, "rng");
+  return rng;
+}
 
 export interface RollActionOptions {
   readonly rng?: RandomGenerator;
@@ -122,8 +141,9 @@ export class D20TestResult<TContext = undefined> {
     if (dieOrSource instanceof Die) {
       assertSafeIntegerAtLeast(countOrModifier, 0, "count");
       if (countOrModifier === 0) return this;
+      assertOptionalObject(options, "options");
       const spec = new DiceModifierSpec(countOrModifier, dieOrSource, sign, options?.source);
-      const applied = spec.roll(options?.rng ?? defaultRandom);
+      const applied = spec.roll(resolveRng(options?.rng, defaultRandom));
       return this.#with({ modifiers: [...this.modifiers, applied] });
     }
     assertSafeInteger(countOrModifier, "modifier");
@@ -154,7 +174,8 @@ export class D20TestResult<TContext = undefined> {
 
   rerollDie(slotIndex: number, options?: RollActionOptions): D20TestResult<TContext> {
     assertSlotIndex(slotIndex, this.slots.length);
-    const rng = options?.rng ?? defaultRandom;
+    assertOptionalObject(options, "options");
+    const rng = resolveRng(options?.rng, defaultRandom);
     const step = createRerollD20Step(D20.roll(rng), options?.source);
     const slots = this.slots.map((slot, index) =>
       index === slotIndex ? appendRollStep(slot, step) : slot,
@@ -173,7 +194,8 @@ export class D20TestResult<TContext = undefined> {
   }
 
   rerollAll(options?: RollActionOptions): D20TestResult<TContext> {
-    const rng = options?.rng ?? defaultRandom;
+    assertOptionalObject(options, "options");
+    const rng = resolveRng(options?.rng, defaultRandom);
     const slots = this.slots.map((slot) =>
       appendRollStep(slot, createRerollD20Step(D20.roll(rng), options?.source)),
     );

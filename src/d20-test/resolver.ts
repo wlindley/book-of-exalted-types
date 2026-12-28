@@ -1,7 +1,12 @@
 import type { RandomGenerator } from "../dice/index.js";
-import { assertSafeInteger } from "../internal/validation.js";
+import { assertObject, assertSafeInteger } from "../internal/validation.js";
 import type { D20Test } from "./d20-test.js";
-import { D20TestResult, defaultRandom } from "./d20-test-result.js";
+import {
+  D20TestResult,
+  assertOptionalObject,
+  defaultRandom,
+  resolveRng,
+} from "./d20-test-result.js";
 import type { ContestOutcome } from "./events.js";
 import {
   OpposedTestOutcome,
@@ -52,11 +57,19 @@ type OpposedSideOutcome<TContext> =
   | { readonly rolled: true; readonly result: D20TestResult<TContext> }
   | SkippedSide<TContext>;
 
+function resolveEvaluator(
+  evaluator: TargetOutcomeEvaluator | undefined,
+): TargetOutcomeEvaluator {
+  if (evaluator === undefined) return MEET_OR_BEAT_EVALUATOR;
+  assertObject(evaluator, "evaluator");
+  return evaluator;
+}
+
 function createEntry<TContext>(
   interceptor: D20TestInterceptor<TContext>,
   order: number,
 ): RegisteredEntry<TContext> {
-  const priority = interceptor.priority ?? 0;
+  const priority = interceptor.priority !== undefined ? interceptor.priority : 0;
   assertValidPriority(priority);
   return { interceptor, priority, order };
 }
@@ -89,7 +102,7 @@ export class D20TestResolver<TContext = unknown> {
   #nextOrder = 0;
 
   constructor(rng: RandomGenerator = defaultRandom) {
-    this.#rng = rng;
+    this.#rng = resolveRng(rng, defaultRandom);
   }
 
   register(interceptor: D20TestInterceptor<TContext>): Unsubscribe {
@@ -119,7 +132,8 @@ export class D20TestResolver<TContext = unknown> {
     test: D20Test<TContext>,
     options?: ResolveOptions<TContext>,
   ): Promise<D20TestResult<TContext>> {
-    const rng = options?.rng ?? this.#rng;
+    assertOptionalObject(options, "options");
+    const rng = resolveRng(options?.rng, this.#rng);
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const before = await runBeforeRoll(test, false, interceptors);
     const rolled = rollD20Test(before.test, rng);
@@ -138,8 +152,9 @@ export class D20TestResolver<TContext = unknown> {
     options?: ResolveAgainstOptions<TContext>,
   ): Promise<TargetOutcome<TContext>> {
     assertSafeInteger(target, "target");
-    const rng = options?.rng ?? this.#rng;
-    const evaluator = options?.evaluator ?? MEET_OR_BEAT_EVALUATOR;
+    assertOptionalObject(options, "options");
+    const rng = resolveRng(options?.rng, this.#rng);
+    const evaluator = resolveEvaluator(options?.evaluator);
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const side = await runContestSide(test, interceptors, rng);
     const initial: TargetOutcome<TContext> = side.rolled
@@ -161,7 +176,8 @@ export class D20TestResolver<TContext = unknown> {
     opponent: D20Test<TContext> | D20TestResult<TContext>,
     options?: ResolveOptions<TContext>,
   ): Promise<OpposedOutcome<TContext>> {
-    const rng = options?.rng ?? this.#rng;
+    assertOptionalObject(options, "options");
+    const rng = resolveRng(options?.rng, this.#rng);
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const flags: OpposedOriginFlags = {
       isInitiatorPreRolled: initiator instanceof D20TestResult,

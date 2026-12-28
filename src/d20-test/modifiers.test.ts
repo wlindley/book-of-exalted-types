@@ -150,4 +150,24 @@ describe("d20-test modifiers end-to-end", () => {
       expect(() => new DiceModifierSpec(1, D4, badSign as 1 | -1)).toThrow(RangeError);
     },
   );
+
+  it("rejects runtime null rng in post-roll plus dice modifier", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.plus(1, D4, { rng: null as never })).toThrow(TypeError);
+  });
+
+  it("rejects runtime null rng in post-roll minus dice modifier", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.minus(1, D4, { rng: null as never })).toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in post-roll plus dice modifier", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.plus(1, D4, null as never)).toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in post-roll minus dice modifier", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => base.minus(1, D4, null as never)).toThrow(TypeError);
+  });
 });

@@ -157,4 +157,28 @@ describe("d20-test automatic and post-roll rerolls end-to-end", () => {
       source: "Halfling Luck",
     });
   });
+
+  it("rejects runtime null maxRerolls on RerollFacesRule construction", () => {
+    expect(() => new RerollFacesRule([1], { maxRerolls: null as never })).toThrow(RangeError);
+  });
+
+  it("rejects runtime null rng in post-roll rerollDie", async () => {
+    const result = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => result.rerollDie(0, { rng: null as never })).toThrow(TypeError);
+  });
+
+  it("rejects runtime null rng in post-roll rerollAll", async () => {
+    const result = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => result.rerollAll({ rng: null as never })).toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in post-roll rerollDie", async () => {
+    const result = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => result.rerollDie(0, null as never)).toThrow(TypeError);
+  });
+
+  it("rejects runtime null options in post-roll rerollAll", async () => {
+    const result = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    expect(() => result.rerollAll(null as never)).toThrow(TypeError);
+  });
 });
