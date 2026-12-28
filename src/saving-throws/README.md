@@ -22,6 +22,10 @@ import {
   type SaveFlatBonus,
   type SaveFloorEntry,
   type SavingThrowsInit,
+  type StatBlockSavingThrowSpec,
+  type StatBlockSavingThrowValue,
+  type StatBlockSavingThrowsInit,
+  type StatBlockSavingThrowsMap,
   type VoluntaryFailure,
   type SavingThrow,
   type AbilitySavingThrowContext,
@@ -44,6 +48,7 @@ Immutable, JSON-serializable saving throw configuration for player characters an
 
 - `savingThrows()`: Returns an empty frozen `SavingThrows` instance.
 - `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly SaveProficiencyTarget[]; readonly allSavesProficient?: boolean; readonly abilityBonuses?: readonly SaveAbilityBonus[]; readonly flatBonuses?: readonly SaveFlatBonus[]; readonly advantageSources?: readonly SaveAdvantageEntry[]; readonly disadvantageSources?: readonly SaveAdvantageEntry[]; readonly floors?: readonly SaveFloorEntry[] }`). Throws `RangeError` for duplicate proficiencies or invalid `min`/`value`/`minValue`; omits `0`-value flat bonuses.
+- `SavingThrows.fromStatBlock(init: StatBlockSavingThrowsInit): SavingThrows`: Decomposes a monster/NPC stat block's saving throw bonuses (`StatBlockSavingThrowsInit`: `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly savingThrows: StatBlockSavingThrowsMap; readonly source?: string }`, where `StatBlockSavingThrowsMap` maps `Ability` keys to `StatBlockSavingThrowValue` = `number | StatBlockSavingThrowSpec`, and `StatBlockSavingThrowSpec` is `{ readonly bonus: number; readonly source?: string }`) into boolean proficiency (`pb > 0 && bonus - mod >= pb`) plus any non-zero residual flat bonus (labeled with per-entry `source`, falling back to `init.source`, then `"Stat Block"`). Returns `savingThrows()` for an empty map; throws `RangeError` for non-safe-integer bonuses or safe-integer overflow.
 - `saves.proficiencies: readonly SaveProficiencyTarget[]`: Frozen list of explicitly proficient saves.
 - `saves.allSavesProficient: boolean`: Whether proficiency applies to all saving throws (e.g., Monk Disciplined Survivor).
 - `saves.abilityBonuses: readonly SaveAbilityBonus[]`: Frozen list of `{ scope, ability, min?, source? }` additional ability modifiers dynamically read from `abilities` (e.g., Paladin Aura of Protection).

@@ -1,4 +1,4 @@
-import type { Ability } from "../abilities/index.js";
+import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
 import {
   ALL_SAVES,
@@ -145,6 +145,50 @@ function buildFloorEntry(scope: SaveScope, minValue: number, source?: string): S
   return Object.freeze(source !== undefined ? { scope, minValue, source } : { scope, minValue });
 }
 
+export interface StatBlockSavingThrowSpec {
+  readonly bonus: number;
+  readonly source?: string;
+}
+
+export type StatBlockSavingThrowValue = number | StatBlockSavingThrowSpec;
+
+export type StatBlockSavingThrowsMap = Readonly<
+  Partial<Record<Ability, StatBlockSavingThrowValue>>
+>;
+
+export interface StatBlockSavingThrowsInit {
+  readonly abilities: AbilityScores;
+  readonly proficiencyBonus: ProficiencyBonus;
+  readonly savingThrows: StatBlockSavingThrowsMap;
+  readonly source?: string;
+}
+
+const DEFAULT_STAT_BLOCK_SOURCE = "Stat Block";
+
+function parseStatBlockEntry(rawValue: StatBlockSavingThrowValue): StatBlockSavingThrowSpec {
+  if (typeof rawValue === "number") {
+    assertSafeInteger(rawValue, "bonus");
+    return { bonus: rawValue };
+  }
+  assertSafeInteger(rawValue.bonus, "bonus");
+  return rawValue.source !== undefined
+    ? { bonus: rawValue.bonus, source: rawValue.source }
+    : { bonus: rawValue.bonus };
+}
+
+function decomposeStatBlockBonus(
+  bonus: number,
+  modifier: number,
+  proficiencyBonus: ProficiencyBonus,
+): { readonly proficient: boolean; readonly residual: number } {
+  const delta = BigInt(bonus) - BigInt(modifier);
+  const pb = BigInt(proficiencyBonus.value);
+  const proficient = pb > 0n && delta >= pb;
+  const residual = Number(proficient ? delta - pb : delta);
+  assertSafeInteger(residual, "residual");
+  return { proficient, residual };
+}
+
 export class SavingThrows {
   readonly proficiencies: readonly SaveProficiencyTarget[];
   readonly allSavesProficient: boolean;
@@ -169,6 +213,27 @@ export class SavingThrows {
       (init.floors ?? []).map((e) => buildFloorEntry(e.scope, e.minValue, e.source)),
     );
     Object.freeze(this);
+  }
+
+  static fromStatBlock(init: StatBlockSavingThrowsInit): SavingThrows {
+    const entries = Object.entries(init.savingThrows) as [Ability, StatBlockSavingThrowValue][];
+    if (entries.length === 0) return EMPTY_SAVING_THROWS;
+    const defaultSource = init.source ?? DEFAULT_STAT_BLOCK_SOURCE;
+    const proficiencies: Ability[] = [];
+    const flatBonuses: SaveFlatBonus[] = [];
+    for (const [ability, rawValue] of entries) {
+      const spec = parseStatBlockEntry(rawValue);
+      const { proficient, residual } = decomposeStatBlockBonus(
+        spec.bonus,
+        init.abilities.modifier(ability),
+        init.proficiencyBonus,
+      );
+      if (proficient) proficiencies.push(ability);
+      if (residual !== 0) {
+        flatBonuses.push({ scope: ability, value: residual, source: spec.source ?? defaultSource });
+      }
+    }
+    return new SavingThrows({ proficiencies, flatBonuses });
   }
 
   proficient(target: SaveTarget): boolean {

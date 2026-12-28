@@ -14,6 +14,10 @@ export {
   type SaveFlatBonus,
   type SaveFloorEntry,
   type SavingThrowsInit,
+  type StatBlockSavingThrowSpec,
+  type StatBlockSavingThrowValue,
+  type StatBlockSavingThrowsInit,
+  type StatBlockSavingThrowsMap,
 } from "./saving-throws.js";
 export {
   AbilitySavingThrow,
