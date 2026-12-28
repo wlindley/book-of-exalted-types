@@ -20,6 +20,16 @@ describe("Skill and skill()", () => {
     expect(Object.isFrozen(Skill)).toBe(true);
   });
 
+  it("preserves an exact 18-element tuple type on STANDARD_SKILLS", () => {
+    const first: "acrobatics" = STANDARD_SKILLS[0];
+    const last: "survival" = STANDARD_SKILLS[17];
+    const length: 18 = STANDARD_SKILLS.length;
+
+    expect(first).toBe("acrobatics");
+    expect(last).toBe("survival");
+    expect(length).toBe(18);
+  });
+
   it("normalizes names to match standard constants and creates custom skills", () => {
     expect(skill("  Sleight of Hand \t")).toBe(Skill.SLEIGHT_OF_HAND);
     expect(skill("Animal Handling")).toBe(Skill.ANIMAL_HANDLING);
