@@ -18,7 +18,9 @@ import {
   type SaveScope,
   type SaveAbilityBonus,
   type SaveAbilityBonusOptions,
+  type SaveAdvantageEntry,
   type SaveFlatBonus,
+  type SaveFloorEntry,
   type SavingThrowsInit,
   type VoluntaryFailure,
   type SavingThrow,
@@ -41,16 +43,22 @@ Scope constants and types for configuring saving throws (reusing `Ability` from 
 Immutable, JSON-serializable saving throw configuration for player characters and monsters.
 
 - `savingThrows()`: Returns an empty frozen `SavingThrows` instance.
-- `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly SaveProficiencyTarget[]; readonly allSavesProficient?: boolean; readonly abilityBonuses?: readonly SaveAbilityBonus[]; readonly flatBonuses?: readonly SaveFlatBonus[] }`). Throws `RangeError` for duplicate proficiencies or non-safe-integer `min`/`value`; omits `0`-value flat bonuses.
+- `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly SaveProficiencyTarget[]; readonly allSavesProficient?: boolean; readonly abilityBonuses?: readonly SaveAbilityBonus[]; readonly flatBonuses?: readonly SaveFlatBonus[]; readonly advantageSources?: readonly SaveAdvantageEntry[]; readonly disadvantageSources?: readonly SaveAdvantageEntry[]; readonly floors?: readonly SaveFloorEntry[] }`). Throws `RangeError` for duplicate proficiencies or invalid `min`/`value`/`minValue`; omits `0`-value flat bonuses.
 - `saves.proficiencies: readonly SaveProficiencyTarget[]`: Frozen list of explicitly proficient saves.
 - `saves.allSavesProficient: boolean`: Whether proficiency applies to all saving throws (e.g., Monk Disciplined Survivor).
 - `saves.abilityBonuses: readonly SaveAbilityBonus[]`: Frozen list of `{ scope, ability, min?, source? }` additional ability modifiers dynamically read from `abilities` (e.g., Paladin Aura of Protection).
 - `saves.flatBonuses: readonly SaveFlatBonus[]`: Frozen list of non-zero `{ scope, value, source? }` flat saving throw bonuses and penalties.
+- `saves.advantageSources: readonly SaveAdvantageEntry[]`: Frozen list of `{ scope, source? }` unconditional saving throw advantage sources.
+- `saves.disadvantageSources: readonly SaveAdvantageEntry[]`: Frozen list of `{ scope, source? }` unconditional saving throw disadvantage sources.
+- `saves.floors: readonly SaveFloorEntry[]`: Frozen list of `{ scope, minValue, source? }` minimum d20 roll floors (`1..20`).
 - `saves.proficient(target: SaveTarget): boolean`: Returns `true` if `allSavesProficient` is enabled or `target` is in `proficiencies`.
 - `saves.withProficiency(target: SaveProficiencyScope | readonly SaveProficiencyScope[], proficient?: boolean): SavingThrows`: Grants (`proficient` defaults to `true`) or revokes (`false`) proficiency for one scope or an array of scopes (preserving individual `proficiencies` when `ALL_SAVES` is cleared; empty array or unchanged state returns the same frozen instance). Throws `RangeError` for duplicate scopes in an array.
 - `saves.withAbilityBonus(scope: SaveScope, ability: Ability, options?: SaveAbilityBonusOptions): SavingThrows`: Appends an additional ability modifier for `scope` (`SaveAbilityBonusOptions`: `{ readonly min?: number; readonly source?: string }`; omitted `source` defaults to `ability` on the produced `D20Test` modifier). Throws `RangeError` for non-safe-integer `min`.
 - `saves.plus(scope: SaveScope, value: number, source?: string): SavingThrows`: Appends a flat bonus for `scope` (returns the same frozen instance when `value` is `0`). Throws `RangeError` for non-safe-integer `value`.
 - `saves.minus(scope: SaveScope, value: number, source?: string): SavingThrows`: Appends a negated flat modifier (`-value`) for `scope` (returns the same frozen instance when `value` is `0`). Throws `RangeError` for non-safe-integer `value`.
+- `saves.withAdvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows`: Appends unconditional advantage for one scope or an array of scopes (empty array returns the same frozen instance; throws `RangeError` for duplicate scopes in an array).
+- `saves.withDisadvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows`: Appends unconditional disadvantage for one scope or an array of scopes (empty array returns the same frozen instance; throws `RangeError` for duplicate scopes in an array).
+- `saves.withFloor(scope: SaveScope, minValue: number, source?: string): SavingThrows`: Appends a minimum d20 floor (`1..20`) for `scope`. Throws `RangeError` for non-safe-integer or out-of-range `minValue`.
 
 ### `AbilitySavingThrow` & `SavingThrowProfile`
 Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubject` into `D20Test<SavingThrowContext>` specifications (using `Ability`, `AbilityScoreLookup`, and `ProficiencyBonus` from `book-of-exalted-types/abilities`, and `D20Test` from `book-of-exalted-types/d20-test`).
@@ -61,7 +69,7 @@ Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubj
 - `AbilitySavingThrowContext` / `SavingThrowContext`: Frozen, serializable `D20Test` context `{ readonly kind: "saving-throw"; readonly saveKind: "ability"; readonly ability: Ability; readonly proficient: boolean }`.
 - `SavingThrowSubject`: `{ readonly abilities?: AbilityScoreLookup; readonly proficiencyBonus?: ProficiencyBonus; readonly savingThrows?: SavingThrows }`.
 - `new SavingThrowProfile(subject: SavingThrowSubject)`: Immutable holder implementing `SavingThrowSubject` (defaults `proficiencyBonus` to `0` and `savingThrows` to `savingThrows()`).
-- `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Builds a `D20Test` with ability modifier, proficiency bonus when proficient, matching ability and flat bonuses, and frozen structured context. When the subject lacks the save's ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
+- `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Builds a `D20Test` with ability modifier, proficiency bonus when proficient, matching ability/flat bonuses, advantage/disadvantage sources, d20 floors, and frozen structured context. When the subject lacks the save's ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
 
 ## Examples
 
