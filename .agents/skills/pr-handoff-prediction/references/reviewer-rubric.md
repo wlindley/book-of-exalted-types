@@ -30,7 +30,7 @@ Use when **any** of the following hold:
 In `**Rationale:**`, distinguish whether `Low` reflects a single isolated hunk to double-check or broader test-clarity/design friction.
 
 ### Anti-Hedging Rule
-Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, harmless `+ 0` normalization, or minor `RangeError`/`TypeError` choice on runtime-cast invalid inputs that already fail fast). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
+Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, harmless `+ 0` normalization, or minor `RangeError`/`TypeError` choice on runtime-cast invalid inputs that already fail fast). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
 
 ## Empirical Comment Triggers (Weighted Lens Beyond `AGENTS.md`)
 
@@ -51,16 +51,13 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 6 | 6 | 0 |
-| `Low` (incl. pre-collapse `Medium`) | 7 | 2 | 5 |
+| `High` | 9 | 9 | 0 |
+| `Low` (incl. pre-collapse `Medium`) | 9 | 3 | 6 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #66 | `Medium` | No-comment (`LGTM`) | Over-cautious | Minor `isFrozen` check in JSON test & accurate `HALF`/PB assertion did not draw comments. |
-| #67 | `Medium` | 1 clarifying thread | Hit | Flagged SRD-unspecified passive floor + Disadvantage order; drew exact consistency question on `ability-check.test.ts:1009`. |
-| #68 | `Medium` | No-comment (`LGTM`) | Over-cautious | Omitting duplicate sibling `TypeError` cases & `Ability.INT` override test did not draw comments. |
 | #73 | `High` | No-comment | Hit | Focused `!== undefined` parity fix with mirrored `TypeError` tests merged cleanly with no comments. |
 | #74 | `High` | No-comment | Hit | Focused test-hygiene cleanup (non-default override, sibling `TypeError` symmetry, guarded `isFrozen` split) merged cleanly. |
 | #76 | `High` | No-comment (`LGTM`) | Hit | Focused default-parameter PR mirroring `withDefaultHalfProficiency` merged cleanly. |
@@ -71,3 +68,8 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | #81 | `Medium` | 2 substantive threads | Hit | Exact hunk hit: flagged 5 unrelated PR #79 expected-value tests bundled into PR #81; both threads targeted those tests. |
 | #83 | `High` | No-comment (`LGTM`) | Hit | Mechanical 84-call-site migration to shared `abilityCheckProfile` with explicit `pb` merged cleanly. |
 | #85 | `High` | No-comment | Hit | Tight single-method array widening (`Skill \| readonly Skill[]`) with README parity and single-purpose tests merged cleanly. |
+| #87 | `High` | No-comment (`LGTM`) | Hit | Tight 43-line `normalizeName` fix with symmetric tests and README parity merged cleanly. |
+| #88 | `High` | No-comment (`LGTM`) | Hit | Pure prod refactor extracting `assertObject` (0 test edits) merged cleanly. |
+| #89 | `High` | No-comment (`LGTM`) | Hit | Minimal 3-line pure prod refactor reusing `assertOneOf` merged cleanly. |
+| #90 | `Low` | 1 clarifying thread | Hit | Clarifying question on `dice-pool.ts:82` was caused by mobile diff formatting; predicted `assertSign` module placement did not draw a comment. |
+| #91 | `Low` | No-comment (`LGTM`) | Over-cautious | Benign sibling-class symmetry (`groups = []` matching `DicePool`) and sparse `rolls` `RangeError` vs. `TypeError` did not draw comments. |
