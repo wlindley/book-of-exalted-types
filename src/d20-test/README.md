@@ -53,7 +53,6 @@ import {
   type TargetRollSnapshot,
   type TargetOutcomeEvaluator,
   type TargetOutcome,
-  type OpposedOriginFlags,
   type OpposedOutcome,
   type ContestOutcome,
   type ResolvedOutcome,
