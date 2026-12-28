@@ -38,6 +38,11 @@ export interface SaveFloorEntry {
   readonly source?: string;
 }
 
+export interface DeathSaveCriticalFace {
+  readonly minFace: number;
+  readonly source?: string;
+}
+
 export interface SavingThrowsInit {
   readonly proficiencies?: readonly SaveProficiencyTarget[];
   readonly allSavesProficient?: boolean;
@@ -46,6 +51,7 @@ export interface SavingThrowsInit {
   readonly advantageSources?: readonly SaveAdvantageEntry[];
   readonly disadvantageSources?: readonly SaveAdvantageEntry[];
   readonly floors?: readonly SaveFloorEntry[];
+  readonly deathSaveCriticalFaces?: readonly DeathSaveCriticalFace[];
 }
 
 function normalizeProficiencies(
@@ -146,6 +152,11 @@ function buildFloorEntry(scope: SaveScope, minValue: number, source?: string): S
   return Object.freeze(source !== undefined ? { scope, minValue, source } : { scope, minValue });
 }
 
+function buildCriticalFaceEntry(minFace: number, source?: string): DeathSaveCriticalFace {
+  assertIntegerInRange(minFace, 2, 20, "minFace");
+  return Object.freeze(source !== undefined ? { minFace, source } : { minFace });
+}
+
 export interface StatBlockSavingThrowSpec {
   readonly bonus: number;
   readonly source?: string;
@@ -198,6 +209,7 @@ export class SavingThrows {
   readonly advantageSources: readonly SaveAdvantageEntry[];
   readonly disadvantageSources: readonly SaveAdvantageEntry[];
   readonly floors: readonly SaveFloorEntry[];
+  readonly deathSaveCriticalFaces: readonly DeathSaveCriticalFace[];
 
   constructor(init: SavingThrowsInit = {}) {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
@@ -213,7 +225,18 @@ export class SavingThrows {
     this.floors = Object.freeze(
       (init.floors ?? []).map((e) => buildFloorEntry(e.scope, e.minValue, e.source)),
     );
+    this.deathSaveCriticalFaces = Object.freeze(
+      (init.deathSaveCriticalFaces ?? []).map((e) => buildCriticalFaceEntry(e.minFace, e.source)),
+    );
     Object.freeze(this);
+  }
+
+  get deathSaveCriticalFace(): DeathSaveCriticalFace | undefined {
+    let lowest: DeathSaveCriticalFace | undefined;
+    for (const entry of this.deathSaveCriticalFaces) {
+      if (lowest === undefined || entry.minFace < lowest.minFace) lowest = entry;
+    }
+    return lowest;
   }
 
   static fromStatBlock(init: StatBlockSavingThrowsInit): SavingThrows {
@@ -309,6 +332,15 @@ export class SavingThrows {
     });
   }
 
+  withDeathSaveCriticalFace(minFace: number, source?: string): SavingThrows {
+    return this.#with({
+      deathSaveCriticalFaces: [
+        ...this.deathSaveCriticalFaces,
+        buildCriticalFaceEntry(minFace, source),
+      ],
+    });
+  }
+
   #addFlatBonus(scope: SaveScope, value: number, sign: 1 | -1, source?: string): SavingThrows {
     assertSafeInteger(value, "value");
     if (value === 0) {
@@ -328,6 +360,7 @@ export class SavingThrows {
       advantageSources: this.advantageSources,
       disadvantageSources: this.disadvantageSources,
       floors: this.floors,
+      deathSaveCriticalFaces: this.deathSaveCriticalFaces,
     };
   }
 

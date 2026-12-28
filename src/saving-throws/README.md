@@ -8,18 +8,24 @@ Immutable, serializable D&D 5e (SRD 5.2.1) saving throw proficiencies, prompts, 
 import {
   ALL_SAVES,
   CONCENTRATION_SAVE,
+  DEATH_SAVE,
+  DEATH_SAVE_DC,
   SavingThrows,
   savingThrows,
   AbilitySavingThrow,
   ConcentrationSavingThrow,
+  DeathSavingThrow,
+  DeathSaveEvaluator,
   SavingThrowProfile,
   savingThrow,
   concentrationSavingThrow,
+  deathSavingThrow,
   concentrationSaveDc,
   type SaveProficiencyTarget,
   type SaveProficiencyScope,
   type SaveTarget,
   type SaveScope,
+  type DeathSaveCriticalFace,
   type SaveAbilityBonus,
   type SaveAbilityBonusOptions,
   type SaveAdvantageEntry,
@@ -33,6 +39,7 @@ import {
   type VoluntaryFailure,
   type SavingThrow,
   type AbilitySavingThrowContext,
+  type DeathSavingThrowContext,
   type SavingThrowContext,
   type SavingThrowSubject,
 } from "book-of-exalted-types/saving-throws";
@@ -40,21 +47,22 @@ import {
 
 ## Public Interface
 
-### `ALL_SAVES`, `CONCENTRATION_SAVE`, `SaveTarget`, & `SaveScope`
+### `ALL_SAVES`, `CONCENTRATION_SAVE`, `DEATH_SAVE`, `SaveTarget`, & `SaveScope`
 Scope constants and types for configuring saving throws (reusing `Ability` from `book-of-exalted-types/abilities`).
 
-- `ALL_SAVES`: Scope constant `"all"` applying to all saving throws.
+- `ALL_SAVES`: Scope constant `"all"` applying to all saving throws (all six abilities, Concentration saves, and Death Saving Throws).
 - `CONCENTRATION_SAVE`: Scope constant `"concentration"` targeting Constitution saving throws made to maintain Concentration (without leaking into general Constitution saves).
-- `SaveProficiencyTarget`: `Ability`.
+- `DEATH_SAVE`: Scope constant `"death"` targeting Death Saving Throws.
+- `SaveProficiencyTarget`: `Ability | typeof DEATH_SAVE`.
 - `SaveProficiencyScope`: `SaveProficiencyTarget | typeof ALL_SAVES` (`CONCENTRATION_SAVE` cannot be granted standalone proficiency without Constitution save proficiency).
-- `SaveTarget`: `Ability | typeof CONCENTRATION_SAVE`.
+- `SaveTarget`: `Ability | typeof CONCENTRATION_SAVE | typeof DEATH_SAVE`.
 - `SaveScope`: `SaveTarget | typeof ALL_SAVES`.
 
 ### `SavingThrows` & `savingThrows()`
 Immutable, JSON-serializable saving throw configuration for player characters and monsters.
 
 - `savingThrows()`: Returns an empty frozen `SavingThrows` instance.
-- `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly SaveProficiencyTarget[]; readonly allSavesProficient?: boolean; readonly abilityBonuses?: readonly SaveAbilityBonus[]; readonly flatBonuses?: readonly SaveFlatBonus[]; readonly advantageSources?: readonly SaveAdvantageEntry[]; readonly disadvantageSources?: readonly SaveAdvantageEntry[]; readonly floors?: readonly SaveFloorEntry[] }`). Throws `RangeError` for duplicate proficiencies or invalid `min`/`value`/`minValue`; omits `0`-value flat bonuses.
+- `new SavingThrows(init?: SavingThrowsInit)`: Constructs a deeply frozen `SavingThrows` instance (`SavingThrowsInit`: `{ readonly proficiencies?: readonly SaveProficiencyTarget[]; readonly allSavesProficient?: boolean; readonly abilityBonuses?: readonly SaveAbilityBonus[]; readonly flatBonuses?: readonly SaveFlatBonus[]; readonly advantageSources?: readonly SaveAdvantageEntry[]; readonly disadvantageSources?: readonly SaveAdvantageEntry[]; readonly floors?: readonly SaveFloorEntry[]; readonly deathSaveCriticalFaces?: readonly DeathSaveCriticalFace[] }`). Throws `RangeError` for duplicate proficiencies or invalid `min`/`value`/`minValue`/`minFace`; omits `0`-value flat bonuses.
 - `SavingThrows.fromStatBlock(init: StatBlockSavingThrowsInit): SavingThrows`: Decomposes a monster/NPC stat block's saving throw bonuses (`StatBlockSavingThrowsInit`: `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly savingThrows: StatBlockSavingThrowsMap; readonly source?: string }`, where `StatBlockSavingThrowsMap` maps `Ability` keys to `StatBlockSavingThrowValue` = `number | StatBlockSavingThrowSpec`, and `StatBlockSavingThrowSpec` is `{ readonly bonus: number; readonly source?: string }`) into boolean proficiency (`pb > 0 && bonus - mod >= pb`) plus any non-zero residual flat bonus (labeled with per-entry `source`, falling back to `init.source`, then `"Stat Block"`). Returns `savingThrows()` for an empty map; throws `RangeError` for non-safe-integer bonuses or safe-integer overflow.
 - `saves.proficiencies: readonly SaveProficiencyTarget[]`: Frozen list of explicitly proficient saves.
 - `saves.allSavesProficient: boolean`: Whether proficiency applies to all saving throws (e.g., Monk Disciplined Survivor).
@@ -63,6 +71,8 @@ Immutable, JSON-serializable saving throw configuration for player characters an
 - `saves.advantageSources: readonly SaveAdvantageEntry[]`: Frozen list of `{ scope, source? }` unconditional saving throw advantage sources.
 - `saves.disadvantageSources: readonly SaveAdvantageEntry[]`: Frozen list of `{ scope, source? }` unconditional saving throw disadvantage sources.
 - `saves.floors: readonly SaveFloorEntry[]`: Frozen list of `{ scope, minValue, source? }` minimum d20 roll floors (`1..20`).
+- `saves.deathSaveCriticalFaces: readonly DeathSaveCriticalFace[]`: Frozen list of `{ minFace, source? }` death save critical success thresholds (`2..20`, e.g., Champion Defy Death `18`).
+- `saves.deathSaveCriticalFace: DeathSaveCriticalFace | undefined`: Derived getter returning the first entry with the lowest `minFace`, or `undefined` if none are set.
 - `saves.proficient(target: SaveTarget): boolean`: Returns `true` if `allSavesProficient` is enabled or the effective proficiency target (`Ability.CON` for `CONCENTRATION_SAVE`) is in `proficiencies`.
 - `saves.withProficiency(target: SaveProficiencyScope | readonly SaveProficiencyScope[], proficient?: boolean): SavingThrows`: Grants (`proficient` defaults to `true`) or revokes (`false`) proficiency for one scope or an array of scopes (preserving individual `proficiencies` when `ALL_SAVES` is cleared; empty array or unchanged state returns the same frozen instance). Throws `RangeError` for duplicate scopes in an array.
 - `saves.withAbilityBonus(scope: SaveScope, ability: Ability, options?: SaveAbilityBonusOptions): SavingThrows`: Appends an additional ability modifier for `scope` (`SaveAbilityBonusOptions`: `{ readonly min?: number; readonly source?: string }`; omitted `source` defaults to `ability` on the produced `D20Test` modifier). Throws `RangeError` for non-safe-integer `min`.
@@ -71,19 +81,25 @@ Immutable, JSON-serializable saving throw configuration for player characters an
 - `saves.withAdvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows`: Appends unconditional advantage for one scope or an array of scopes (empty array returns the same frozen instance; throws `RangeError` for duplicate scopes in an array).
 - `saves.withDisadvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows`: Appends unconditional disadvantage for one scope or an array of scopes (empty array returns the same frozen instance; throws `RangeError` for duplicate scopes in an array).
 - `saves.withFloor(scope: SaveScope, minValue: number, source?: string): SavingThrows`: Appends a minimum d20 floor (`1..20`) for `scope`. Throws `RangeError` for non-safe-integer or out-of-range `minValue`.
+- `saves.withDeathSaveCriticalFace(minFace: number, source?: string): SavingThrows`: Appends a death save critical success face threshold (`2..20`, e.g., `18` for Champion Defy Death). Throws `RangeError` for non-safe-integer or out-of-range `minFace`.
 
-### `AbilitySavingThrow`, `ConcentrationSavingThrow`, & `SavingThrowProfile`
-Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubject` into `D20Test<SavingThrowContext>` specifications (using `Ability`, `AbilityScoreLookup`, and `ProficiencyBonus` from `book-of-exalted-types/abilities`, and `D20Test` from `book-of-exalted-types/d20-test`).
+### `AbilitySavingThrow`, `ConcentrationSavingThrow`, `DeathSavingThrow`, `DeathSaveEvaluator`, & `SavingThrowProfile`
+Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubject` into `D20Test<SavingThrowContext>` specifications (using `Ability`, `AbilityScoreLookup`, and `ProficiencyBonus` from `book-of-exalted-types/abilities`, and `D20Test` / `TargetOutcomeEvaluator` from `book-of-exalted-types/d20-test`).
 
+- `DEATH_SAVE_DC`: `10` (standard SRD 5.2.1 Death Saving Throw DC).
+- `new DeathSaveEvaluator(criticalSuccessFace?: number)`: Frozen `TargetOutcomeEvaluator` (`kind: "death-save"`, `criticalSuccessFace` defaulting to `20`, range `2..20`) that fails on `rawD20 === 1`, succeeds on `rawD20 >= criticalSuccessFace`, and meets-or-beats `target` otherwise.
 - `VoluntaryFailure`: `{ readonly source?: string }` representing choosing to fail a save without rolling.
 - `new AbilitySavingThrow(ability: Ability, voluntaryFailure?: VoluntaryFailure)` / `savingThrow(ability: Ability)`: Frozen ability saving throw prompt (`kind: "ability"`, `ability`, optional `voluntaryFailure`) with `.withVoluntaryFailure(source?: string): AbilitySavingThrow` (returns the same frozen instance if unchanged).
 - `new ConcentrationSavingThrow(voluntaryFailure?: VoluntaryFailure)` / `concentrationSavingThrow()`: Frozen Concentration saving throw prompt (`kind: "concentration"`, `ability: Ability.CON`, optional `voluntaryFailure`) with `.withVoluntaryFailure(source?: string): ConcentrationSavingThrow` (returns the same frozen instance if unchanged).
+- `new DeathSavingThrow(voluntaryFailure?: VoluntaryFailure)` / `deathSavingThrow()`: Frozen Death Saving Throw prompt (`kind: "death"`, optional `voluntaryFailure`) with `.withVoluntaryFailure(source?: string): DeathSavingThrow` (returns the same frozen instance if unchanged).
 - `concentrationSaveDc(damage: number): number`: Computes SRD 5.2.1 Concentration save DC `Math.min(30, Math.max(10, Math.floor(damage / 2)))`. Throws `RangeError` if `damage` is not a safe integer `>= 1`.
-- `SavingThrow`: `AbilitySavingThrow | ConcentrationSavingThrow`.
-- `AbilitySavingThrowContext` / `SavingThrowContext`: Frozen, serializable `D20Test` context `{ readonly kind: "saving-throw"; readonly saveKind: "ability"; readonly ability: Ability; readonly isConcentration: boolean; readonly proficient: boolean }`.
+- `SavingThrow`: `AbilitySavingThrow | ConcentrationSavingThrow | DeathSavingThrow`.
+- `AbilitySavingThrowContext`: Frozen, serializable `D20Test` context `{ readonly kind: "saving-throw"; readonly saveKind: "ability"; readonly ability: Ability; readonly isConcentration: boolean; readonly proficient: boolean }`.
+- `DeathSavingThrowContext`: Frozen, serializable `D20Test` context `{ readonly kind: "saving-throw"; readonly saveKind: "death"; readonly proficient: boolean; readonly criticalSuccessFace: number }`.
+- `SavingThrowContext`: `AbilitySavingThrowContext | DeathSavingThrowContext`.
 - `SavingThrowSubject`: `{ readonly abilities?: AbilityScoreLookup; readonly proficiencyBonus?: ProficiencyBonus; readonly savingThrows?: SavingThrows }`.
 - `new SavingThrowProfile(subject: SavingThrowSubject)`: Immutable holder implementing `SavingThrowSubject` (defaults `proficiencyBonus` to `0` and `savingThrows` to `savingThrows()`).
-- `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Builds a `D20Test` with ability modifier, proficiency bonus when proficient, matching ability/flat bonuses, advantage/disadvantage sources, d20 floors, and frozen structured context (Concentration saves inherit `ALL_SAVES`, `Ability.CON`, and `CONCENTRATION_SAVE` modifiers). When the subject lacks the save's ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
+- `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Overloaded to narrow `DeathSavingThrow` to `D20Test<DeathSavingThrowContext>` and `AbilitySavingThrow | ConcentrationSavingThrow` to `D20Test<AbilitySavingThrowContext>`. Builds a `D20Test` with ability modifier (for ability/Concentration saves), proficiency bonus when proficient, matching ability/flat bonuses, advantage/disadvantage sources, d20 floors, and frozen structured context (Concentration saves inherit `ALL_SAVES`, `Ability.CON`, and `CONCENTRATION_SAVE` modifiers). Death Saving Throws never auto-fail for absent ability scores and embed `new DeathSaveEvaluator(criticalSuccessFace)` automatically. When an ability/Concentration save lacks its ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
 
 ## Examples
 
