@@ -12,9 +12,10 @@ import {
 } from "./damage-tag.js";
 import { damageType, type DamageType } from "./damage-type.js";
 import {
-  DamageResult,
+  createDamageResult,
   type DamageComponentResult,
   type DamageReductionResult,
+  type DamageResult,
 } from "./damage-result.js";
 
 export interface DamageComponent {
@@ -148,7 +149,7 @@ export class DamagePool {
     const reductions: DamageReductionResult[] = this.reductions.map((reduction) => ({
       roll: reduction.pool.roll(rng),
     }));
-    return new DamageResult(components, reductions);
+    return createDamageResult(components, reductions);
   }
 }
 
