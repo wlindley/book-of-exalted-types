@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { D4, D6, D8, dice } from "../dice/index.js";
+import { D4, D6, D8, RollResult, dice } from "../dice/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
-import { DamageResult, damage, damageTag, damageType } from "./index.js";
+import { DamageResult, damage, damageTag, damageType, type DamageTag, type DamageType } from "./index.js";
 
 describe("DamageResult", () => {
   it("returns zero totals and empty collections for an empty damage roll", () => {
@@ -235,5 +235,94 @@ describe("DamageResult", () => {
       ],
       reductions: [{ roll: { groups: [], modifiers: [2] } }],
     });
+  });
+
+  it("defaults components and reductions to empty arrays when constructed with no arguments", () => {
+    const empty = new DamageResult();
+
+    expect(empty.components).toEqual([]);
+    expect(empty.reductions).toEqual([]);
+    expect(empty.total).toBe(0);
+  });
+
+  it("normalizes damage type and deduplicates normalized tags on direct DamageResult construction", () => {
+    const result = new DamageResult([
+      {
+        type: "  Fire  " as DamageType,
+        tags: ["  Weapon  " as DamageTag, "weapon", "Sneak   Attack" as DamageTag],
+        roll: new RollResult([{ die: D6, rolls: [4], sign: 1 }]),
+      },
+    ]);
+
+    expect(result.components[0]?.type).toBe("fire");
+    expect(result.components[0]?.tags).toEqual(["weapon", "sneak attack"]);
+    expect(result.totalOf("fire")).toBe(4);
+  });
+
+  it.each([null, "not-an-array", new Set()])(
+    "rejects non-array components %j on direct DamageResult construction",
+    (badComponents) => {
+      expect(() => new DamageResult(badComponents as never)).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse components array on direct DamageResult construction", () => {
+    expect(() => new DamageResult(new Array(1))).toThrow(TypeError);
+  });
+
+  it.each([null, 42, []])(
+    "rejects non-object component %j on direct DamageResult construction",
+    (badComponent) => {
+      expect(() => new DamageResult([badComponent as never])).toThrow(TypeError);
+    },
+  );
+
+  it("rejects non-RollResult component roll on direct DamageResult construction", () => {
+    expect(
+      () => new DamageResult([{ type: "fire", tags: [], roll: {} as never }]),
+    ).toThrow(TypeError);
+  });
+
+  it("rejects blank component type on direct DamageResult construction", () => {
+    expect(
+      () => new DamageResult([{ type: "   " as DamageType, tags: [], roll: new RollResult() }]),
+    ).toThrow(RangeError);
+  });
+
+  it.each([null, "weapon", new Set(["weapon"])])(
+    "rejects non-array tags %j on direct DamageResult construction",
+    (badTags) => {
+      expect(
+        () => new DamageResult([{ type: "fire", tags: badTags as never, roll: new RollResult() }]),
+      ).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse tags array on direct DamageResult construction", () => {
+    expect(
+      () => new DamageResult([{ type: "fire", tags: new Array(1), roll: new RollResult() }]),
+    ).toThrow(TypeError);
+  });
+
+  it.each([null, "not-an-array", new Set()])(
+    "rejects non-array reductions %j on direct DamageResult construction",
+    (badReductions) => {
+      expect(() => new DamageResult([], badReductions as never)).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse reductions array on direct DamageResult construction", () => {
+    expect(() => new DamageResult([], new Array(1))).toThrow(TypeError);
+  });
+
+  it.each([null, 42, []])(
+    "rejects non-object reduction %j on direct DamageResult construction",
+    (badReduction) => {
+      expect(() => new DamageResult([], [badReduction as never])).toThrow(TypeError);
+    },
+  );
+
+  it("rejects non-RollResult reduction roll on direct DamageResult construction", () => {
+    expect(() => new DamageResult([], [{ roll: {} as never }])).toThrow(TypeError);
   });
 });
