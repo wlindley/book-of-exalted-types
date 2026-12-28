@@ -16,10 +16,13 @@ import {
   ConcentrationSavingThrow,
   DeathSavingThrow,
   DeathSaveEvaluator,
+  DeathSaveStatus,
+  DeathSaves,
   SavingThrowProfile,
   savingThrow,
   concentrationSavingThrow,
   deathSavingThrow,
+  deathSaves,
   concentrationSaveDc,
   type SaveProficiencyTarget,
   type SaveProficiencyScope,
@@ -42,6 +45,7 @@ import {
   type DeathSavingThrowContext,
   type SavingThrowContext,
   type SavingThrowSubject,
+  type DeathSavesInit,
 } from "book-of-exalted-types/saving-throws";
 ```
 
@@ -100,6 +104,15 @@ Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubj
 - `SavingThrowSubject`: `{ readonly abilities?: AbilityScoreLookup; readonly proficiencyBonus?: ProficiencyBonus; readonly savingThrows?: SavingThrows }`.
 - `new SavingThrowProfile(subject: SavingThrowSubject)`: Immutable holder implementing `SavingThrowSubject` (defaults `proficiencyBonus` to `0` and `savingThrows` to `savingThrows()`).
 - `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Overloaded to narrow `DeathSavingThrow` to `D20Test<DeathSavingThrowContext>` and `AbilitySavingThrow | ConcentrationSavingThrow` to `D20Test<AbilitySavingThrowContext>`. Builds a `D20Test` with ability modifier (for ability/Concentration saves), proficiency bonus when proficient, matching ability/flat bonuses, advantage/disadvantage sources, d20 floors, and frozen structured context (Concentration saves inherit `ALL_SAVES`, `Ability.CON`, and `CONCENTRATION_SAVE` modifiers). Death Saving Throws never auto-fail for absent ability scores and embed `new DeathSaveEvaluator(criticalSuccessFace)` automatically. When an ability/Concentration save lacks its ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
+
+### `DeathSaves`
+Immutable, JSON-serializable Death Saving Throw state tracker.
+
+- `DeathSaveStatus`: Closed string enum with `DYING` (`"dying"`), `STABLE` (`"stable"`), and `DEAD` (`"dead"`).
+- `deathSaves()`: Returns the shared empty frozen `DeathSaves` instance (`status: DYING`, `successes: 0`, `failures: 0`).
+- `new DeathSaves(init?: DeathSavesInit)`: Constructs a frozen `DeathSaves` (`DeathSavesInit`: `{ readonly status?: DeathSaveStatus; readonly successes?: number; readonly failures?: number }`; defaults `failures` to `3` when `status === DEAD`). Enforces SRD 5.2.1 invariants (`DYING`: `0..2`/`0..2`, `STABLE`: `0`/`0`, `DEAD`: `0..2`/`3`), throwing `RangeError` otherwise.
+- `tracker.stabilize(): DeathSaves`: Transitions `DYING` to `STABLE` (`0/0`), returns the same frozen instance if already `STABLE`, and throws `RangeError` if `DEAD`.
+- `tracker.reset(): DeathSaves`: Returns `deathSaves()` (`DYING` `0/0`), or the same frozen instance if already reset.
 
 ## Examples
 

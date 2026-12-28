@@ -40,3 +40,9 @@ export {
   type SavingThrowSubject,
   type VoluntaryFailure,
 } from "./saving-throw.js";
+export {
+  DeathSaveStatus,
+  DeathSaves,
+  deathSaves,
+  type DeathSavesInit,
+} from "./death-saves.js";
