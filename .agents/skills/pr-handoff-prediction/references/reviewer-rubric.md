@@ -51,20 +51,13 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 24 | 22 | 2 |
+| `High` | 31 | 29 | 2 |
 | `Low` (incl. pre-collapse `Medium`) | 12 | 6 | 6 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #97 | `High` | No-comment (`LGTM`) | Hit | Focused `kind` discriminants across `d20-test` with `README.md` parity and properly ordered JSON tests merged cleanly. |
-| #98 | `Low` | No-comment (`LGTM`) | Over-cautious | Grouping simple exported policy property/behavior checks did not draw comments. |
-| #99 | `High` | No-comment (`LGTM`) | Hit | Optional init fields and symmetric `it.each` tests merged cleanly. |
-| #102 | `High` | No-comment (`LGTM`) | Hit | Small single-class `DamageResult` private constructor PR merged cleanly. |
-| #103 | `High` | No-comment (`LGTM`) | Hit | Small single-class `RollResult` private constructor PR merged cleanly. |
-| #104 | `High` | No-comment (`LGTM`) | Hit | Small `D20TestResult` private constructor + unexport `D20TestResultInit` PR merged cleanly. |
-| #105 | `High` | No-comment (`LGTM`) | Hit | Small `D20RollStep`/`D20RollSlot`/`AppliedModifier` private constructors PR merged cleanly. |
 | #106 | `High` | No-comment (`LGTM`) | Hit | Small outcome subclass private constructors + unexport `OpposedOriginFlags` PR merged cleanly. |
 | #107 | `High` | No-comment (`LGTM`) | Hit | Small lifecycle event private constructors PR merged cleanly. |
 | #108 | `High` | No-comment (`LGTM`, later dropped) | Hit | Approved on review (`LGTM`); later closed when policy shifted to drop TS-enforced runtime checks. |
@@ -73,3 +66,10 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | #111 | `High` | No-comment (`LGTM`) | Hit | Tight single-concern test cleanup replacing `if (outcome.rolled)` guards merged cleanly. |
 | #112 | `Low` | No-comment (`LGTM`) | Over-cautious | Checking representative indices (`0`, `17`) and `length` on `STANDARD_SKILLS` tuple instead of full 18-element `toEqualTypeOf` did not draw a comment. |
 | #113 | `High` | No-comment (`LGTM`) | Hit | Small pure prod refactor switching `EvaluatedCheck` to a single `bigint` source of truth merged cleanly. |
+| #120 | `High` | No-comment (`LGTM`) | Hit | Minimal `abilities` cleanup dropping `assertAbility` and type-cast tests merged cleanly. |
+| #121 | `High` | No-comment (`LGTM`) | Hit | Focused `dice` cleanup dropping JS-defensive guards and type-cast tests merged cleanly. |
+| #122 | `High` | No-comment (`LGTM`) | Hit | Focused `damage` cleanup dropping JS-defensive guards and type-cast tests merged cleanly. |
+| #123 | `High` | No-comment (`LGTM`) | Hit | Focused `d20-test` cleanup dropping array guards and dead `assertArray` merged cleanly. |
+| #124 | `High` | No-comment (`LGTM`) | Hit | Focused `skills` ability-check cleanup dropping JS-defensive guards merged cleanly. |
+| #125 | `High` | No-comment (`LGTM`) | Hit | Focused `skills` core cleanup dropping enum/object guards and dead internal helpers merged cleanly. |
+| #126 | `High` | No-comment (`LGTM`) | Hit | Minimal `normalizeName` cleanup dropping `typeof` string guard and non-string cast tests merged cleanly. |
