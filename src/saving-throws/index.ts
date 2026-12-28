@@ -18,4 +18,5 @@ export {
   type SavingThrow,
   type SavingThrowContext,
   type SavingThrowSubject,
+  type VoluntaryFailure,
 } from "./saving-throw.js";

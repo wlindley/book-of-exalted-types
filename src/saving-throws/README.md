@@ -17,6 +17,7 @@ import {
   type SaveTarget,
   type SaveScope,
   type SavingThrowsInit,
+  type VoluntaryFailure,
   type SavingThrow,
   type AbilitySavingThrowContext,
   type SavingThrowContext,
@@ -46,12 +47,13 @@ Immutable, JSON-serializable saving throw proficiency configuration for player c
 ### `AbilitySavingThrow` & `SavingThrowProfile`
 Reusable, serializable saving throw prompts evaluated against a `SavingThrowSubject` into `D20Test<SavingThrowContext>` specifications (using `Ability`, `AbilityScoreLookup`, and `ProficiencyBonus` from `book-of-exalted-types/abilities`, and `D20Test` from `book-of-exalted-types/d20-test`).
 
-- `new AbilitySavingThrow(ability: Ability)` / `savingThrow(ability: Ability)`: Frozen ability saving throw prompt (`kind: "ability"`, `ability`).
+- `VoluntaryFailure`: `{ readonly source?: string }` representing choosing to fail a save without rolling.
+- `new AbilitySavingThrow(ability: Ability, voluntaryFailure?: VoluntaryFailure)` / `savingThrow(ability: Ability)`: Frozen ability saving throw prompt (`kind: "ability"`, `ability`, optional `voluntaryFailure`) with `.withVoluntaryFailure(source?: string): AbilitySavingThrow` (returns the same frozen instance if unchanged).
 - `SavingThrow`: `AbilitySavingThrow`.
 - `AbilitySavingThrowContext` / `SavingThrowContext`: Frozen, serializable `D20Test` context `{ readonly kind: "saving-throw"; readonly saveKind: "ability"; readonly ability: Ability; readonly proficient: boolean }`.
 - `SavingThrowSubject`: `{ readonly abilities?: AbilityScoreLookup; readonly proficiencyBonus?: ProficiencyBonus; readonly savingThrows?: SavingThrows }`.
 - `new SavingThrowProfile(subject: SavingThrowSubject)`: Immutable holder implementing `SavingThrowSubject` (defaults `proficiencyBonus` to `0` and `savingThrows` to `savingThrows()`).
-- `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Builds a `D20Test` with ability modifier, proficiency bonus when proficient, and frozen structured context. When the subject lacks the save's ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`).
+- `profile.d20Test(save: SavingThrow): D20Test<SavingThrowContext>`: Builds a `D20Test` with ability modifier, proficiency bonus when proficient, and frozen structured context. When the subject lacks the save's ability score, returns a bare `D20Test` with `forcedOutcome` set to fail (`"No <ability> score"`), taking precedence over voluntary failure. When `voluntaryFailure` is set, sets `forcedOutcome` to fail (`voluntaryFailure.source ?? "Chose to fail"`).
 
 ## Examples
 
@@ -83,6 +85,11 @@ const monk = new SavingThrowProfile({
 
 const wisSave = monk.d20Test(savingThrow(Ability.WIS));
 const outcome = await resolver.resolveAgainst(wisSave, 15);
+
+const willingFail = monk.d20Test(
+  savingThrow(Ability.CHA).withVoluntaryFailure("Willing target of Teleport"),
+);
+const failOutcome = await resolver.resolveAgainst(willingFail, 15);
 
 const sentientSword = new SavingThrowProfile({
   abilities: new PartialAbilityScores({
