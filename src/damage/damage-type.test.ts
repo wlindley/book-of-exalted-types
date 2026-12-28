@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  DamageType,
   STANDARD_DAMAGE_TYPES,
   damageType,
-  type DamageType,
+  isStandardDamageType,
+  type StandardDamageType,
 } from "./index.js";
 
 describe("DamageType and damageType()", () => {
@@ -24,8 +26,48 @@ describe("DamageType and damageType()", () => {
     ]);
   });
 
+  it("exposes frozen DamageType constants matching STANDARD_DAMAGE_TYPES", () => {
+    expect(Object.isFrozen(DamageType)).toBe(true);
+    expect(Object.values(DamageType)).toEqual(STANDARD_DAMAGE_TYPES);
+    expect(DamageType.FIRE).toBe("fire");
+    expect(DamageType.BLUDGEONING).toBe("bludgeoning");
+  });
+
+  it("preserves an exact 13-element tuple type on STANDARD_DAMAGE_TYPES", () => {
+    expectTypeOf(STANDARD_DAMAGE_TYPES).toEqualTypeOf<
+      readonly [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder",
+      ]
+    >();
+  });
+
   it("freezes STANDARD_DAMAGE_TYPES", () => {
     expect(Object.isFrozen(STANDARD_DAMAGE_TYPES)).toBe(true);
+  });
+
+  it("distinguishes standard and custom damage types with isStandardDamageType", () => {
+    const standard: DamageType = damageType("Fire");
+    const custom: DamageType = damageType("hellfire");
+
+    expect(isStandardDamageType(DamageType.FIRE)).toBe(true);
+    expect(isStandardDamageType(standard)).toBe(true);
+    expect(isStandardDamageType(custom)).toBe(false);
+    expect(isStandardDamageType(damageType("toString"))).toBe(false);
+    if (isStandardDamageType(standard)) {
+      expectTypeOf(standard).toEqualTypeOf<StandardDamageType>();
+    }
   });
 
   it("creates a custom damage type", () => {

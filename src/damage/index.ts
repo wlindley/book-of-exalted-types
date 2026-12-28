@@ -1,15 +1,17 @@
 export {
+  DamageType,
   STANDARD_DAMAGE_TYPES,
   damageType,
+  isStandardDamageType,
   type CustomDamageType,
-  type DamageType,
   type StandardDamageType,
 } from "./damage-type.js";
 export {
+  DamageTag,
   STANDARD_DAMAGE_TAGS,
   damageTag,
+  isStandardDamageTag,
   type CustomDamageTag,
-  type DamageTag,
   type StandardDamageTag,
 } from "./damage-tag.js";
 export {
