@@ -9,6 +9,7 @@ import {
   SINGLE_D20_POLICY,
   type D20SelectionPolicy,
 } from "./selection-policy.js";
+import type { TargetOutcomeEvaluator } from "./target-outcome.js";
 import { assertD20Face } from "./validation.js";
 
 export interface AdvantageSource {
@@ -36,6 +37,7 @@ export interface D20TestInit<TContext = undefined> {
   readonly rerollRules?: readonly D20RerollRule[];
   readonly fixedD20?: FixedD20;
   readonly forcedOutcome?: OutcomeOverride;
+  readonly evaluator?: TargetOutcomeEvaluator;
 }
 
 function freezeEntries<T>(
@@ -96,6 +98,7 @@ export class D20Test<TContext = undefined> {
   readonly rerollRules: readonly D20RerollRule[];
   readonly fixedD20: FixedD20 | undefined;
   readonly forcedOutcome: OutcomeOverride | undefined;
+  readonly evaluator: TargetOutcomeEvaluator | undefined;
 
   constructor(init: D20TestInit<TContext>) {
     if (init.customSelectionPolicy !== undefined) {
@@ -113,6 +116,7 @@ export class D20Test<TContext = undefined> {
       init.forcedOutcome !== undefined
         ? createOutcomeOverride(init.forcedOutcome.succeeded, init.forcedOutcome.source)
         : undefined;
+    this.evaluator = init.evaluator;
     Object.freeze(this);
   }
 
@@ -152,6 +156,7 @@ export class D20Test<TContext = undefined> {
         : {}),
       ...(this.fixedD20 !== undefined ? { fixedD20: this.fixedD20 } : {}),
       ...(this.forcedOutcome !== undefined ? { forcedOutcome: this.forcedOutcome } : {}),
+      ...(this.evaluator !== undefined ? { evaluator: this.evaluator } : {}),
     };
   }
 
@@ -223,6 +228,10 @@ export class D20Test<TContext = undefined> {
 
   withForcedOutcome(succeeded: boolean, source?: string): D20Test<TContext> {
     return this.#with({ forcedOutcome: createOutcomeOverride(succeeded, source) });
+  }
+
+  withEvaluator(evaluator: TargetOutcomeEvaluator): D20Test<TContext> {
+    return this.#with({ evaluator });
   }
 
   withContext<U>(context: U): D20Test<U> {

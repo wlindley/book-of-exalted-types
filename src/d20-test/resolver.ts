@@ -142,9 +142,9 @@ export class D20TestResolver<TContext = unknown> {
   ): Promise<TargetOutcome<TContext>> {
     assertSafeInteger(target, "target");
     const rng = options?.rng ?? this.#rng;
-    const evaluator = options?.evaluator ?? MEET_OR_BEAT_EVALUATOR;
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const side = await runContestSide(test, interceptors, rng);
+    const evaluator = options?.evaluator ?? side.test.evaluator ?? MEET_OR_BEAT_EVALUATOR;
     const initial: TargetOutcome<TContext> = side.rolled
       ? createRolledTargetOutcome(side.test, target, side.result, evaluator)
       : createSkippedTargetOutcome(side.test, target, side.forced, evaluator);
