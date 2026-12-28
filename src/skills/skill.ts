@@ -31,7 +31,26 @@ export type CustomSkill = string & { readonly [skillBrand]: "Skill" };
 
 export type Skill = StandardSkill | CustomSkill;
 
-export const STANDARD_SKILLS: readonly StandardSkill[] = Object.freeze(Object.values(Skill));
+export const STANDARD_SKILLS = Object.freeze([
+  Skill.ACROBATICS,
+  Skill.ANIMAL_HANDLING,
+  Skill.ARCANA,
+  Skill.ATHLETICS,
+  Skill.DECEPTION,
+  Skill.HISTORY,
+  Skill.INSIGHT,
+  Skill.INTIMIDATION,
+  Skill.INVESTIGATION,
+  Skill.MEDICINE,
+  Skill.NATURE,
+  Skill.PERCEPTION,
+  Skill.PERFORMANCE,
+  Skill.PERSUASION,
+  Skill.RELIGION,
+  Skill.SLEIGHT_OF_HAND,
+  Skill.STEALTH,
+  Skill.SURVIVAL,
+] as const);
 
 const STANDARD_SKILL_ABILITIES: Readonly<Record<StandardSkill, Ability>> = Object.freeze({
   [Skill.ATHLETICS]: Ability.STR,
