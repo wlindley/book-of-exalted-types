@@ -13,7 +13,7 @@ export type ResolvedOutcome<TContext = unknown> =
   | D20TestResult<TContext>
   | ContestOutcome<TContext>;
 
-let createShortCircuitDecision!: (
+export let createShortCircuitDecision!: (
   succeeded: boolean,
   source?: string,
 ) => ShortCircuitDecision;

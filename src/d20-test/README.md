@@ -75,8 +75,8 @@ import {
 Immutable, JSON-serializable D20 Test specification.
 
 - `d20Test()` / `d20Test(context)`: Creates an immutable `D20Test` with optional caller-defined `context`.
-- `new D20Test(init: D20TestInit<TContext>)`: Directly constructs a deeply frozen, validated `D20Test` (`context` is required; collection fields default to `[]` and `customSelectionPolicy`/`fixedD20` default to `undefined`).
-- **Properties**: `context`, `modifiers` (`readonly ModifierSpec[]` — `FlatModifierSpec` / `DiceModifierSpec`), `advantageSources` (`readonly AdvantageSource[]`), `disadvantageSources` (`readonly AdvantageSource[]`), `hasAdvantage`, `hasDisadvantage`, `customSelectionPolicy`, `selectionPolicy`, `floors` (`readonly D20Floor[]`), `floor` (highest `D20Floor`), `rerollRules` (`readonly D20RerollRule[]`), `fixedD20` (`FixedD20 | undefined`).
+- `new D20Test(init: D20TestInit<TContext>)`: Directly constructs a deeply frozen, validated `D20Test` (`context` is required; collection fields default to `[]` and `customSelectionPolicy`/`fixedD20`/`forcedOutcome` default to `undefined`).
+- **Properties**: `context`, `modifiers` (`readonly ModifierSpec[]` — `FlatModifierSpec` / `DiceModifierSpec`), `advantageSources` (`readonly AdvantageSource[]`), `disadvantageSources` (`readonly AdvantageSource[]`), `hasAdvantage`, `hasDisadvantage`, `customSelectionPolicy`, `selectionPolicy`, `floors` (`readonly D20Floor[]`), `floor` (highest `D20Floor`), `rerollRules` (`readonly D20RerollRule[]`), `fixedD20` (`FixedD20 | undefined`), `forcedOutcome` (`OutcomeOverride | undefined`).
 - `test.plus(modifier, source?)` / `test.minus(modifier, source?)`: Adds or subtracts a flat integer modifier with an optional `source` label (`0` is a no-op; non-safe-integer throws `RangeError`).
 - `test.plus(count, die, source?)` / `test.minus(count, die, source?)`: Adds or subtracts bonus/penalty dice with an optional `source` label (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
 - `test.withAdvantage(source?)` / `test.withAdvantage(count, source?)`: Adds an advantage source (default `count = 2`, `count >= 2`, max-wins per side).
@@ -85,6 +85,7 @@ Immutable, JSON-serializable D20 Test specification.
 - `test.withFloor(minValue, source?)`: Sets a minimum d20 floor (`1–20`, e.g., Reliable Talent `10`); multiple floors resolve to the highest `minValue`.
 - `test.withRerollRule(rule)`: Registers an automatic pre-roll `D20RerollRule` (e.g., `new RerollFacesRule([1], { maxRerolls: 1, source: "Halfling Luck" })` with `kind: "reroll-faces"`, prioritizing the selected slot when multiple slots match).
 - `test.withFixedD20(value, source?)`: Sets a predetermined d20 face (`1–20`, e.g., Portent), bypassing d20 RNG and automatic reroll rules.
+- `test.withForcedOutcome(succeeded, source?)`: Sets a pre-roll short-circuit `OutcomeOverride` that skips rolling in `resolveAgainst` and `resolveOpposed` (after `beforeRoll`, unless a `beforeRoll` interceptor short-circuits first) and throws `TypeError` in standalone `resolve`.
 - `test.withContext(nextContext)`: Returns a new `D20Test` with updated context metadata.
 
 ### Modifiers (`ModifierSpec` & `AppliedModifier`)

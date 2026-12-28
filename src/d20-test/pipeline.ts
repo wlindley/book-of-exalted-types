@@ -7,6 +7,7 @@ import {
   createContestBeforeRollEvent,
   createResolvedEvent,
   createRolledAfterRollEvent,
+  createShortCircuitDecision,
   createSkippedAfterRollEvent,
   createStandaloneBeforeRollEvent,
   type AfterEvaluateEvent,
@@ -119,10 +120,18 @@ export async function runContestSide<TContext>(
   rng: RandomGenerator,
 ): Promise<SideResolution<TContext>> {
   const before = await runBeforeRoll(test, true, interceptors);
+  const forced =
+    before.forced ??
+    (before.test.forcedOutcome !== undefined
+      ? createShortCircuitDecision(
+          before.test.forcedOutcome.succeeded,
+          before.test.forcedOutcome.source,
+        )
+      : undefined);
   const initial: SideResolution<TContext> =
-    before.forced === undefined
+    forced === undefined
       ? { rolled: true, test: before.test, result: rollD20Test(before.test, rng) }
-      : { rolled: false, test: before.test, forced: before.forced };
+      : { rolled: false, test: before.test, forced };
   return runAfterRoll(initial, interceptors, rng);
 }
 
