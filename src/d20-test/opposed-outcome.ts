@@ -12,6 +12,7 @@ export interface OpposedOriginFlags {
 }
 
 export abstract class OpposedTestOutcome<TContext = undefined> extends D20TestOutcome {
+  readonly kind = "opposed" as const;
   readonly isInitiatorPreRolled: boolean;
   readonly isOpponentPreRolled: boolean;
 

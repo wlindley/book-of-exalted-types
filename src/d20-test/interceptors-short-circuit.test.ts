@@ -88,9 +88,10 @@ describe("d20-test target short-circuit lifecycle end-to-end", () => {
     );
 
     expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      kind: "target",
       rolled: false,
       target: 15,
-      evaluator: {},
+      evaluator: { kind: "meet-or-beat" },
       forced: { succeeded: false, source: "Blinded" },
       test: {
         context: { actorId: "guard" },

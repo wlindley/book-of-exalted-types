@@ -1,4 +1,5 @@
 export interface D20SelectionPolicy {
+  readonly kind?: string;
   readonly dieCount: number;
   selectSlot(values: readonly number[]): number;
 }
@@ -20,6 +21,7 @@ function findExtremeSlot(
 }
 
 export class SingleDiePolicy implements D20SelectionPolicy {
+  readonly kind = "single" as const;
   readonly dieCount = 1;
 
   constructor() {
@@ -32,6 +34,7 @@ export class SingleDiePolicy implements D20SelectionPolicy {
 }
 
 export class HighestDiePolicy implements D20SelectionPolicy {
+  readonly kind = "highest" as const;
   readonly dieCount: number;
 
   constructor(dieCount: number) {
@@ -45,6 +48,7 @@ export class HighestDiePolicy implements D20SelectionPolicy {
 }
 
 export class LowestDiePolicy implements D20SelectionPolicy {
+  readonly kind = "lowest" as const;
   readonly dieCount: number;
 
   constructor(dieCount: number) {

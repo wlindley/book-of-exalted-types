@@ -12,10 +12,13 @@ export interface TargetRollSnapshot {
 }
 
 export interface TargetOutcomeEvaluator {
+  readonly kind?: string;
   evaluate(roll: TargetRollSnapshot, target: number): boolean;
 }
 
 export class MeetOrBeatEvaluator implements TargetOutcomeEvaluator {
+  readonly kind = "meet-or-beat" as const;
+
   constructor() {
     Object.freeze(this);
   }
@@ -28,6 +31,7 @@ export class MeetOrBeatEvaluator implements TargetOutcomeEvaluator {
 export const MEET_OR_BEAT_EVALUATOR = new MeetOrBeatEvaluator();
 
 export abstract class TargetTestOutcome<TContext = undefined> extends D20TestOutcome {
+  readonly kind = "target" as const;
   readonly test: D20Test<TContext>;
   readonly target: number;
   readonly evaluator: TargetOutcomeEvaluator;

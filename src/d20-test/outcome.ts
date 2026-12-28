@@ -11,6 +11,7 @@ export function createOutcomeOverride(
 }
 
 export abstract class D20TestOutcome {
+  abstract readonly kind: string;
   abstract readonly rolled: boolean;
   abstract readonly naturalSucceeded: boolean;
   readonly override: OutcomeOverride | undefined;

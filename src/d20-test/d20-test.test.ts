@@ -42,8 +42,8 @@ describe("d20-test core end-to-end", () => {
     expect(test.modifiers[0]).toBeInstanceOf(FlatModifierSpec);
     expect(test.modifiers[1]).toBeInstanceOf(DiceModifierSpec);
     expect(JSON.parse(JSON.stringify(test)).modifiers).toEqual([
-      { value: 4, source: "Dexterity" },
-      { count: 1, die: { sides: 4 }, sign: 1, source: "Guidance" },
+      { kind: "flat", value: 4, source: "Dexterity" },
+      { kind: "dice", count: 1, die: { sides: 4 }, sign: 1, source: "Guidance" },
     ]);
   });
 
@@ -112,11 +112,11 @@ describe("d20-test core end-to-end", () => {
 
     expect(JSON.parse(JSON.stringify(test))).toEqual({
       context: { actorId: "a1" },
-      modifiers: [{ value: 4, source: "Dexterity" }],
+      modifiers: [{ kind: "flat", value: 4, source: "Dexterity" }],
       advantageSources: [{ count: 3, source: "Elven Accuracy" }],
       disadvantageSources: [{ count: 2, source: "Poisoned" }],
       floors: [{ minValue: 10, source: "Reliable Talent" }],
-      rerollRules: [{ faces: [1], maxRerolls: 1, source: "Halfling Luck" }],
+      rerollRules: [{ kind: "reroll-faces", faces: [1], maxRerolls: 1, source: "Halfling Luck" }],
       fixedD20: { value: 18, source: "Portent" },
     });
   });
@@ -134,17 +134,17 @@ describe("d20-test core end-to-end", () => {
       slots: [
         {
           steps: [
-            { value: 7 },
-            { value: 12, source: "Heroic Inspiration" },
-            { value: 18, source: "Portent" },
+            { kind: "initial", value: 7 },
+            { kind: "reroll", value: 12, source: "Heroic Inspiration" },
+            { kind: "replaced", value: 18, source: "Portent" },
           ],
         },
       ],
-      selectionPolicy: { dieCount: 1 },
+      selectionPolicy: { kind: "single", dieCount: 1 },
       floor: { minValue: 10, source: "Reliable Talent" },
       modifiers: [
-        { value: 4, source: "Dexterity" },
-        { die: { sides: 4 }, rolls: [3], sign: 1, source: "Guidance" },
+        { kind: "flat", value: 4, source: "Dexterity" },
+        { kind: "dice", die: { sides: 4 }, rolls: [3], sign: 1, source: "Guidance" },
       ],
       context: { actorId: "a1" },
     });
