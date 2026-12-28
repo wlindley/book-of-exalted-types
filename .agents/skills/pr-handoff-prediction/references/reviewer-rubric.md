@@ -30,12 +30,12 @@ Use when **any** of the following hold:
 In `**Rationale:**`, distinguish whether `Low` reflects a single isolated hunk to double-check or broader test-clarity/design friction.
 
 ### Anti-Hedging Rule
-Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, harmless `+ 0` normalization, or minor `RangeError`/`TypeError` choice on runtime-cast invalid inputs that already fail fast). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
+Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, co-extracting a tiny ~10-line shared helper alongside its first new consumer, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, grouping closely related property/behavior checks on a simple newly-exported utility class or an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR or speculative sparse-array/length checks on simple utility parameters, harmless `+ 0` normalization, or minor `RangeError`/`TypeError` choice on runtime-cast invalid inputs that already fail fast). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
 
 ## Empirical Comment Triggers (Weighted Lens Beyond `AGENTS.md`)
 
 1. **Test granularity & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Even otherwise rule-compliant tests draw `"Explain this test"` or `"What's the bonus here?"` threads whenever a quick cold read cannot immediately verify the math, intent, or why two adjacent tests differ (enforce `AGENTS.md §3` and `§5` strictly here).
-2. **Cold-read `"wait, why?"` terminology & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), or a test/hunk that *appears* to contradict an earlier design agreement on a quick read (even when consistent on closer inspection), reliably draw clarifying threads.
+2. **Cold-read `"wait, why?"` terminology, type-redundancy & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), runtime type/instance assertions that appear redundant with TypeScript types on internal/result constructors (`"Why do we need this? Shouldn't the type system protect us?"`), or a test/hunk that *appears* to contradict an earlier design agreement on a quick read (even when consistent on closer inspection), reliably draw clarifying threads.
 3. **Cross-module parity & stack hygiene:** Introducing a new testing pattern in one module, duplicating setup helpers across files (`AGENTS.md §3`), or spilling tests between stacked PRs (`AGENTS.md §4`) reliably draws `"Have we done this elsewhere?"`, `"Extract a shared helper"`, or `"Why is this test in this PR?"` threads.
 
 ## Major Decisions vs. Noise
@@ -51,19 +51,13 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 9 | 9 | 0 |
-| `Low` (incl. pre-collapse `Medium`) | 9 | 3 | 6 |
+| `High` | 13 | 12 | 1 |
+| `Low` (incl. pre-collapse `Medium`) | 11 | 5 | 6 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #73 | `High` | No-comment | Hit | Focused `!== undefined` parity fix with mirrored `TypeError` tests merged cleanly with no comments. |
-| #74 | `High` | No-comment | Hit | Focused test-hygiene cleanup (non-default override, sibling `TypeError` symmetry, guarded `isFrozen` split) merged cleanly. |
-| #76 | `High` | No-comment (`LGTM`) | Hit | Focused default-parameter PR mirroring `withDefaultHalfProficiency` merged cleanly. |
-| #77 | `Medium` | 3 substantive threads | Hit | All 3 threads were test cold-read clarity (`fromCR` hiding math, unclear adjacent test, overflow title), not cited `-0`/`assertPlainObject` nits. |
-| #78 | `Medium` | 1 substantive thread | Hit | Drew test-helper readability thread on sequential nested objects (`load({ ... }, { ... })`), not predicted error-type nuance. |
-| #79 | `Medium` | 6 substantive threads | Hit | Hidden helper default `pb`, `EV` abbreviation, unclear test math/titles, and duplicated test helpers drove broad feedback. |
 | #80 | `High` | No-comment (`LGTM`) | Hit | Tight single-method PR with symmetric tests and non-default override check merged cleanly. |
 | #81 | `Medium` | 2 substantive threads | Hit | Exact hunk hit: flagged 5 unrelated PR #79 expected-value tests bundled into PR #81; both threads targeted those tests. |
 | #83 | `High` | No-comment (`LGTM`) | Hit | Mechanical 84-call-site migration to shared `abilityCheckProfile` with explicit `pb` merged cleanly. |
@@ -73,3 +67,9 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | #89 | `High` | No-comment (`LGTM`) | Hit | Minimal 3-line pure prod refactor reusing `assertOneOf` merged cleanly. |
 | #90 | `Low` | 1 clarifying thread | Hit | Clarifying question on `dice-pool.ts:82` was caused by mobile diff formatting; predicted `assertSign` module placement did not draw a comment. |
 | #91 | `Low` | No-comment (`LGTM`) | Over-cautious | Benign sibling-class symmetry (`groups = []` matching `DicePool`) and sparse `rolls` `RangeError` vs. `TypeError` did not draw comments. |
+| #94 | `High` | No-comment (`LGTM`) | Hit | Approved Option A `DamageType`/`DamageTag` constants, exact tuples, and `isStandard*` guards merged cleanly. |
+| #95 | `Low` | No-comment (`LGTM`) | Over-cautious | Co-extracting tiny `assertArray` helper alongside its first new consumer and `pool === undefined` check did not draw comments. |
+| #96 | `High` | 1 clarifying thread | Miss | Runtime `assertObject`/`assertRollResult` on `DamageResult` constructor drew `"Shouldn't the type system protect us?"`, motivating private result constructors. |
+| #97 | `High` | No-comment (`LGTM`) | Hit | Focused `kind` discriminants across `d20-test` with `README.md` parity and properly ordered JSON tests merged cleanly. |
+| #98 | `Low` | No-comment (`LGTM`) | Over-cautious | Grouping simple exported policy property/behavior checks and omitting speculative sparse-array/length checks in `selectSlot` did not draw comments. |
+| #99 | `High` | No-comment (`LGTM`) | Hit | Optional init fields with `!== undefined` defaults, `assertArray`, and symmetric `it.each` tests merged cleanly. |
