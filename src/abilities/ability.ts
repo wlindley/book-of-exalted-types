@@ -1,5 +1,3 @@
-import { assertOneOf } from "../internal/validation.js";
-
 export enum Ability {
   STR = "strength",
   DEX = "dexterity",
@@ -17,9 +15,3 @@ export const ALL_ABILITIES = Object.freeze([
   Ability.WIS,
   Ability.CHA,
 ] as const);
-
-const ABILITY_SET: ReadonlySet<string> = new Set(ALL_ABILITIES);
-
-export function assertAbility(value: Ability): void {
-  assertOneOf(value, ABILITY_SET, "ability");
-}
