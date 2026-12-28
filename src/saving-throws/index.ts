@@ -8,6 +8,9 @@ export {
 export {
   SavingThrows,
   savingThrows,
+  type SaveAbilityBonus,
+  type SaveAbilityBonusOptions,
+  type SaveFlatBonus,
   type SavingThrowsInit,
 } from "./saving-throws.js";
 export {
