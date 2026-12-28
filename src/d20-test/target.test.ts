@@ -3,6 +3,7 @@ import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20TestOutcome,
   D20TestResolver,
+  MeetOrBeatEvaluator,
   RolledTargetOutcome,
   TargetTestOutcome,
   d20Test,
@@ -145,5 +146,15 @@ describe("d20-test target resolution end-to-end", () => {
         context: { actorId: "a1" },
       },
     });
+  });
+
+  it("exposes frozen MeetOrBeatEvaluator matching meet-or-beat target rules", () => {
+    const evaluator = new MeetOrBeatEvaluator();
+
+    expect(Object.isFrozen(evaluator)).toBe(true);
+    expect(evaluator.kind).toBe("meet-or-beat");
+    expect(evaluator.evaluate({ rawD20: 10, total: 15 }, 15)).toBe(true);
+    expect(evaluator.evaluate({ rawD20: 10, total: 16 }, 15)).toBe(true);
+    expect(evaluator.evaluate({ rawD20: 10, total: 14 }, 15)).toBe(false);
   });
 });

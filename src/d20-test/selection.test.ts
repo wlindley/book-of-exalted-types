@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   D20TestResolver,
+  HighestDiePolicy,
+  LowestDiePolicy,
+  SingleDiePolicy,
   d20Test,
   type D20SelectionPolicy,
 } from "./index.js";
@@ -147,5 +150,70 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
       kind: "lowest",
       dieCount: 2,
     });
+  });
+
+  it("constructs a frozen SingleDiePolicy directly", () => {
+    const single = new SingleDiePolicy();
+
+    expect(Object.isFrozen(single)).toBe(true);
+    expect(single.kind).toBe("single");
+    expect(single.dieCount).toBe(1);
+    expect(single.selectSlot([14])).toBe(0);
+  });
+
+  it("constructs a frozen HighestDiePolicy directly", () => {
+    const highest = new HighestDiePolicy(3);
+
+    expect(Object.isFrozen(highest)).toBe(true);
+    expect(highest.kind).toBe("highest");
+    expect(highest.dieCount).toBe(3);
+    expect(highest.selectSlot([5, 19, 12])).toBe(1);
+  });
+
+  it("constructs a frozen LowestDiePolicy directly", () => {
+    const lowest = new LowestDiePolicy(2);
+
+    expect(Object.isFrozen(lowest)).toBe(true);
+    expect(lowest.kind).toBe("lowest");
+    expect(lowest.dieCount).toBe(2);
+    expect(lowest.selectSlot([17, 4])).toBe(1);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])(
+    "rejects invalid dieCount %s on HighestDiePolicy construction",
+    (badCount) => {
+      expect(() => new HighestDiePolicy(badCount)).toThrow(RangeError);
+    },
+  );
+
+  it.each([0, -1, 1.5, Number.NaN])(
+    "rejects invalid dieCount %s on LowestDiePolicy construction",
+    (badCount) => {
+      expect(() => new LowestDiePolicy(badCount)).toThrow(RangeError);
+    },
+  );
+
+  it("rejects empty values array in SingleDiePolicy.selectSlot", () => {
+    expect(() => new SingleDiePolicy().selectSlot([])).toThrow(RangeError);
+  });
+
+  it("rejects non-array values in SingleDiePolicy.selectSlot", () => {
+    expect(() => new SingleDiePolicy().selectSlot(null as never)).toThrow(TypeError);
+  });
+
+  it("rejects empty values array in HighestDiePolicy.selectSlot", () => {
+    expect(() => new HighestDiePolicy(2).selectSlot([])).toThrow(RangeError);
+  });
+
+  it("rejects non-array values in HighestDiePolicy.selectSlot", () => {
+    expect(() => new HighestDiePolicy(2).selectSlot(null as never)).toThrow(TypeError);
+  });
+
+  it("rejects empty values array in LowestDiePolicy.selectSlot", () => {
+    expect(() => new LowestDiePolicy(2).selectSlot([])).toThrow(RangeError);
+  });
+
+  it("rejects non-array values in LowestDiePolicy.selectSlot", () => {
+    expect(() => new LowestDiePolicy(2).selectSlot(null as never)).toThrow(TypeError);
   });
 });

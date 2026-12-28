@@ -66,8 +66,14 @@ export {
   type ResolveOptions,
   type Unsubscribe,
 } from "./resolver.js";
-export type { D20SelectionPolicy } from "./selection-policy.js";
 export {
+  HighestDiePolicy,
+  LowestDiePolicy,
+  SingleDiePolicy,
+  type D20SelectionPolicy,
+} from "./selection-policy.js";
+export {
+  MeetOrBeatEvaluator,
   RolledTargetOutcome,
   SkippedTargetOutcome,
   TargetTestOutcome,

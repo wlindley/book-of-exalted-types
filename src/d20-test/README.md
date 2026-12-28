@@ -19,7 +19,11 @@ import {
   AppliedDiceModifier,
   FlatModifierSpec,
   DiceModifierSpec,
+  SingleDiePolicy,
+  HighestDiePolicy,
+  LowestDiePolicy,
   RerollFacesRule,
+  MeetOrBeatEvaluator,
   D20TestOutcome,
   TargetTestOutcome,
   RolledTargetOutcome,
@@ -79,7 +83,7 @@ Immutable, JSON-serializable D20 Test specification.
 - `test.plus(count, die, source?)` / `test.minus(count, die, source?)`: Adds or subtracts bonus/penalty dice with an optional `source` label (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
 - `test.withAdvantage(source?)` / `test.withAdvantage(count, source?)`: Adds an advantage source (default `count = 2`, `count >= 2`, max-wins per side).
 - `test.withDisadvantage(source?)` / `test.withDisadvantage(count, source?)`: Adds a disadvantage source; any advantage plus any disadvantage cancels to 1d20 while retaining both source lists.
-- `test.withSelectionPolicy(policy)`: Overrides advantage/disadvantage with a custom `D20SelectionPolicy` (`{ kind?, dieCount, selectSlot(values) }`, `dieCount >= 1`; built-in policies serialize with `kind: "single" | "highest" | "lowest"`).
+- `test.withSelectionPolicy(policy)`: Overrides advantage/disadvantage with a `D20SelectionPolicy` (`{ kind?, dieCount, selectSlot(values) }`, `dieCount >= 1`). Built-in frozen policy classes: `new SingleDiePolicy()` (`kind: "single"`, `dieCount: 1`), `new HighestDiePolicy(dieCount)` (`kind: "highest"`, `dieCount >= 1`), and `new LowestDiePolicy(dieCount)` (`kind: "lowest"`, `dieCount >= 1`; throws `RangeError` for invalid `dieCount`, and `selectSlot(values)` throws `TypeError`/`RangeError` for non-array or empty `values`).
 - `test.withFloor(minValue, source?)`: Sets a minimum d20 floor (`1–20`, e.g., Reliable Talent `10`); multiple floors resolve to the highest `minValue`.
 - `test.withRerollRule(rule)`: Registers an automatic pre-roll `D20RerollRule` (e.g., `new RerollFacesRule([1], { maxRerolls: 1, source: "Halfling Luck" })` with `kind: "reroll-faces"`, prioritizing the selected slot when multiple slots match).
 - `test.withFixedD20(value, source?)`: Sets a predetermined d20 face (`1–20`, e.g., Portent), bypassing d20 RNG and automatic reroll rules.
@@ -105,7 +109,7 @@ Concrete outcome classes narrowed via `instanceof` (`D20TestOutcome`, `TargetTes
 - `TargetOutcome<TContext>` (`RolledTargetOutcome | SkippedTargetOutcome`, `kind: "target"`):
   - `RolledTargetOutcome`: `kind === "target"`, `rolled === true`, `test`, `target`, `evaluator`, `result`, `margin`, `withResult(result)`, `withOverride(succeeded, source?)`.
   - `SkippedTargetOutcome`: `kind === "target"`, `rolled === false`, `test`, `target`, `evaluator`, `forced` (`OutcomeOverride`), `withResult(result)`, `withOverride(succeeded, source?)`.
-  - `TargetOutcomeEvaluator`: Pluggable `{ kind?, evaluate(roll: TargetRollSnapshot, target: number): boolean }` interface (`TargetRollSnapshot`: `{ rawD20, total }`, defaults to meet-or-beat with `kind: "meet-or-beat"`).
+  - `TargetOutcomeEvaluator` & `MeetOrBeatEvaluator`: Pluggable `{ kind?, evaluate(roll: TargetRollSnapshot, target: number): boolean }` interface (`TargetRollSnapshot`: `{ rawD20, total }`); `new MeetOrBeatEvaluator()` (`kind: "meet-or-beat"`) is the default meet-or-beat evaluator (`roll.total >= target`).
 - `OpposedOutcome<TContext>` (`RolledOpposedOutcome | SkippedOpposedOutcome`, `kind: "opposed"`):
   - `RolledOpposedOutcome`: `kind === "opposed"`, `rolled === true`, `initiator`, `opponent`, `margin` (`>= 0` succeeds — ties favor initiator), `isInitiatorPreRolled`, `isOpponentPreRolled`, `withInitiator(result)`, `withOpponent(result)`, `withOverride(succeeded, source?)`.
   - `SkippedOpposedOutcome`: `kind === "opposed"`, `rolled === false`, `initiator`, `opponent`, `forced` (`OutcomeOverride`), `isInitiatorPreRolled`, `isOpponentPreRolled`, `withResults(initiator, opponent)`, `withOverride(succeeded, source?)`.
