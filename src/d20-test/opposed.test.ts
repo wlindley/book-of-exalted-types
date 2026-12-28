@@ -14,7 +14,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     expect(outcome).toBeInstanceOf(OpposedTestOutcome);
     expect(outcome).toBeInstanceOf(RolledOpposedOutcome);
     expect(outcome.rolled).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(0);
+    expect((outcome as RolledOpposedOutcome).margin).toBe(0);
     expect(outcome.succeeded).toBe(true);
     expect(outcome.isInitiatorPreRolled).toBe(false);
     expect(outcome.isOpponentPreRolled).toBe(false);
@@ -27,7 +27,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     expect(outcome.isInitiatorPreRolled).toBe(false);
     expect(outcome.isOpponentPreRolled).toBe(true);
     expect(outcome.rolled).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(-3);
+    expect((outcome as RolledOpposedOutcome<string>).margin).toBe(-3);
     expect(outcome.succeeded).toBe(false);
   });
 
@@ -38,7 +38,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     expect(outcome.isInitiatorPreRolled).toBe(true);
     expect(outcome.isOpponentPreRolled).toBe(false);
     expect(outcome.rolled).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(5);
+    expect((outcome as RolledOpposedOutcome<string>).margin).toBe(5);
     expect(outcome.succeeded).toBe(true);
   });
 
@@ -50,7 +50,7 @@ describe("d20-test opposed resolution end-to-end", () => {
     expect(outcome.isInitiatorPreRolled).toBe(true);
     expect(outcome.isOpponentPreRolled).toBe(true);
     expect(outcome.rolled).toBe(true);
-    if (outcome.rolled) expect(outcome.margin).toBe(3);
+    expect((outcome as RolledOpposedOutcome<string>).margin).toBe(3);
     expect(outcome.succeeded).toBe(true);
   });
 
@@ -58,15 +58,14 @@ describe("d20-test opposed resolution end-to-end", () => {
     const resolver = new D20TestResolver(sequenceRng([10, 8]));
     const tied = await resolver.resolveOpposed(d20Test().plus(3), d20Test().plus(5));
     expect(tied.rolled).toBe(true);
-    if (tied.rolled) {
-      const losing = tied.withOpponent(tied.opponent.plus(2, "Situational"));
-      const recovered = losing.withInitiator(tied.initiator.plus(4, "Bardic Inspiration"));
-      expect(tied.margin).toBe(0);
-      expect(losing.margin).toBe(-2);
-      expect(losing.succeeded).toBe(false);
-      expect(recovered.margin).toBe(2);
-      expect(recovered.succeeded).toBe(true);
-    }
+    const rolled = tied as RolledOpposedOutcome;
+    const losing = rolled.withOpponent(rolled.opponent.plus(2, "Situational"));
+    const recovered = losing.withInitiator(rolled.initiator.plus(4, "Bardic Inspiration"));
+    expect(rolled.margin).toBe(0);
+    expect(losing.margin).toBe(-2);
+    expect(losing.succeeded).toBe(false);
+    expect(recovered.margin).toBe(2);
+    expect(recovered.succeeded).toBe(true);
   });
 
   it("supports post-roll overrides on opposed outcomes", async () => {
