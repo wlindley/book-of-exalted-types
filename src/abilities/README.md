@@ -17,7 +17,7 @@ import {
 ## Public Interface
 
 ### `Ability` & `ALL_ABILITIES`
-Closed string enum representing the six SRD 5.2.1 abilities (custom ability names are rejected at compile time and runtime).
+Closed string enum representing the six SRD 5.2.1 abilities (custom ability names are rejected at compile time).
 
 - `Ability.STR` (`"strength"`), `Ability.DEX` (`"dexterity"`), `Ability.CON` (`"constitution"`), `Ability.INT` (`"intelligence"`), `Ability.WIS` (`"wisdom"`), `Ability.CHA` (`"charisma"`).
 - `ALL_ABILITIES`: Frozen tuple `[Ability.STR, Ability.DEX, Ability.CON, Ability.INT, Ability.WIS, Ability.CHA]` in canonical order.
@@ -25,11 +25,11 @@ Closed string enum representing the six SRD 5.2.1 abilities (custom ability name
 ### `AbilityScores`
 Immutable, JSON-serializable collection of all six ability scores.
 
-- `new AbilityScores(init: AbilityScoresInit)`: Validates that every ability score is a safe integer `>= 1` (uncapped above 30, throwing `RangeError` if invalid or missing) and freezes the instance. `AbilityScoresInit` (`Readonly<Record<Ability, number>>`) accepts either enum computed keys (`{ [Ability.STR]: 10, ... }`) or full lowercase keys (`{ strength: 10, ... }`).
+- `new AbilityScores(init: AbilityScoresInit)`: Validates that every ability score is a safe integer `>= 1` (uncapped above 30, throwing `RangeError` if invalid) and freezes the instance. `AbilityScoresInit` (`Readonly<Record<Ability, number>>`) accepts either enum computed keys (`{ [Ability.STR]: 10, ... }`) or full lowercase keys (`{ strength: 10, ... }`).
 - **Properties**: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`.
-- `scores.value(ability: Ability): number`: Returns the score for `ability`. Throws `RangeError` for an unknown runtime ability.
-- `scores.modifier(ability: Ability): number`: Returns `Math.floor((score - 10) / 2)`. Throws `RangeError` for an unknown runtime ability.
-- `scores.with(ability: Ability, score: number): AbilityScores`: Returns a new `AbilityScores` with `ability` updated to `score` (safe integer `>= 1`), or returns the same frozen instance if `score` is unchanged. Throws `RangeError` for an unknown runtime ability or invalid score.
+- `scores.value(ability: Ability): number`: Returns the score for `ability`.
+- `scores.modifier(ability: Ability): number`: Returns `Math.floor((score - 10) / 2)`.
+- `scores.with(ability: Ability, score: number): AbilityScores`: Returns a new `AbilityScores` with `ability` updated to `score` (safe integer `>= 1`), or returns the same frozen instance if `score` is unchanged. Throws `RangeError` for an invalid score.
 
 ### `ProficiencyBonus`
 Immutable, JSON-serializable proficiency bonus value object.

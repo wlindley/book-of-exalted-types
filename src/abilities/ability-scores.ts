@@ -1,5 +1,5 @@
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
-import { ALL_ABILITIES, Ability, assertAbility } from "./ability.js";
+import { ALL_ABILITIES, Ability } from "./ability.js";
 
 export type AbilityScoresInit = Readonly<Record<Ability, number>>;
 
@@ -25,7 +25,6 @@ export class AbilityScores {
   }
 
   value(ability: Ability): number {
-    assertAbility(ability);
     return this[ability];
   }
 
@@ -34,7 +33,6 @@ export class AbilityScores {
   }
 
   with(ability: Ability, score: number): AbilityScores {
-    assertAbility(ability);
     assertSafeIntegerAtLeast(score, 1, ability);
     if (this[ability] === score) {
       return this;

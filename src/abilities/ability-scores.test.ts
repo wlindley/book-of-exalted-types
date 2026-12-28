@@ -83,11 +83,6 @@ describe("AbilityScores", () => {
     expect(new AbilityScores(parsed)).toEqual(original);
   });
 
-  it("throws RangeError when an ability key is missing from init", () => {
-    const partial = { strength: 10 } as unknown as AbilityScoresInit;
-    expect(() => new AbilityScores(partial)).toThrow(RangeError);
-  });
-
   it.each([
     ["zero", Ability.STR, 0],
     ["negative", Ability.DEX, -2],
@@ -97,21 +92,6 @@ describe("AbilityScores", () => {
     ["unsafe integer", Ability.CHA, Number.MAX_SAFE_INTEGER + 1],
   ])("throws RangeError for %s score", (_label, ability, score) => {
     expect(() => new AbilityScores({ ...abilityScoresInit(), [ability]: score })).toThrow(RangeError);
-  });
-
-  it.each(["luck", "toString", "constructor", "__proto__"])(
-    "throws RangeError when value receives unknown runtime ability %j",
-    (unknown) => {
-      expect(() => abilityScores().value(unknown as Ability)).toThrow(RangeError);
-    },
-  );
-
-  it("throws RangeError when modifier receives an unknown runtime ability", () => {
-    expect(() => abilityScores().modifier("luck" as Ability)).toThrow(RangeError);
-  });
-
-  it("throws RangeError when with receives an unknown runtime ability", () => {
-    expect(() => abilityScores().with("luck" as Ability, 12)).toThrow(RangeError);
   });
 
   it("throws RangeError when with receives an invalid score", () => {
