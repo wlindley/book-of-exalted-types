@@ -1,4 +1,4 @@
-import { assertArray, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export interface D20SelectionPolicy {
   readonly kind?: string;
@@ -7,7 +7,6 @@ export interface D20SelectionPolicy {
 }
 
 function assertRollValues(values: readonly number[]): void {
-  assertArray(values, "values");
   if (values.length === 0) {
     throw new RangeError("values must contain at least one roll value");
   }

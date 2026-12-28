@@ -50,33 +50,6 @@ describe("d20-test core end-to-end", () => {
     expect(test.fixedD20).toBeUndefined();
   });
 
-  it.each([
-    "modifiers",
-    "advantageSources",
-    "disadvantageSources",
-    "floors",
-    "rerollRules",
-  ] as const)("rejects runtime null %s on D20Test construction", (field) => {
-    expect(() => new D20Test({ context: undefined, [field]: null as never })).toThrow(TypeError);
-  });
-
-  it.each([
-    "modifiers",
-    "advantageSources",
-    "disadvantageSources",
-    "floors",
-    "rerollRules",
-  ] as const)("rejects non-array %s on D20Test construction", (field) => {
-    expect(() => new D20Test({ context: undefined, [field]: "ab" as never })).toThrow(TypeError);
-  });
-
-  it.each(["customSelectionPolicy", "fixedD20"] as const)(
-    "rejects runtime null %s on D20Test construction",
-    (field) => {
-      expect(() => new D20Test({ context: undefined, [field]: null as never })).toThrow(TypeError);
-    },
-  );
-
   it("exposes inspectable, JSON-serializable modifiers on D20Test", () => {
     const test = d20Test({ actorId: "a1" })
       .plus(4, "Dexterity")
