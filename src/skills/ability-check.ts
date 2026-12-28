@@ -140,7 +140,6 @@ function toolProficiencySource(tool: ToolProficiency): string {
 
 function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability): Ability {
   if (override !== undefined) {
-    assertAbility(override);
     return override;
   }
   const resolved = skillSet.defaultAbility(target);
@@ -154,21 +153,18 @@ function buildCheckContext(
   check: RawAbilityCheck | SkillCheck,
   skillSet: Skills,
 ): AbilityCheckContext {
-  const tool =
-    check.toolProficiency !== undefined ? freezeToolProficiency(check.toolProficiency) : undefined;
-  if (check.kind === "skill") {
-    const normalizedSkill = skill(check.skill);
-    const ability = resolveSkillAbility(normalizedSkill, skillSet, check.ability);
-    const proficiencyTier = skillSet.proficiency(normalizedSkill);
+  const tool = check.toolProficiency;
+  if (check instanceof SkillCheck) {
+    const ability = resolveSkillAbility(check.skill, skillSet, check.ability);
+    const proficiencyTier = skillSet.proficiency(check.skill);
     const base = {
       kind: "ability-check" as const,
       ability,
-      skill: normalizedSkill,
+      skill: check.skill,
       proficiencyTier,
     };
     return Object.freeze(tool !== undefined ? { ...base, toolProficiency: tool } : base);
   }
-  assertAbility(check.ability);
   const proficiencyTier =
     skillSet.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
       ? ProficiencyTier.HALF
@@ -371,13 +367,13 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   }
 
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
-    return check.kind === "any-skill"
+    return check instanceof AnySkillCheck
       ? selectBestCheck(this, check.checks).test
       : evaluateCheck(this, check).test;
   }
 
   passiveScore(check: AbilityCheck): number {
-    return check.kind === "any-skill"
+    return check instanceof AnySkillCheck
       ? maxPassiveScore(this, check.checks)
       : passiveScoreOf(evaluateCheck(this, check));
   }
