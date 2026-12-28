@@ -1,7 +1,8 @@
-import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
+import { Ability, type AbilityScores, type ProficiencyBonus } from "../abilities/index.js";
 import { assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
 import {
   ALL_SAVES,
+  CONCENTRATION_SAVE,
   type SaveProficiencyScope,
   type SaveProficiencyTarget,
   type SaveScope,
@@ -237,7 +238,9 @@ export class SavingThrows {
   }
 
   proficient(target: SaveTarget): boolean {
-    return this.allSavesProficient || this.proficiencies.includes(target);
+    const proficiencyTarget: SaveProficiencyTarget =
+      target === CONCENTRATION_SAVE ? Ability.CON : target;
+    return this.allSavesProficient || this.proficiencies.includes(proficiencyTarget);
   }
 
   withProficiency(
