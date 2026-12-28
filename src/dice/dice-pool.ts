@@ -1,4 +1,5 @@
 import {
+  assertArray,
   assertObject,
   assertSafeInteger,
   assertSafeIntegerAtLeast,
@@ -6,7 +7,7 @@ import {
 import { assertDie, type Die } from "./die.js";
 import { defaultRandom, type RandomGenerator } from "./random.js";
 import { RollResult, type DiceGroupResult } from "./roll-result.js";
-import { assertArray, assertSign, normalizeModifiers } from "./validation.js";
+import { assertSign, normalizeModifiers } from "./validation.js";
 
 export interface DiceGroup {
   readonly count: number;

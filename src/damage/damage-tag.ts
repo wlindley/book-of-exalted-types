@@ -1,4 +1,5 @@
 import { normalizeName } from "../internal/normalize.js";
+import { assertArray } from "../internal/validation.js";
 
 export const DamageTag = Object.freeze({
   WEAPON: "weapon",
@@ -45,7 +46,8 @@ export type TaggedFilter<T extends { readonly tags: readonly DamageTag[] }> =
   | ((item: T) => boolean);
 
 export function dedupeTags(tags: readonly DamageTag[]): readonly DamageTag[] {
-  return Object.freeze([...new Set(tags)]);
+  assertArray(tags, "tags");
+  return Object.freeze([...new Set(Array.from(tags, damageTag))]);
 }
 
 export function matchesTagFilter<T extends { readonly tags: readonly DamageTag[] }>(

@@ -1,10 +1,4 @@
-import { assertSafeInteger } from "../internal/validation.js";
-
-export function assertArray(value: unknown, label: string): asserts value is readonly unknown[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${label} must be an array`);
-  }
-}
+import { assertArray, assertSafeInteger } from "../internal/validation.js";
 
 export function assertSign(sign: number): void {
   if (sign !== 1 && sign !== -1) {
