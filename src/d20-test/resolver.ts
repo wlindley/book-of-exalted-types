@@ -122,6 +122,9 @@ export class D20TestResolver<TContext = unknown> {
     const rng = options?.rng ?? this.#rng;
     const interceptors = this.#snapshotInterceptors(options?.interceptors);
     const before = await runBeforeRoll(test, false, interceptors);
+    if (before.test.forcedOutcome !== undefined) {
+      throw new TypeError("Cannot short-circuit a standalone D20Test");
+    }
     const rolled = rollD20Test(before.test, rng);
     const after = await runAfterRoll(
       { rolled: true, test: before.test, result: rolled },

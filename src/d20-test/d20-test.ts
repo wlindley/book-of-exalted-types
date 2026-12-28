@@ -1,6 +1,7 @@
 import { Die } from "../dice/index.js";
 import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { DiceModifierSpec, FlatModifierSpec, type ModifierSpec } from "./modifiers.js";
+import { createOutcomeOverride, type OutcomeOverride } from "./outcome.js";
 import type { D20RerollRule } from "./reroll-rule.js";
 import {
   HighestDiePolicy,
@@ -34,6 +35,7 @@ export interface D20TestInit<TContext = undefined> {
   readonly floors?: readonly D20Floor[];
   readonly rerollRules?: readonly D20RerollRule[];
   readonly fixedD20?: FixedD20;
+  readonly forcedOutcome?: OutcomeOverride;
 }
 
 function freezeEntries<T>(
@@ -93,6 +95,7 @@ export class D20Test<TContext = undefined> {
   readonly floors: readonly D20Floor[];
   readonly rerollRules: readonly D20RerollRule[];
   readonly fixedD20: FixedD20 | undefined;
+  readonly forcedOutcome: OutcomeOverride | undefined;
 
   constructor(init: D20TestInit<TContext>) {
     if (init.customSelectionPolicy !== undefined) {
@@ -106,6 +109,10 @@ export class D20Test<TContext = undefined> {
     this.floors = freezeEntries(init.floors, freezeFloor);
     this.rerollRules = copyEntries(init.rerollRules);
     this.fixedD20 = init.fixedD20 !== undefined ? freezeFixedD20(init.fixedD20) : undefined;
+    this.forcedOutcome =
+      init.forcedOutcome !== undefined
+        ? createOutcomeOverride(init.forcedOutcome.succeeded, init.forcedOutcome.source)
+        : undefined;
     Object.freeze(this);
   }
 
@@ -144,6 +151,7 @@ export class D20Test<TContext = undefined> {
         ? { customSelectionPolicy: this.customSelectionPolicy }
         : {}),
       ...(this.fixedD20 !== undefined ? { fixedD20: this.fixedD20 } : {}),
+      ...(this.forcedOutcome !== undefined ? { forcedOutcome: this.forcedOutcome } : {}),
     };
   }
 
@@ -211,6 +219,10 @@ export class D20Test<TContext = undefined> {
   withFixedD20(value: number, source?: string): D20Test<TContext> {
     const fixed: FixedD20 = source !== undefined ? { value, source } : { value };
     return this.#with({ fixedD20: fixed });
+  }
+
+  withForcedOutcome(succeeded: boolean, source?: string): D20Test<TContext> {
+    return this.#with({ forcedOutcome: createOutcomeOverride(succeeded, source) });
   }
 
   withContext<U>(context: U): D20Test<U> {
