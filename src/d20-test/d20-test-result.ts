@@ -1,6 +1,6 @@
 import { D20, Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
-import { assertArray, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
-import { freezeFloor, type D20Floor } from "./d20-test.js";
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import type { D20Floor } from "./d20-test.js";
 import {
   D20RollSlot,
   ReplacedD20Step,
@@ -25,10 +25,14 @@ export interface RollActionOptions {
 export interface D20TestResultInit<TContext = undefined> {
   readonly slots: readonly D20RollSlot[];
   readonly selectionPolicy: D20SelectionPolicy;
-  readonly floor?: D20Floor;
-  readonly modifiers?: readonly AppliedModifier[];
+  readonly floor: D20Floor | undefined;
+  readonly modifiers: readonly AppliedModifier[];
   readonly context: TContext;
 }
+
+export let createD20TestResult!: <TContext>(
+  init: D20TestResultInit<TContext>,
+) => D20TestResult<TContext>;
 
 export class D20TestResult<TContext = undefined> {
   readonly slots: readonly D20RollSlot[];
@@ -37,20 +41,18 @@ export class D20TestResult<TContext = undefined> {
   readonly modifiers: readonly AppliedModifier[];
   readonly context: TContext;
 
-  constructor(init: D20TestResultInit<TContext>) {
-    if (init.slots.length === 0) {
-      throw new RangeError("slots must contain at least one D20RollSlot");
-    }
+  private constructor(init: D20TestResultInit<TContext>) {
     this.slots = Object.freeze([...init.slots]);
     this.selectionPolicy = init.selectionPolicy;
-    this.floor = init.floor !== undefined ? freezeFloor(init.floor) : undefined;
-    if (init.modifiers !== undefined) {
-      assertArray(init.modifiers, "modifiers");
-    }
-    this.modifiers = Object.freeze(init.modifiers !== undefined ? [...init.modifiers] : []);
+    this.floor = init.floor;
+    this.modifiers = Object.freeze([...init.modifiers]);
     this.context = init.context;
     Object.freeze(this);
     void this.selectedSlotIndex;
+  }
+
+  static {
+    createD20TestResult = <TContext>(init: D20TestResultInit<TContext>) => new D20TestResult(init);
   }
 
   get selectedSlotIndex(): number {
@@ -104,7 +106,7 @@ export class D20TestResult<TContext = undefined> {
     return new D20TestResult({
       slots: this.slots,
       selectionPolicy: this.selectionPolicy,
-      ...(this.floor !== undefined ? { floor: this.floor } : {}),
+      floor: this.floor,
       modifiers: this.modifiers,
       context: this.context,
       ...patch,

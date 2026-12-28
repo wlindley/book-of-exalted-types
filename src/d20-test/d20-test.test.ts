@@ -10,9 +10,7 @@ import {
   FlatModifierSpec,
   InitialD20Step,
   RerollFacesRule,
-  SingleDiePolicy,
   d20Test,
-  type D20SelectionPolicy,
 } from "./index.js";
 
 describe("d20-test core end-to-end", () => {
@@ -79,44 +77,6 @@ describe("d20-test core end-to-end", () => {
     },
   );
 
-  it("constructs D20TestResult with minimal init and defaults frozen optional fields", () => {
-    const result = new D20TestResult({
-      slots: [new D20RollSlot([new InitialD20Step(14)])],
-      selectionPolicy: new SingleDiePolicy(),
-      context: { actorId: "a1" },
-    });
-
-    expect(result.floor).toBeUndefined();
-    expect(result.modifiers).toEqual([]);
-    expect(Object.isFrozen(result.modifiers)).toBe(true);
-    expect(result.total).toBe(14);
-    expect(result.context).toEqual({ actorId: "a1" });
-  });
-
-  it.each([null, "ab"])("rejects %j modifiers on D20TestResult construction", (badModifiers) => {
-    expect(
-      () =>
-        new D20TestResult({
-          slots: [new D20RollSlot([new InitialD20Step(14)])],
-          selectionPolicy: new SingleDiePolicy(),
-          modifiers: badModifiers as never,
-          context: undefined,
-        }),
-    ).toThrow(TypeError);
-  });
-
-  it("rejects runtime null floor on D20TestResult construction", () => {
-    expect(
-      () =>
-        new D20TestResult({
-          slots: [new D20RollSlot([new InitialD20Step(14)])],
-          selectionPolicy: new SingleDiePolicy(),
-          floor: null as never,
-          context: undefined,
-        }),
-    ).toThrow(TypeError);
-  });
-
   it("exposes inspectable, JSON-serializable modifiers on D20Test", () => {
     const test = d20Test({ actorId: "a1" })
       .plus(4, "Dexterity")
@@ -133,18 +93,6 @@ describe("d20-test core end-to-end", () => {
 
   it("rejects a D20RollSlot constructed with no roll steps", () => {
     expect(() => new D20RollSlot([])).toThrow(RangeError);
-  });
-
-  it("rejects a D20TestResult constructed with no D20RollSlot entries", () => {
-    const policy: D20SelectionPolicy = { dieCount: 1, selectSlot: () => 0 };
-    expect(
-      () =>
-        new D20TestResult({
-          slots: [],
-          selectionPolicy: policy,
-          context: undefined,
-        }),
-    ).toThrow(RangeError);
   });
 
   it("detects natural 1", async () => {

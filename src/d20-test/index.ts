@@ -15,7 +15,6 @@ export {
 } from "./d20-test.js";
 export {
   D20TestResult,
-  type D20TestResultInit,
   type RollActionOptions,
 } from "./d20-test-result.js";
 export {

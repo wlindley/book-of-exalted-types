@@ -59,7 +59,7 @@ function freezeAdvantageSource(entry: AdvantageSource): AdvantageSource {
   );
 }
 
-export function freezeFloor(entry: D20Floor): D20Floor {
+function freezeFloor(entry: D20Floor): D20Floor {
   assertD20Face(entry.minValue, "minValue");
   return Object.freeze(
     entry.source !== undefined
