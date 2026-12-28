@@ -10,6 +10,7 @@ import {
   FlatModifierSpec,
   InitialD20Step,
   RerollFacesRule,
+  SingleDiePolicy,
   d20Test,
   type D20SelectionPolicy,
 } from "./index.js";
@@ -31,6 +32,89 @@ describe("d20-test core end-to-end", () => {
     expect(result.isNatural20).toBe(false);
     expect(result.total).toBe(14);
     expect(result.context).toBeUndefined();
+  });
+
+  it("constructs D20Test with only context and defaults frozen optional init fields", () => {
+    const test = new D20Test({ context: { actorId: "a1" } });
+
+    expect(test.context).toEqual({ actorId: "a1" });
+    expect(test.modifiers).toEqual([]);
+    expect(Object.isFrozen(test.modifiers)).toBe(true);
+    expect(test.advantageSources).toEqual([]);
+    expect(Object.isFrozen(test.advantageSources)).toBe(true);
+    expect(test.disadvantageSources).toEqual([]);
+    expect(Object.isFrozen(test.disadvantageSources)).toBe(true);
+    expect(test.customSelectionPolicy).toBeUndefined();
+    expect(test.floors).toEqual([]);
+    expect(Object.isFrozen(test.floors)).toBe(true);
+    expect(test.rerollRules).toEqual([]);
+    expect(Object.isFrozen(test.rerollRules)).toBe(true);
+    expect(test.fixedD20).toBeUndefined();
+  });
+
+  it.each([
+    "modifiers",
+    "advantageSources",
+    "disadvantageSources",
+    "floors",
+    "rerollRules",
+  ] as const)("rejects runtime null %s on D20Test construction", (field) => {
+    expect(() => new D20Test({ context: undefined, [field]: null as never })).toThrow(TypeError);
+  });
+
+  it.each([
+    "modifiers",
+    "advantageSources",
+    "disadvantageSources",
+    "floors",
+    "rerollRules",
+  ] as const)("rejects non-array %s on D20Test construction", (field) => {
+    expect(() => new D20Test({ context: undefined, [field]: "ab" as never })).toThrow(TypeError);
+  });
+
+  it.each(["customSelectionPolicy", "fixedD20"] as const)(
+    "rejects runtime null %s on D20Test construction",
+    (field) => {
+      expect(() => new D20Test({ context: undefined, [field]: null as never })).toThrow(TypeError);
+    },
+  );
+
+  it("constructs D20TestResult with minimal init and defaults frozen optional fields", () => {
+    const result = new D20TestResult({
+      slots: [new D20RollSlot([new InitialD20Step(14)])],
+      selectionPolicy: new SingleDiePolicy(),
+      context: { actorId: "a1" },
+    });
+
+    expect(result.floor).toBeUndefined();
+    expect(result.modifiers).toEqual([]);
+    expect(Object.isFrozen(result.modifiers)).toBe(true);
+    expect(result.total).toBe(14);
+    expect(result.context).toEqual({ actorId: "a1" });
+  });
+
+  it.each([null, "ab"])("rejects %j modifiers on D20TestResult construction", (badModifiers) => {
+    expect(
+      () =>
+        new D20TestResult({
+          slots: [new D20RollSlot([new InitialD20Step(14)])],
+          selectionPolicy: new SingleDiePolicy(),
+          modifiers: badModifiers as never,
+          context: undefined,
+        }),
+    ).toThrow(TypeError);
+  });
+
+  it("rejects runtime null floor on D20TestResult construction", () => {
+    expect(
+      () =>
+        new D20TestResult({
+          slots: [new D20RollSlot([new InitialD20Step(14)])],
+          selectionPolicy: new SingleDiePolicy(),
+          floor: null as never,
+          context: undefined,
+        }),
+    ).toThrow(TypeError);
   });
 
   it("exposes inspectable, JSON-serializable modifiers on D20Test", () => {
@@ -58,8 +142,6 @@ describe("d20-test core end-to-end", () => {
         new D20TestResult({
           slots: [],
           selectionPolicy: policy,
-          floor: undefined,
-          modifiers: [],
           context: undefined,
         }),
     ).toThrow(RangeError);

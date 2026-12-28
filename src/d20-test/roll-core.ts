@@ -69,7 +69,7 @@ export function rollD20Test<TContext>(
   return new D20TestResult({
     slots,
     selectionPolicy,
-    floor: test.floor,
+    ...(test.floor !== undefined ? { floor: test.floor } : {}),
     modifiers,
     context: test.context,
   });

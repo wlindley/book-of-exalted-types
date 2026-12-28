@@ -1,5 +1,5 @@
 import { Die } from "../dice/index.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertArray, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { DiceModifierSpec, FlatModifierSpec, type ModifierSpec } from "./modifiers.js";
 import type { D20RerollRule } from "./reroll-rule.js";
 import {
@@ -27,13 +27,29 @@ export interface FixedD20 {
 
 export interface D20TestInit<TContext = undefined> {
   readonly context: TContext;
-  readonly modifiers: readonly ModifierSpec[];
-  readonly advantageSources: readonly AdvantageSource[];
-  readonly disadvantageSources: readonly AdvantageSource[];
-  readonly customSelectionPolicy: D20SelectionPolicy | undefined;
-  readonly floors: readonly D20Floor[];
-  readonly rerollRules: readonly D20RerollRule[];
-  readonly fixedD20: FixedD20 | undefined;
+  readonly modifiers?: readonly ModifierSpec[];
+  readonly advantageSources?: readonly AdvantageSource[];
+  readonly disadvantageSources?: readonly AdvantageSource[];
+  readonly customSelectionPolicy?: D20SelectionPolicy;
+  readonly floors?: readonly D20Floor[];
+  readonly rerollRules?: readonly D20RerollRule[];
+  readonly fixedD20?: FixedD20;
+}
+
+function freezeEntries<T>(
+  entries: readonly T[] | undefined,
+  label: string,
+  freeze: (entry: T) => T,
+): readonly T[] {
+  if (entries === undefined) return Object.freeze([]);
+  assertArray(entries, label);
+  return Object.freeze(Array.from(entries, freeze));
+}
+
+function copyEntries<T>(entries: readonly T[] | undefined, label: string): readonly T[] {
+  if (entries === undefined) return Object.freeze([]);
+  assertArray(entries, label);
+  return Object.freeze([...entries]);
 }
 
 function freezeAdvantageSource(entry: AdvantageSource): AdvantageSource {
@@ -88,12 +104,20 @@ export class D20Test<TContext = undefined> {
       assertSafeIntegerAtLeast(init.customSelectionPolicy.dieCount, 1, "policy.dieCount");
     }
     this.context = init.context;
-    this.modifiers = Object.freeze([...init.modifiers]);
-    this.advantageSources = Object.freeze(init.advantageSources.map(freezeAdvantageSource));
-    this.disadvantageSources = Object.freeze(init.disadvantageSources.map(freezeAdvantageSource));
+    this.modifiers = copyEntries(init.modifiers, "modifiers");
+    this.advantageSources = freezeEntries(
+      init.advantageSources,
+      "advantageSources",
+      freezeAdvantageSource,
+    );
+    this.disadvantageSources = freezeEntries(
+      init.disadvantageSources,
+      "disadvantageSources",
+      freezeAdvantageSource,
+    );
     this.customSelectionPolicy = init.customSelectionPolicy;
-    this.floors = Object.freeze(init.floors.map(freezeFloor));
-    this.rerollRules = Object.freeze([...init.rerollRules]);
+    this.floors = freezeEntries(init.floors, "floors", freezeFloor);
+    this.rerollRules = copyEntries(init.rerollRules, "rerollRules");
     this.fixedD20 = init.fixedD20 !== undefined ? freezeFixedD20(init.fixedD20) : undefined;
     Object.freeze(this);
   }
@@ -127,10 +151,12 @@ export class D20Test<TContext = undefined> {
       modifiers: this.modifiers,
       advantageSources: this.advantageSources,
       disadvantageSources: this.disadvantageSources,
-      customSelectionPolicy: this.customSelectionPolicy,
       floors: this.floors,
       rerollRules: this.rerollRules,
-      fixedD20: this.fixedD20,
+      ...(this.customSelectionPolicy !== undefined
+        ? { customSelectionPolicy: this.customSelectionPolicy }
+        : {}),
+      ...(this.fixedD20 !== undefined ? { fixedD20: this.fixedD20 } : {}),
     };
   }
 
@@ -208,14 +234,5 @@ export class D20Test<TContext = undefined> {
 export function d20Test(): D20Test<undefined>;
 export function d20Test<TContext>(context: TContext): D20Test<TContext>;
 export function d20Test<TContext = undefined>(context?: TContext): D20Test<TContext> {
-  return new D20Test<TContext>({
-    context: context as TContext,
-    modifiers: [],
-    advantageSources: [],
-    disadvantageSources: [],
-    customSelectionPolicy: undefined,
-    floors: [],
-    rerollRules: [],
-    fixedD20: undefined,
-  });
+  return new D20Test<TContext>({ context: context as TContext });
 }
