@@ -1,12 +1,6 @@
-import { RollResult } from "../dice/index.js";
-import { assertArray, assertObject } from "../internal/validation.js";
-import {
-  dedupeTags,
-  matchesTagFilter,
-  type DamageTag,
-  type TaggedFilter,
-} from "./damage-tag.js";
-import { damageType, type DamageType } from "./damage-type.js";
+import type { RollResult } from "../dice/index.js";
+import { matchesTagFilter, type DamageTag, type TaggedFilter } from "./damage-tag.js";
+import type { DamageType } from "./damage-type.js";
 
 export interface DamageComponentResult {
   readonly type: DamageType;
@@ -20,43 +14,40 @@ export interface DamageReductionResult {
 
 export type DamageResultFilter = TaggedFilter<DamageComponentResult>;
 
-function assertRollResult(roll: unknown): asserts roll is RollResult {
-  if (!(roll instanceof RollResult)) {
-    throw new TypeError("roll must be a RollResult");
-  }
-}
-
 function freezeComponent(component: DamageComponentResult): DamageComponentResult {
-  assertObject(component, "component");
-  assertRollResult(component.roll);
   return Object.freeze({
-    type: damageType(component.type),
-    tags: dedupeTags(component.tags),
+    type: component.type,
+    tags: Object.freeze([...component.tags]),
     roll: component.roll,
   });
 }
 
 function freezeReduction(reduction: DamageReductionResult): DamageReductionResult {
-  assertObject(reduction, "reduction");
-  assertRollResult(reduction.roll);
   return Object.freeze({
     roll: reduction.roll,
   });
 }
 
+export let createDamageResult!: (
+  components: readonly DamageComponentResult[],
+  reductions?: readonly DamageReductionResult[],
+) => DamageResult;
+
 export class DamageResult {
   readonly components: readonly DamageComponentResult[];
   readonly reductions: readonly DamageReductionResult[];
 
-  constructor(
-    components: readonly DamageComponentResult[] = [],
+  private constructor(
+    components: readonly DamageComponentResult[],
     reductions: readonly DamageReductionResult[] = [],
   ) {
-    assertArray(components, "components");
-    assertArray(reductions, "reductions");
-    this.components = Object.freeze(Array.from(components, freezeComponent));
-    this.reductions = Object.freeze(Array.from(reductions, freezeReduction));
+    this.components = Object.freeze(components.map(freezeComponent));
+    this.reductions = Object.freeze(reductions.map(freezeReduction));
     Object.freeze(this);
+  }
+
+  static {
+    createDamageResult = (components, reductions) => new DamageResult(components, reductions);
   }
 
   get byType(): ReadonlyMap<DamageType, number> {

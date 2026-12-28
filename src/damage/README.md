@@ -69,7 +69,6 @@ Immutable fluent builder for multi-type, tagged damage rolls and untyped roll-le
 ### `DamageResult`
 Immutable result representing rolled damage components and untyped roll-level reductions.
 
-- `new DamageResult(components?: readonly DamageComponentResult[], reductions?: readonly DamageReductionResult[])`: Directly constructs a deeply frozen `DamageResult`, validating `components`/`reductions`/`tags` arrays (including sparse holes), object entries, `RollResult` instances, and normalizing `type` and deduplicated `tags`. Throws `TypeError` for invalid types/shapes (including non-string `type` or tag elements) and `RangeError` for blank `type` or tag names.
 - `result.components: readonly DamageComponentResult[]`: Frozen list of `{ type, tags, roll }` entries in order. Individual component rolls are not clamped.
 - `result.reductions: readonly DamageReductionResult[]`: Frozen list of `{ roll }` untyped roll-level reductions in order.
 - `result.byType: ReadonlyMap<DamageType, number>`: Fresh map of each present `DamageType` to its summed total, clamped to `>= 0`.
