@@ -45,6 +45,7 @@ import {
   type DeathSavingThrowContext,
   type SavingThrowContext,
   type SavingThrowSubject,
+  type DeathSaveDamageOptions,
   type DeathSavesInit,
 } from "book-of-exalted-types/saving-throws";
 ```
@@ -111,6 +112,7 @@ Immutable, JSON-serializable Death Saving Throw state tracker.
 - `DeathSaveStatus`: Closed string enum with `DYING` (`"dying"`), `STABLE` (`"stable"`), and `DEAD` (`"dead"`).
 - `deathSaves()`: Returns the shared empty frozen `DeathSaves` instance (`status: DYING`, `successes: 0`, `failures: 0`).
 - `new DeathSaves(init?: DeathSavesInit)`: Constructs a frozen `DeathSaves` (`DeathSavesInit`: `{ readonly status?: DeathSaveStatus; readonly successes?: number; readonly failures?: number }`; defaults `failures` to `3` when `status === DEAD`). Enforces SRD 5.2.1 invariants (`DYING`: `0..2`/`0..2`, `STABLE`: `0`/`0`, `DEAD`: `0..2`/`3`), throwing `RangeError` otherwise.
+- `tracker.applyDamage(options?: DeathSaveDamageOptions): DeathSaves`: Applies damage taken at 0 Hit Points (`DeathSaveDamageOptions`: `{ readonly critical?: boolean }`), adding `1` failure (or `2` when `critical: true`), breaking `STABLE` back to `DYING`, transitioning to `DEAD` at `3` failures, and returning the same frozen instance if already `DEAD`. Massive damage instant death belongs to the Hit Points layer.
 - `tracker.stabilize(): DeathSaves`: Transitions `DYING` to `STABLE` (`0/0`), returns the same frozen instance if already `STABLE`, and throws `RangeError` if `DEAD`.
 - `tracker.reset(): DeathSaves`: Returns `deathSaves()` (`DYING` `0/0`), or the same frozen instance if already reset.
 

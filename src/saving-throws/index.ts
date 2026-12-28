@@ -44,5 +44,6 @@ export {
   DeathSaveStatus,
   DeathSaves,
   deathSaves,
+  type DeathSaveDamageOptions,
   type DeathSavesInit,
 } from "./death-saves.js";
