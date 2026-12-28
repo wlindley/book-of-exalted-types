@@ -89,7 +89,7 @@ Immutable, JSON-serializable D20 Test specification.
 
 ### Modifiers (`ModifierSpec` & `AppliedModifier`)
 - `FlatModifierSpec`: `{ kind: "flat", value, source? }` with `roll(rng)` → `AppliedFlatModifier`.
-- `DiceModifierSpec`: `{ kind: "dice", count, die, sign, source? }` with `roll(rng)` → `AppliedDiceModifier`.
+- `DiceModifierSpec`: `{ kind: "dice", count, die, sign, source? }` (`count >= 1`, `die instanceof Die`, `sign` in `{1, -1}`) with `roll(rng)` → `AppliedDiceModifier`.
 - `AppliedFlatModifier`: `{ kind: "flat", value, total, source? }`.
 - `AppliedDiceModifier`: `{ kind: "dice", die, rolls, sign, total, source? }`.
 

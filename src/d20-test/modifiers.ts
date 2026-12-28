@@ -1,5 +1,9 @@
-import { dice, type Die, type RandomGenerator } from "../dice/index.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { Die, dice, type RandomGenerator } from "../dice/index.js";
+import {
+  assertSafeInteger,
+  assertSafeIntegerAtLeast,
+  assertSign,
+} from "../internal/validation.js";
 
 export interface AppliedModifier {
   readonly kind?: string;
@@ -106,6 +110,10 @@ export class DiceModifierSpec implements ModifierSpec {
 
   constructor(count: number, die: Die, sign: 1 | -1, source?: string) {
     assertSafeIntegerAtLeast(count, 1, "count");
+    if (!(die instanceof Die)) {
+      throw new TypeError("die must be a Die");
+    }
+    assertSign(sign);
     this.count = count;
     this.die = die;
     this.sign = sign;

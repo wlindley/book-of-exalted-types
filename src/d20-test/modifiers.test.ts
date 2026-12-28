@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { D4, D8 } from "../dice/index.js";
+import { D4, D8, type Die } from "../dice/index.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   AppliedDiceModifier,
   AppliedFlatModifier,
   D20TestResolver,
+  DiceModifierSpec,
   d20Test,
 } from "./index.js";
 
@@ -134,4 +135,19 @@ describe("d20-test modifiers end-to-end", () => {
     const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
     expect(() => base.minus(Number.NaN)).toThrow(RangeError);
   });
+
+  it("rejects zero dice count on DiceModifierSpec construction", () => {
+    expect(() => new DiceModifierSpec(0, D4, 1)).toThrow(RangeError);
+  });
+
+  it("rejects non-Die value on DiceModifierSpec construction", () => {
+    expect(() => new DiceModifierSpec(1, { sides: 4 } as Die, 1)).toThrow(TypeError);
+  });
+
+  it.each([0, 2, -2, Number.NaN])(
+    "rejects invalid sign %s on DiceModifierSpec construction",
+    (badSign) => {
+      expect(() => new DiceModifierSpec(1, D4, badSign as 1 | -1)).toThrow(RangeError);
+    },
+  );
 });
