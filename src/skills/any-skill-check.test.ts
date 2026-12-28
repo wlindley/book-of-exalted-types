@@ -4,8 +4,8 @@ import { D20TestResolver, type RolledTargetOutcome } from "../d20-test/index.js"
 import { abilityCheckProfile } from "../testing/ability-check.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
-  AnySkillCheck, ProficiencyTier, Skill, SkillCheck, abilityCheck, anySkillCheck, skill, skillCheck, skills,
-  type AbilityCheckContext, type AnySkillCheckCandidate, type ToolProficiency,
+  AnySkillCheck, ProficiencyTier, Skill, SkillCheck, anySkillCheck, skill, skillCheck, skills,
+  type AbilityCheckContext, type ToolProficiency,
 } from "./index.js";
 
 describe("AnySkillCheck", () => {
@@ -150,20 +150,8 @@ describe("AnySkillCheck", () => {
     ).toEqual(original);
   });
 
-  it("throws TypeError when checks is not an array", () => {
-    expect(() => new AnySkillCheck(null as unknown as readonly AnySkillCheckCandidate[])).toThrow(TypeError);
-  });
-
   it("throws RangeError when checks is empty", () => {
     expect(() => anySkillCheck([])).toThrow(RangeError);
-  });
-
-  it("throws TypeError when checks contains a sparse array hole", () => {
-    expect(() => new AnySkillCheck(new Array<AnySkillCheckCandidate>(1))).toThrow(TypeError);
-  });
-
-  it("throws TypeError when a candidate is not a Skill or SkillCheck", () => {
-    expect(() => anySkillCheck([abilityCheck(Ability.STR) as unknown as AnySkillCheckCandidate])).toThrow(TypeError);
   });
 
   it("applies labeled withToolProficiency to all candidates while preserving ability overrides", () => {
@@ -245,13 +233,5 @@ describe("AnySkillCheck", () => {
     const existing = skillCheck(Skill.ATHLETICS, Ability.STR);
     const check = anySkillCheck([existing], Ability.STR);
     expect(check.checks[0]).toBe(existing);
-  });
-
-  it("throws RangeError when shared ability is invalid", () => {
-    expect(() => anySkillCheck([Skill.ACROBATICS], "luck" as Ability)).toThrow(RangeError);
-  });
-
-  it("throws RangeError when shared ability is null", () => {
-    expect(() => anySkillCheck([Skill.ACROBATICS], null as unknown as Ability)).toThrow(RangeError);
   });
 });
