@@ -40,7 +40,7 @@ Branded string union representing the 13 standard SRD 5.2.1 damage types plus va
 - `STANDARD_DAMAGE_TYPES`: Frozen tuple of the 13 standard lowercase damage types: `"acid"`, `"bludgeoning"`, `"cold"`, `"fire"`, `"force"`, `"lightning"`, `"necrotic"`, `"piercing"`, `"poison"`, `"psychic"`, `"radiant"`, `"slashing"`, `"thunder"`.
 - `StandardDamageType`: Union of the 13 standard string literals.
 - `CustomDamageType`: Branded string type for custom damage types.
-- `damageType(name: string): DamageType`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageType`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
+- `damageType(name: string): DamageType`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageType`. Throws `RangeError` if empty after trimming.
 - `isStandardDamageType(value: DamageType): value is StandardDamageType`: Type guard checking whether `value` is one of the 13 standard SRD 5.2.1 damage types.
 
 ### `DamageTag`, `STANDARD_DAMAGE_TAGS`, & `damageTag()`
@@ -50,7 +50,7 @@ Branded string union for tagging subsets of damage (for example, distinguishing 
 - `STANDARD_DAMAGE_TAGS`: Frozen tuple of the 7 built-in lowercase damage tags: `"weapon"`, `"spell"`, `"unarmed"`, `"magical"`, `"silvered"`, `"adamantine"`, `"sneak attack"`.
 - `StandardDamageTag`: Union of the 7 built-in tag literals.
 - `CustomDamageTag`: Branded string type for custom damage tags.
-- `damageTag(name: string): DamageTag`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageTag`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
+- `damageTag(name: string): DamageTag`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `DamageTag`. Throws `RangeError` if empty after trimming.
 - `isStandardDamageTag(value: DamageTag): value is StandardDamageTag`: Type guard checking whether `value` is one of the 7 built-in damage tags.
 
 ### `damage()` & `DamagePool`

@@ -51,7 +51,7 @@ Branded string union covering all 18 SRD 5.2.1 standard skills (space-separated 
 
 - `Skill`: Frozen constants `Skill.ACROBATICS` through `Skill.SURVIVAL` (including `Skill.ANIMAL_HANDLING` = `"animal handling"` and `Skill.SLEIGHT_OF_HAND` = `"sleight of hand"`). Also exported as the `Skill` union type (`StandardSkill | CustomSkill`).
 - `STANDARD_SKILLS`: Frozen tuple of all 18 `StandardSkill` literals.
-- `skill(name: string): Skill`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `Skill`. Throws `TypeError` if `name` is not a string or `RangeError` if empty after trimming.
+- `skill(name: string): Skill`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `Skill`. Throws `RangeError` if empty after trimming.
 - `isStandardSkill(value: Skill): value is StandardSkill`: Type guard checking whether `value` is one of the 18 SRD 5.2.1 skills.
 - `defaultAbilityOf(value: StandardSkill): Ability`: Returns the SRD default `Ability` for a standard skill.
 

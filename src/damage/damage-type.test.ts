@@ -105,11 +105,4 @@ describe("DamageType and damageType()", () => {
       expect(() => damageType(input)).toThrow(RangeError);
     },
   );
-
-  it.each([null, undefined, 42])(
-    "throws TypeError for non-string input %j",
-    (input) => {
-      expect(() => damageType(input as never)).toThrow(new TypeError("DamageType must be a string"));
-    },
-  );
 });
