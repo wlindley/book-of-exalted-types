@@ -1,11 +1,12 @@
 import { D20, type RandomGenerator } from "../dice/index.js";
 import type { D20Test } from "./d20-test.js";
 import {
-  D20RollSlot,
-  InitialD20Step,
-  ReplacedD20Step,
-  RerollD20Step,
   appendRollStep,
+  createD20RollSlot,
+  createInitialD20Step,
+  createReplacedD20Step,
+  createRerollD20Step,
+  type D20RollSlot,
 } from "./d20-slot.js";
 import { createD20TestResult, type D20TestResult } from "./d20-test-result.js";
 import { SINGLE_D20_POLICY, type D20SelectionPolicy } from "./selection-policy.js";
@@ -14,7 +15,7 @@ import { assertSlotIndex } from "./validation.js";
 function rollInitialSlots(policy: D20SelectionPolicy, rng: RandomGenerator): D20RollSlot[] {
   const slots: D20RollSlot[] = [];
   for (let i = 0; i < policy.dieCount; i++) {
-    slots.push(new D20RollSlot([new InitialD20Step(D20.roll(rng))]));
+    slots.push(createD20RollSlot([createInitialD20Step(D20.roll(rng))]));
   }
   return slots;
 }
@@ -35,7 +36,7 @@ function applyRerollRules<TContext>(
       assertSlotIndex(slotIndex, current.length);
       current[slotIndex] = appendRollStep(
         current[slotIndex]!,
-        new RerollD20Step(D20.roll(rng), rule.source),
+        createRerollD20Step(D20.roll(rng), rule.source),
       );
     }
   }
@@ -47,8 +48,8 @@ function rollD20Slots<TContext>(
   rng: RandomGenerator,
 ): { readonly slots: readonly D20RollSlot[]; readonly selectionPolicy: D20SelectionPolicy } {
   if (test.fixedD20 !== undefined) {
-    const fixedSlot = new D20RollSlot([
-      new ReplacedD20Step(test.fixedD20.value, test.fixedD20.source),
+    const fixedSlot = createD20RollSlot([
+      createReplacedD20Step(test.fixedD20.value, test.fixedD20.source),
     ]);
     return { slots: [fixedSlot], selectionPolicy: SINGLE_D20_POLICY };
   }

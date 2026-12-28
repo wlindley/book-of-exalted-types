@@ -2,14 +2,14 @@ import { D20, Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
 import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { D20Floor } from "./d20-test.js";
 import {
-  D20RollSlot,
-  ReplacedD20Step,
-  RerollD20Step,
   appendRollStep,
+  createReplacedD20Step,
+  createRerollD20Step,
+  type D20RollSlot,
 } from "./d20-slot.js";
 import {
-  AppliedFlatModifier,
   DiceModifierSpec,
+  createAppliedFlatModifier,
   type AppliedModifier,
 } from "./modifiers.js";
 import type { D20SelectionPolicy } from "./selection-policy.js";
@@ -128,7 +128,7 @@ export class D20TestResult<TContext = undefined> {
     }
     assertSafeInteger(countOrModifier, "modifier");
     if (countOrModifier === 0) return this;
-    const applied = new AppliedFlatModifier(sign * countOrModifier, dieOrSource);
+    const applied = createAppliedFlatModifier(sign * countOrModifier, dieOrSource);
     return this.#with({ modifiers: [...this.modifiers, applied] });
   }
 
@@ -155,7 +155,7 @@ export class D20TestResult<TContext = undefined> {
   rerollDie(slotIndex: number, options?: RollActionOptions): D20TestResult<TContext> {
     assertSlotIndex(slotIndex, this.slots.length);
     const rng = options?.rng ?? defaultRandom;
-    const step = new RerollD20Step(D20.roll(rng), options?.source);
+    const step = createRerollD20Step(D20.roll(rng), options?.source);
     const slots = this.slots.map((slot, index) =>
       index === slotIndex ? appendRollStep(slot, step) : slot,
     );
@@ -165,7 +165,7 @@ export class D20TestResult<TContext = undefined> {
   replaceDie(slotIndex: number, value: number, source?: string): D20TestResult<TContext> {
     assertSlotIndex(slotIndex, this.slots.length);
     assertD20Face(value, "value");
-    const step = new ReplacedD20Step(value, source);
+    const step = createReplacedD20Step(value, source);
     const slots = this.slots.map((slot, index) =>
       index === slotIndex ? appendRollStep(slot, step) : slot,
     );
@@ -175,7 +175,7 @@ export class D20TestResult<TContext = undefined> {
   rerollAll(options?: RollActionOptions): D20TestResult<TContext> {
     const rng = options?.rng ?? defaultRandom;
     const slots = this.slots.map((slot) =>
-      appendRollStep(slot, new RerollD20Step(D20.roll(rng), options?.source)),
+      appendRollStep(slot, createRerollD20Step(D20.roll(rng), options?.source)),
     );
     return this.#with({ slots });
   }

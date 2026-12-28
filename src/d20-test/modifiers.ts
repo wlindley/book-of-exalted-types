@@ -13,12 +13,17 @@ export interface ModifierSpec {
   roll(rng: RandomGenerator): AppliedModifier;
 }
 
+export let createAppliedFlatModifier!: (
+  value: number,
+  source?: string,
+) => AppliedFlatModifier;
+
 export class AppliedFlatModifier implements AppliedModifier {
   readonly kind = "flat" as const;
   readonly value: number;
   readonly source?: string;
 
-  constructor(value: number, source?: string) {
+  private constructor(value: number, source?: string) {
     this.value = value + 0;
     if (source !== undefined) {
       this.source = source;
@@ -26,10 +31,21 @@ export class AppliedFlatModifier implements AppliedModifier {
     Object.freeze(this);
   }
 
+  static {
+    createAppliedFlatModifier = (value, source) => new AppliedFlatModifier(value, source);
+  }
+
   get total(): number {
     return this.value;
   }
 }
+
+let createAppliedDiceModifier!: (
+  die: Die,
+  rolls: readonly number[],
+  sign: 1 | -1,
+  source?: string,
+) => AppliedDiceModifier;
 
 export class AppliedDiceModifier implements AppliedModifier {
   readonly kind = "dice" as const;
@@ -38,7 +54,7 @@ export class AppliedDiceModifier implements AppliedModifier {
   readonly sign: 1 | -1;
   readonly source?: string;
 
-  constructor(die: Die, rolls: readonly number[], sign: 1 | -1, source?: string) {
+  private constructor(die: Die, rolls: readonly number[], sign: 1 | -1, source?: string) {
     this.die = die;
     this.rolls = Object.freeze([...rolls]);
     this.sign = sign;
@@ -46,6 +62,11 @@ export class AppliedDiceModifier implements AppliedModifier {
       this.source = source;
     }
     Object.freeze(this);
+  }
+
+  static {
+    createAppliedDiceModifier = (die, rolls, sign, source) =>
+      new AppliedDiceModifier(die, rolls, sign, source);
   }
 
   get total(): number {
@@ -72,7 +93,7 @@ export class FlatModifierSpec implements ModifierSpec {
   }
 
   roll(_rng: RandomGenerator): AppliedFlatModifier {
-    return new AppliedFlatModifier(this.value, this.source);
+    return createAppliedFlatModifier(this.value, this.source);
   }
 }
 
@@ -96,7 +117,7 @@ export class DiceModifierSpec implements ModifierSpec {
 
   roll(rng: RandomGenerator): AppliedDiceModifier {
     const rolled = dice(this.count, this.die).roll(rng);
-    return new AppliedDiceModifier(
+    return createAppliedDiceModifier(
       this.die,
       rolled.groups[0]!.rolls,
       this.sign,

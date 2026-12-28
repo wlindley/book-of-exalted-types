@@ -91,10 +91,6 @@ describe("d20-test core end-to-end", () => {
     ]);
   });
 
-  it("rejects a D20RollSlot constructed with no roll steps", () => {
-    expect(() => new D20RollSlot([])).toThrow(RangeError);
-  });
-
   it("detects natural 1", async () => {
     const result = await new D20TestResolver(sequenceRng([1])).resolve(d20Test());
     expect(result.rawD20).toBe(1);

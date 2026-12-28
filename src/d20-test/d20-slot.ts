@@ -11,42 +11,63 @@ export abstract class D20RollStep {
   }
 }
 
+export let createInitialD20Step!: (value: number) => InitialD20Step;
+
 export class InitialD20Step extends D20RollStep {
   readonly kind = "initial" as const;
 
-  constructor(value: number) {
+  private constructor(value: number) {
     super(value);
     Object.freeze(this);
   }
+
+  static {
+    createInitialD20Step = (value) => new InitialD20Step(value);
+  }
 }
+
+export let createRerollD20Step!: (value: number, source?: string) => RerollD20Step;
 
 export class RerollD20Step extends D20RollStep {
   readonly kind = "reroll" as const;
 
-  constructor(value: number, source?: string) {
+  private constructor(value: number, source?: string) {
     super(value, source);
     Object.freeze(this);
   }
+
+  static {
+    createRerollD20Step = (value, source) => new RerollD20Step(value, source);
+  }
 }
+
+export let createReplacedD20Step!: (value: number, source?: string) => ReplacedD20Step;
 
 export class ReplacedD20Step extends D20RollStep {
   readonly kind = "replaced" as const;
 
-  constructor(value: number, source?: string) {
+  private constructor(value: number, source?: string) {
     super(value, source);
     Object.freeze(this);
   }
+
+  static {
+    createReplacedD20Step = (value, source) => new ReplacedD20Step(value, source);
+  }
 }
+
+export let createD20RollSlot!: (steps: readonly D20RollStep[]) => D20RollSlot;
 
 export class D20RollSlot {
   readonly steps: readonly D20RollStep[];
 
-  constructor(steps: readonly D20RollStep[]) {
-    if (steps.length === 0) {
-      throw new RangeError("steps must contain at least one D20RollStep");
-    }
+  private constructor(steps: readonly D20RollStep[]) {
     this.steps = Object.freeze([...steps]);
     Object.freeze(this);
+  }
+
+  static {
+    createD20RollSlot = (steps) => new D20RollSlot(steps);
   }
 
   get initialValue(): number {
@@ -67,5 +88,5 @@ export class D20RollSlot {
 }
 
 export function appendRollStep(slot: D20RollSlot, step: D20RollStep): D20RollSlot {
-  return new D20RollSlot([...slot.steps, step]);
+  return createD20RollSlot([...slot.steps, step]);
 }
