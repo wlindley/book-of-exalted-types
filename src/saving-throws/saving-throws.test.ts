@@ -78,6 +78,7 @@ describe("AbilitySavingThrow and SavingThrowProfile", () => {
       kind: "saving-throw",
       saveKind: "ability",
       ability: Ability.WIS,
+      isConcentration: false,
       proficient: true,
     });
     expect(Object.isFrozen(test.context)).toBe(true);
