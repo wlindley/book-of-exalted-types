@@ -13,16 +13,26 @@ export type ResolvedOutcome<TContext = unknown> =
   | D20TestResult<TContext>
   | ContestOutcome<TContext>;
 
+let createShortCircuitDecision!: (
+  succeeded: boolean,
+  source?: string,
+) => ShortCircuitDecision;
+
 export class ShortCircuitDecision {
   readonly succeeded: boolean;
   readonly source?: string;
 
-  constructor(succeeded: boolean, source?: string) {
+  private constructor(succeeded: boolean, source?: string) {
     this.succeeded = succeeded;
     if (source !== undefined) {
       this.source = source;
     }
     Object.freeze(this);
+  }
+
+  static {
+    createShortCircuitDecision = (succeeded, source) =>
+      new ShortCircuitDecision(succeeded, source);
   }
 }
 
@@ -35,29 +45,47 @@ export abstract class BeforeRollEvent<TContext = unknown> {
   }
 }
 
+export let createStandaloneBeforeRollEvent!: <TContext>(
+  test: D20Test<TContext>,
+) => StandaloneBeforeRollEvent<TContext>;
+
 export class StandaloneBeforeRollEvent<TContext = unknown> extends BeforeRollEvent<TContext> {
   readonly canShortCircuit = false as const;
 
-  constructor(test: D20Test<TContext>) {
+  private constructor(test: D20Test<TContext>) {
     super(test);
     Object.freeze(this);
   }
+
+  static {
+    createStandaloneBeforeRollEvent = <TContext>(test: D20Test<TContext>) =>
+      new StandaloneBeforeRollEvent(test);
+  }
 }
+
+export let createContestBeforeRollEvent!: <TContext>(
+  test: D20Test<TContext>,
+) => ContestBeforeRollEvent<TContext>;
 
 export class ContestBeforeRollEvent<TContext = unknown> extends BeforeRollEvent<TContext> {
   readonly canShortCircuit = true as const;
 
-  constructor(test: D20Test<TContext>) {
+  private constructor(test: D20Test<TContext>) {
     super(test);
     Object.freeze(this);
   }
 
+  static {
+    createContestBeforeRollEvent = <TContext>(test: D20Test<TContext>) =>
+      new ContestBeforeRollEvent(test);
+  }
+
   fail(source?: string): ShortCircuitDecision {
-    return new ShortCircuitDecision(false, source);
+    return createShortCircuitDecision(false, source);
   }
 
   succeed(source?: string): ShortCircuitDecision {
-    return new ShortCircuitDecision(true, source);
+    return createShortCircuitDecision(true, source);
   }
 }
 
@@ -80,11 +108,17 @@ export abstract class AfterRollEvent<TContext = unknown> {
   }
 }
 
+export let createRolledAfterRollEvent!: <TContext>(
+  test: D20Test<TContext>,
+  result: D20TestResult<TContext>,
+  rng: RandomGenerator,
+) => RolledAfterRollEvent<TContext>;
+
 export class RolledAfterRollEvent<TContext = unknown> extends AfterRollEvent<TContext> {
   readonly rolled = true as const;
   readonly result: D20TestResult<TContext>;
 
-  constructor(
+  private constructor(
     test: D20Test<TContext>,
     result: D20TestResult<TContext>,
     rng: RandomGenerator,
@@ -93,13 +127,27 @@ export class RolledAfterRollEvent<TContext = unknown> extends AfterRollEvent<TCo
     this.result = result;
     Object.freeze(this);
   }
+
+  static {
+    createRolledAfterRollEvent = <TContext>(
+      test: D20Test<TContext>,
+      result: D20TestResult<TContext>,
+      rng: RandomGenerator,
+    ) => new RolledAfterRollEvent(test, result, rng);
+  }
 }
+
+export let createSkippedAfterRollEvent!: <TContext>(
+  test: D20Test<TContext>,
+  forced: ShortCircuitDecision,
+  rng: RandomGenerator,
+) => SkippedAfterRollEvent<TContext>;
 
 export class SkippedAfterRollEvent<TContext = unknown> extends AfterRollEvent<TContext> {
   readonly rolled = false as const;
   readonly forced: ShortCircuitDecision;
 
-  constructor(
+  private constructor(
     test: D20Test<TContext>,
     forced: ShortCircuitDecision,
     rng: RandomGenerator,
@@ -109,12 +157,20 @@ export class SkippedAfterRollEvent<TContext = unknown> extends AfterRollEvent<TC
     Object.freeze(this);
   }
 
+  static {
+    createSkippedAfterRollEvent = <TContext>(
+      test: D20Test<TContext>,
+      forced: ShortCircuitDecision,
+      rng: RandomGenerator,
+    ) => new SkippedAfterRollEvent(test, forced, rng);
+  }
+
   fail(source?: string): ShortCircuitDecision {
-    return new ShortCircuitDecision(false, source);
+    return createShortCircuitDecision(false, source);
   }
 
   succeed(source?: string): ShortCircuitDecision {
-    return new ShortCircuitDecision(true, source);
+    return createShortCircuitDecision(true, source);
   }
 }
 
@@ -122,14 +178,26 @@ export type AnyAfterRollEvent<TContext = unknown> =
   | RolledAfterRollEvent<TContext>
   | SkippedAfterRollEvent<TContext>;
 
+export let createAfterEvaluateEvent!: <TContext>(
+  outcome: ContestOutcome<TContext>,
+  rng: RandomGenerator,
+) => AfterEvaluateEvent<TContext>;
+
 export class AfterEvaluateEvent<TContext = unknown> {
   readonly outcome: ContestOutcome<TContext>;
   readonly rng: RandomGenerator;
 
-  constructor(outcome: ContestOutcome<TContext>, rng: RandomGenerator) {
+  private constructor(outcome: ContestOutcome<TContext>, rng: RandomGenerator) {
     this.outcome = outcome;
     this.rng = rng;
     Object.freeze(this);
+  }
+
+  static {
+    createAfterEvaluateEvent = <TContext>(
+      outcome: ContestOutcome<TContext>,
+      rng: RandomGenerator,
+    ) => new AfterEvaluateEvent(outcome, rng);
   }
 
   roll(test: D20Test<TContext>): D20TestResult<TContext> {
@@ -137,11 +205,20 @@ export class AfterEvaluateEvent<TContext = unknown> {
   }
 }
 
+export let createResolvedEvent!: <TContext>(
+  outcome: ResolvedOutcome<TContext>,
+) => ResolvedEvent<TContext>;
+
 export class ResolvedEvent<TContext = unknown> {
   readonly outcome: ResolvedOutcome<TContext>;
 
-  constructor(outcome: ResolvedOutcome<TContext>) {
+  private constructor(outcome: ResolvedOutcome<TContext>) {
     this.outcome = outcome;
     Object.freeze(this);
+  }
+
+  static {
+    createResolvedEvent = <TContext>(outcome: ResolvedOutcome<TContext>) =>
+      new ResolvedEvent(outcome);
   }
 }

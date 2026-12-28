@@ -2,16 +2,18 @@ import type { RandomGenerator } from "../dice/index.js";
 import { D20Test } from "./d20-test.js";
 import { D20TestResult } from "./d20-test-result.js";
 import {
-  AfterEvaluateEvent,
-  ContestBeforeRollEvent,
-  ResolvedEvent,
-  RolledAfterRollEvent,
   ShortCircuitDecision,
-  SkippedAfterRollEvent,
-  StandaloneBeforeRollEvent,
+  createAfterEvaluateEvent,
+  createContestBeforeRollEvent,
+  createResolvedEvent,
+  createRolledAfterRollEvent,
+  createSkippedAfterRollEvent,
+  createStandaloneBeforeRollEvent,
+  type AfterEvaluateEvent,
   type AnyAfterRollEvent,
   type AnyBeforeRollEvent,
   type ContestOutcome,
+  type ResolvedEvent,
   type ResolvedOutcome,
 } from "./events.js";
 import { rollD20Test } from "./roll-core.js";
@@ -61,8 +63,8 @@ export async function runBeforeRoll<TContext>(
   for (const interceptor of interceptors) {
     if (interceptor.beforeRoll === undefined) continue;
     const event = canShortCircuit
-      ? new ContestBeforeRollEvent(current)
-      : new StandaloneBeforeRollEvent(current);
+      ? createContestBeforeRollEvent(current)
+      : createStandaloneBeforeRollEvent(current);
     const next = await interceptor.beforeRoll(event);
     if (next instanceof ShortCircuitDecision) {
       if (!canShortCircuit) {
@@ -96,8 +98,8 @@ export async function runAfterRoll<TContext>(
   for (const interceptor of interceptors) {
     if (interceptor.afterRoll === undefined) continue;
     const event = current.rolled
-      ? new RolledAfterRollEvent(current.test, current.result, rng)
-      : new SkippedAfterRollEvent(current.test, current.forced, rng);
+      ? createRolledAfterRollEvent(current.test, current.result, rng)
+      : createSkippedAfterRollEvent(current.test, current.forced, rng);
     const next = await interceptor.afterRoll(event);
     if (next instanceof D20TestResult) {
       current = { rolled: true, test: current.test, result: next };
@@ -137,7 +139,7 @@ export async function runAfterEvaluate<
   let outcome = initial;
   for (const interceptor of interceptors) {
     if (interceptor.afterEvaluate === undefined) continue;
-    const next = await interceptor.afterEvaluate(new AfterEvaluateEvent(outcome, rng));
+    const next = await interceptor.afterEvaluate(createAfterEvaluateEvent(outcome, rng));
     if (next !== undefined) {
       if (!isExpected(next)) {
         throw new TypeError(`afterEvaluate must return ${expectedName}`);
@@ -152,7 +154,7 @@ export async function runResolved<TContext>(
   outcome: ResolvedOutcome<TContext>,
   interceptors: readonly D20TestInterceptor<TContext>[],
 ): Promise<void> {
-  const event = new ResolvedEvent(outcome);
+  const event = createResolvedEvent(outcome);
   for (const interceptor of interceptors) {
     if (interceptor.resolved !== undefined) {
       await interceptor.resolved(event);
