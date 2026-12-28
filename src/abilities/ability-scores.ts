@@ -1,9 +1,14 @@
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { ALL_ABILITIES, Ability } from "./ability.js";
 
+export interface AbilityScoreLookup {
+  value(ability: Ability): number | undefined;
+  modifier(ability: Ability): number | undefined;
+}
+
 export type AbilityScoresInit = Readonly<Record<Ability, number>>;
 
-export class AbilityScores {
+export class AbilityScores implements AbilityScoreLookup {
   readonly strength: number;
   readonly dexterity: number;
   readonly constitution: number;
