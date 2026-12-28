@@ -7,6 +7,7 @@ import {
   damageTag,
   damageType,
   type DamageTag,
+  type DamageType,
 } from "./index.js";
 
 describe("DamagePool and damage()", () => {
@@ -226,5 +227,119 @@ describe("DamagePool and damage()", () => {
       ],
       reductions: [{ pool: { groups: [], modifiers: [2] } }],
     });
+  });
+
+  it("normalizes damage type and deduplicates normalized tags on direct DamagePool construction", () => {
+    const pool = new DamagePool([
+      {
+        pool: dice(1, D6),
+        type: "  Fire  " as DamageType,
+        tags: ["  Weapon  " as DamageTag, "weapon", "Sneak   Attack" as DamageTag],
+      },
+    ]);
+
+    expect(pool.components[0]?.type).toBe("fire");
+    expect(pool.components[0]?.tags).toEqual(["weapon", "sneak attack"]);
+  });
+
+  it.each([null, "not-an-array", new Set()])(
+    "rejects non-array components %j on direct DamagePool construction",
+    (badComponents) => {
+      expect(() => new DamagePool(badComponents as never)).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse components array on direct DamagePool construction", () => {
+    expect(() => new DamagePool(new Array(1))).toThrow(TypeError);
+  });
+
+  it.each([null, 42, []])(
+    "rejects non-object component %j on direct DamagePool construction",
+    (badComponent) => {
+      expect(() => new DamagePool([badComponent as never])).toThrow(TypeError);
+    },
+  );
+
+  it("rejects non-DicePool component pool on direct DamagePool construction", () => {
+    expect(
+      () => new DamagePool([{ pool: {} as never, type: "fire", tags: [] }]),
+    ).toThrow(TypeError);
+  });
+
+  it("rejects blank component type on direct DamagePool construction", () => {
+    expect(
+      () => new DamagePool([{ pool: dice(1, D6), type: "   " as never, tags: [] }]),
+    ).toThrow(RangeError);
+  });
+
+  it.each([null, "weapon", new Set(["weapon"])])(
+    "rejects non-array tags %j on direct DamagePool construction",
+    (badTags) => {
+      expect(
+        () => new DamagePool([{ pool: dice(1, D6), type: "fire", tags: badTags as never }]),
+      ).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse tags array on direct DamagePool construction", () => {
+    expect(
+      () => new DamagePool([{ pool: dice(1, D6), type: "fire", tags: new Array(1) }]),
+    ).toThrow(TypeError);
+  });
+
+  it.each([null, "not-an-array", new Set()])(
+    "rejects non-array reductions %j on direct DamagePool construction",
+    (badReductions) => {
+      expect(() => new DamagePool([], badReductions as never)).toThrow(TypeError);
+    },
+  );
+
+  it("rejects sparse reductions array on direct DamagePool construction", () => {
+    expect(() => new DamagePool([], new Array(1))).toThrow(TypeError);
+  });
+
+  it.each([null, 42, []])(
+    "rejects non-object reduction %j on direct DamagePool construction",
+    (badReduction) => {
+      expect(() => new DamagePool([], [badReduction as never])).toThrow(TypeError);
+    },
+  );
+
+  it("rejects non-DicePool reduction pool on direct DamagePool construction", () => {
+    expect(() => new DamagePool([], [{ pool: {} as never }])).toThrow(TypeError);
+  });
+
+  it("rejects non-DicePool in plus()", () => {
+    expect(() => damage().plus({} as never, "fire")).toThrow(TypeError);
+  });
+
+  it("defaults omitted tags to an empty array when an empty options object is provided", () => {
+    const pool = damage(dice(1, D6), "fire", {});
+
+    expect(pool.components[0]?.tags).toEqual([]);
+  });
+
+  it("rejects null options in plus()", () => {
+    expect(() => damage().plus(dice(1, D6), "fire", null as never)).toThrow(TypeError);
+  });
+
+  it("rejects null tags in plus() options", () => {
+    expect(() => damage().plus(dice(1, D6), "fire", { tags: null as never })).toThrow(TypeError);
+  });
+
+  it("rejects non-DicePool non-number reduction in minus()", () => {
+    expect(() => damage().minus({} as never)).toThrow(TypeError);
+  });
+
+  it("rejects partial damage() call missing type", () => {
+    expect(() => (damage as (pool?: unknown, type?: unknown) => DamagePool)(dice(1, D6))).toThrow(
+      TypeError,
+    );
+  });
+
+  it("rejects partial damage() call missing pool", () => {
+    expect(() =>
+      (damage as (pool?: unknown, type?: unknown) => DamagePool)(undefined, "fire"),
+    ).toThrow(TypeError);
   });
 });

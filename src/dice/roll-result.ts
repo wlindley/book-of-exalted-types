@@ -1,6 +1,6 @@
-import { assertIntegerInRange, assertObject } from "../internal/validation.js";
+import { assertArray, assertIntegerInRange, assertObject } from "../internal/validation.js";
 import { assertDie, type Die } from "./die.js";
-import { assertArray, assertSign, normalizeModifiers } from "./validation.js";
+import { assertSign, normalizeModifiers } from "./validation.js";
 
 export interface DiceGroupResult {
   readonly die: Die;
