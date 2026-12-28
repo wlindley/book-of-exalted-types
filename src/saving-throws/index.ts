@@ -41,7 +41,9 @@ export {
   type VoluntaryFailure,
 } from "./saving-throw.js";
 export {
+  DeathSaveEffect,
   DeathSaveStatus,
+  DeathSaveTransition,
   DeathSaves,
   deathSaves,
   type DeathSaveDamageOptions,
