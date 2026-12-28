@@ -169,6 +169,7 @@ describe("d20-test opposed interceptors end-to-end", () => {
     );
 
     expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      kind: "opposed",
       rolled: false,
       isInitiatorPreRolled: false,
       isOpponentPreRolled: false,

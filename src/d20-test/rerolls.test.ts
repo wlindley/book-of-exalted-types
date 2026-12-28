@@ -151,6 +151,7 @@ describe("d20-test automatic and post-roll rerolls end-to-end", () => {
     const rule = new RerollFacesRule([1, 2], { maxRerolls: 2, source: "Halfling Luck" });
 
     expect(JSON.parse(JSON.stringify(rule))).toEqual({
+      kind: "reroll-faces",
       faces: [1, 2],
       maxRerolls: 2,
       source: "Halfling Luck",

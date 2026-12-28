@@ -2,6 +2,7 @@ import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { assertD20Face } from "./validation.js";
 
 export interface D20RerollRule {
+  readonly kind?: string;
   readonly source?: string;
   selectSlotsToReroll(
     values: readonly number[],
@@ -15,6 +16,7 @@ export interface RerollFacesOptions {
 }
 
 export class RerollFacesRule implements D20RerollRule {
+  readonly kind = "reroll-faces" as const;
   readonly faces: readonly number[];
   readonly maxRerolls: number;
   readonly source?: string;

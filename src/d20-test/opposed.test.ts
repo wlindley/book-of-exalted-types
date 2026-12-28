@@ -95,19 +95,20 @@ describe("d20-test opposed resolution end-to-end", () => {
     );
 
     expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      kind: "opposed",
       rolled: true,
       isInitiatorPreRolled: false,
       isOpponentPreRolled: false,
       initiator: {
-        slots: [{ steps: [{ value: 14 }] }],
-        selectionPolicy: { dieCount: 1 },
-        modifiers: [{ value: 4, source: "Stealth" }],
+        slots: [{ steps: [{ kind: "initial", value: 14 }] }],
+        selectionPolicy: { kind: "single", dieCount: 1 },
+        modifiers: [{ kind: "flat", value: 4, source: "Stealth" }],
         context: { actorId: "rogue" },
       },
       opponent: {
-        slots: [{ steps: [{ value: 10 }] }],
-        selectionPolicy: { dieCount: 1 },
-        modifiers: [{ value: 2, source: "Perception" }],
+        slots: [{ steps: [{ kind: "initial", value: 10 }] }],
+        selectionPolicy: { kind: "single", dieCount: 1 },
+        modifiers: [{ kind: "flat", value: 2, source: "Perception" }],
         context: { actorId: "guard" },
       },
     });

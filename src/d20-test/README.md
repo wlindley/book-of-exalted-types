@@ -79,36 +79,36 @@ Immutable, JSON-serializable D20 Test specification.
 - `test.plus(count, die, source?)` / `test.minus(count, die, source?)`: Adds or subtracts bonus/penalty dice with an optional `source` label (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
 - `test.withAdvantage(source?)` / `test.withAdvantage(count, source?)`: Adds an advantage source (default `count = 2`, `count >= 2`, max-wins per side).
 - `test.withDisadvantage(source?)` / `test.withDisadvantage(count, source?)`: Adds a disadvantage source; any advantage plus any disadvantage cancels to 1d20 while retaining both source lists.
-- `test.withSelectionPolicy(policy)`: Overrides advantage/disadvantage with a custom `D20SelectionPolicy` (`{ dieCount, selectSlot(values) }`, `dieCount >= 1`).
+- `test.withSelectionPolicy(policy)`: Overrides advantage/disadvantage with a custom `D20SelectionPolicy` (`{ kind?, dieCount, selectSlot(values) }`, `dieCount >= 1`; built-in policies serialize with `kind: "single" | "highest" | "lowest"`).
 - `test.withFloor(minValue, source?)`: Sets a minimum d20 floor (`1–20`, e.g., Reliable Talent `10`); multiple floors resolve to the highest `minValue`.
-- `test.withRerollRule(rule)`: Registers an automatic pre-roll `D20RerollRule` (e.g., `new RerollFacesRule([1], { maxRerolls: 1, source: "Halfling Luck" })`, prioritizing the selected slot when multiple slots match).
+- `test.withRerollRule(rule)`: Registers an automatic pre-roll `D20RerollRule` (e.g., `new RerollFacesRule([1], { maxRerolls: 1, source: "Halfling Luck" })` with `kind: "reroll-faces"`, prioritizing the selected slot when multiple slots match).
 - `test.withFixedD20(value, source?)`: Sets a predetermined d20 face (`1–20`, e.g., Portent), bypassing d20 RNG and automatic reroll rules.
 - `test.withContext(nextContext)`: Returns a new `D20Test` with updated context metadata.
 
 ### Modifiers (`ModifierSpec` & `AppliedModifier`)
-- `FlatModifierSpec`: `{ value, source? }` with `roll(rng)` → `AppliedFlatModifier`.
-- `DiceModifierSpec`: `{ count, die, sign, source? }` with `roll(rng)` → `AppliedDiceModifier`.
-- `AppliedFlatModifier`: `{ value, total, source? }`.
-- `AppliedDiceModifier`: `{ die, rolls, sign, total, source? }`.
+- `FlatModifierSpec`: `{ kind: "flat", value, source? }` with `roll(rng)` → `AppliedFlatModifier`.
+- `DiceModifierSpec`: `{ kind: "dice", count, die, sign, source? }` with `roll(rng)` → `AppliedDiceModifier`.
+- `AppliedFlatModifier`: `{ kind: "flat", value, total, source? }`.
+- `AppliedDiceModifier`: `{ kind: "dice", die, rolls, sign, total, source? }`.
 
 ### `D20TestResult<TContext>` & `D20RollSlot`
 - `new D20TestResult(init: D20TestResultInit<TContext>)`: Directly constructs a frozen `D20TestResult`, validating non-empty `slots` (one `D20RollSlot` per d20 rolled—1 normally, 2 for advantage/disadvantage, 3 for Elven Accuracy) and eager `selectionPolicy.selectSlot()` bounds.
-- `D20RollSlot`: Represents a single rolled d20 die within `result.slots`, storing a frozen non-empty `steps` audit history (`D20RollStep`: `InitialD20Step`, `RerollD20Step`, `ReplacedD20Step`) along with `initialValue`, `value`, `wasRerolled`, and `wasReplaced`.
+- `D20RollSlot`: Represents a single rolled d20 die within `result.slots`, storing a frozen non-empty `steps` audit history (`D20RollStep`: `InitialD20Step` with `kind: "initial"`, `RerollD20Step` with `kind: "reroll"`, `ReplacedD20Step` with `kind: "replaced"`) along with `initialValue`, `value`, `wasRerolled`, and `wasReplaced`.
 - **Properties**: `slots`, `selectionPolicy`, `floor`, `selectedSlotIndex`, `selectedSlot`, `rawD20`, `effectiveD20`, `isFloorApplied`, `isNatural1`, `isNatural20`, `modifiers`, `modifierTotal`, `total`, `context`.
 - `result.plus(modifier, source?)` / `result.minus(modifier, source?)`: Returns a new result with a flat post-roll modifier.
 - `result.plus(count, die, options?)` / `result.minus(count, die, options?)`: Rolls and appends a post-roll dice modifier (`options?: RollActionOptions` — `{ rng?, source? }`).
 - `result.rerollDie(slotIndex, options?)` / `result.replaceDie(slotIndex, value, source?)` / `result.rerollAll(options?)`: Post-roll immutable d20 transforms preserving audit history.
 
 ### Outcomes (`D20TestOutcome`)
-Concrete outcome classes narrowed via `instanceof` (`D20TestOutcome`, `TargetTestOutcome`, `OpposedTestOutcome`) and boolean `outcome.rolled`. All outcomes expose `rolled`, `naturalSucceeded`, `succeeded`, `override` (`OutcomeOverride | undefined`), and `withOverride(succeeded, source?)`.
+Concrete outcome classes narrowed via `instanceof` (`D20TestOutcome`, `TargetTestOutcome`, `OpposedTestOutcome`), `outcome.kind` (`"target" | "opposed"` on `ContestOutcome`), and boolean `outcome.rolled`. All outcomes expose `kind`, `rolled`, `naturalSucceeded`, `succeeded`, `override` (`OutcomeOverride | undefined`), and `withOverride(succeeded, source?)`.
 
-- `TargetOutcome<TContext>` (`RolledTargetOutcome | SkippedTargetOutcome`):
-  - `RolledTargetOutcome`: `rolled === true`, `test`, `target`, `evaluator`, `result`, `margin`, `withResult(result)`, `withOverride(succeeded, source?)`.
-  - `SkippedTargetOutcome`: `rolled === false`, `test`, `target`, `evaluator`, `forced` (`OutcomeOverride`), `withResult(result)`, `withOverride(succeeded, source?)`.
-  - `TargetOutcomeEvaluator`: Pluggable `evaluate(roll: TargetRollSnapshot, target: number): boolean` interface (`TargetRollSnapshot`: `{ rawD20, total }`, defaults to meet-or-beat).
-- `OpposedOutcome<TContext>` (`RolledOpposedOutcome | SkippedOpposedOutcome`):
-  - `RolledOpposedOutcome`: `rolled === true`, `initiator`, `opponent`, `margin` (`>= 0` succeeds — ties favor initiator), `isInitiatorPreRolled`, `isOpponentPreRolled`, `withInitiator(result)`, `withOpponent(result)`, `withOverride(succeeded, source?)`.
-  - `SkippedOpposedOutcome`: `rolled === false`, `initiator`, `opponent`, `forced` (`OutcomeOverride`), `isInitiatorPreRolled`, `isOpponentPreRolled`, `withResults(initiator, opponent)`, `withOverride(succeeded, source?)`.
+- `TargetOutcome<TContext>` (`RolledTargetOutcome | SkippedTargetOutcome`, `kind: "target"`):
+  - `RolledTargetOutcome`: `kind === "target"`, `rolled === true`, `test`, `target`, `evaluator`, `result`, `margin`, `withResult(result)`, `withOverride(succeeded, source?)`.
+  - `SkippedTargetOutcome`: `kind === "target"`, `rolled === false`, `test`, `target`, `evaluator`, `forced` (`OutcomeOverride`), `withResult(result)`, `withOverride(succeeded, source?)`.
+  - `TargetOutcomeEvaluator`: Pluggable `{ kind?, evaluate(roll: TargetRollSnapshot, target: number): boolean }` interface (`TargetRollSnapshot`: `{ rawD20, total }`, defaults to meet-or-beat with `kind: "meet-or-beat"`).
+- `OpposedOutcome<TContext>` (`RolledOpposedOutcome | SkippedOpposedOutcome`, `kind: "opposed"`):
+  - `RolledOpposedOutcome`: `kind === "opposed"`, `rolled === true`, `initiator`, `opponent`, `margin` (`>= 0` succeeds — ties favor initiator), `isInitiatorPreRolled`, `isOpponentPreRolled`, `withInitiator(result)`, `withOpponent(result)`, `withOverride(succeeded, source?)`.
+  - `SkippedOpposedOutcome`: `kind === "opposed"`, `rolled === false`, `initiator`, `opponent`, `forced` (`OutcomeOverride`), `isInitiatorPreRolled`, `isOpponentPreRolled`, `withResults(initiator, opponent)`, `withOverride(succeeded, source?)`.
 - `ContestOutcome<TContext>`: `TargetOutcome<TContext> | OpposedOutcome<TContext>`.
 - `ResolvedOutcome<TContext>`: `D20TestResult<TContext> | ContestOutcome<TContext>`.
 

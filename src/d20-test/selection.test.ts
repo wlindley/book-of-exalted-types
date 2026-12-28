@@ -126,4 +126,26 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
     expect(result.isFloorApplied).toBe(true);
     expect(calls).toBe(2);
   });
+
+  it("serializes advantage selectionPolicy with kind highest", async () => {
+    const advantage = await new D20TestResolver(sequenceRng([4, 17])).resolve(
+      d20Test().withAdvantage("Help"),
+    );
+
+    expect(JSON.parse(JSON.stringify(advantage)).selectionPolicy).toEqual({
+      kind: "highest",
+      dieCount: 2,
+    });
+  });
+
+  it("serializes disadvantage selectionPolicy with kind lowest", async () => {
+    const disadvantage = await new D20TestResolver(sequenceRng([17, 4])).resolve(
+      d20Test().withDisadvantage("Prone"),
+    );
+
+    expect(JSON.parse(JSON.stringify(disadvantage)).selectionPolicy).toEqual({
+      kind: "lowest",
+      dieCount: 2,
+    });
+  });
 });

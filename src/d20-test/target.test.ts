@@ -125,22 +125,23 @@ describe("d20-test target resolution end-to-end", () => {
     ).withOverride(false, "Silvery Barbs");
 
     expect(JSON.parse(JSON.stringify(outcome))).toEqual({
+      kind: "target",
       rolled: true,
       target: 15,
-      evaluator: {},
+      evaluator: { kind: "meet-or-beat" },
       override: { succeeded: false, source: "Silvery Barbs" },
       test: {
         context: { actorId: "a1" },
-        modifiers: [{ value: 3, source: "Dexterity" }],
+        modifiers: [{ kind: "flat", value: 3, source: "Dexterity" }],
         advantageSources: [],
         disadvantageSources: [],
         floors: [],
         rerollRules: [],
       },
       result: {
-        slots: [{ steps: [{ value: 12 }] }],
-        selectionPolicy: { dieCount: 1 },
-        modifiers: [{ value: 3, source: "Dexterity" }],
+        slots: [{ steps: [{ kind: "initial", value: 12 }] }],
+        selectionPolicy: { kind: "single", dieCount: 1 },
+        modifiers: [{ kind: "flat", value: 3, source: "Dexterity" }],
         context: { actorId: "a1" },
       },
     });

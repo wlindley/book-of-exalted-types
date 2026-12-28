@@ -1,4 +1,5 @@
 export abstract class D20RollStep {
+  abstract readonly kind: "initial" | "reroll" | "replaced";
   readonly value: number;
   readonly source?: string;
 
@@ -11,6 +12,8 @@ export abstract class D20RollStep {
 }
 
 export class InitialD20Step extends D20RollStep {
+  readonly kind = "initial" as const;
+
   constructor(value: number) {
     super(value);
     Object.freeze(this);
@@ -18,6 +21,8 @@ export class InitialD20Step extends D20RollStep {
 }
 
 export class RerollD20Step extends D20RollStep {
+  readonly kind = "reroll" as const;
+
   constructor(value: number, source?: string) {
     super(value, source);
     Object.freeze(this);
@@ -25,6 +30,8 @@ export class RerollD20Step extends D20RollStep {
 }
 
 export class ReplacedD20Step extends D20RollStep {
+  readonly kind = "replaced" as const;
+
   constructor(value: number, source?: string) {
     super(value, source);
     Object.freeze(this);

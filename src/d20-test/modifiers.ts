@@ -2,16 +2,19 @@ import { dice, type Die, type RandomGenerator } from "../dice/index.js";
 import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export interface AppliedModifier {
+  readonly kind?: string;
   readonly source?: string;
   readonly total: number;
 }
 
 export interface ModifierSpec {
+  readonly kind?: string;
   readonly source?: string;
   roll(rng: RandomGenerator): AppliedModifier;
 }
 
 export class AppliedFlatModifier implements AppliedModifier {
+  readonly kind = "flat" as const;
   readonly value: number;
   readonly source?: string;
 
@@ -29,6 +32,7 @@ export class AppliedFlatModifier implements AppliedModifier {
 }
 
 export class AppliedDiceModifier implements AppliedModifier {
+  readonly kind = "dice" as const;
   readonly die: Die;
   readonly rolls: readonly number[];
   readonly sign: 1 | -1;
@@ -54,6 +58,7 @@ export class AppliedDiceModifier implements AppliedModifier {
 }
 
 export class FlatModifierSpec implements ModifierSpec {
+  readonly kind = "flat" as const;
   readonly value: number;
   readonly source?: string;
 
@@ -72,6 +77,7 @@ export class FlatModifierSpec implements ModifierSpec {
 }
 
 export class DiceModifierSpec implements ModifierSpec {
+  readonly kind = "dice" as const;
   readonly count: number;
   readonly die: Die;
   readonly sign: 1 | -1;
