@@ -1,8 +1,8 @@
-import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
+import { AbilityScores, ProficiencyBonus, type Ability } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
 import { assertObject } from "../internal/validation.js";
 import { assertAbility, skill, type Skill } from "./skill.js";
-import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
+import { HalfProficiencyScope, ProficiencyTier, Skills } from "./skills.js";
 
 export interface ToolProficiency {
   readonly source?: string;
@@ -140,7 +140,6 @@ function toolProficiencySource(tool: ToolProficiency): string {
 
 function resolveSkillAbility(target: Skill, skillSet: Skills, override?: Ability): Ability {
   if (override !== undefined) {
-    assertAbility(override);
     return override;
   }
   const resolved = skillSet.defaultAbility(target);
@@ -154,21 +153,18 @@ function buildCheckContext(
   check: RawAbilityCheck | SkillCheck,
   skillSet: Skills,
 ): AbilityCheckContext {
-  const tool =
-    check.toolProficiency !== undefined ? freezeToolProficiency(check.toolProficiency) : undefined;
-  if (check.kind === "skill") {
-    const normalizedSkill = skill(check.skill);
-    const ability = resolveSkillAbility(normalizedSkill, skillSet, check.ability);
-    const proficiencyTier = skillSet.proficiency(normalizedSkill);
+  const tool = check.toolProficiency;
+  if (check instanceof SkillCheck) {
+    const ability = resolveSkillAbility(check.skill, skillSet, check.ability);
+    const proficiencyTier = skillSet.proficiency(check.skill);
     const base = {
       kind: "ability-check" as const,
       ability,
-      skill: normalizedSkill,
+      skill: check.skill,
       proficiencyTier,
     };
     return Object.freeze(tool !== undefined ? { ...base, toolProficiency: tool } : base);
   }
-  assertAbility(check.ability);
   const proficiencyTier =
     skillSet.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
       ? ProficiencyTier.HALF
@@ -358,12 +354,28 @@ function maxPassiveScore(subject: AbilityCheckSubject, checks: readonly SkillChe
   return best;
 }
 
+function assertSingleCheck(check: unknown): asserts check is RawAbilityCheck | SkillCheck {
+  if (!(check instanceof RawAbilityCheck) && !(check instanceof SkillCheck)) {
+    throw new TypeError("check must be a RawAbilityCheck, SkillCheck, or AnySkillCheck");
+  }
+}
+
 export class AbilityCheckProfile implements AbilityCheckSubject {
   readonly abilities: AbilityScores;
   readonly proficiencyBonus: ProficiencyBonus;
   readonly skills: Skills;
 
   constructor(subject: AbilityCheckSubject) {
+    assertObject(subject, "subject");
+    if (!(subject.abilities instanceof AbilityScores)) {
+      throw new TypeError("abilities must be an AbilityScores");
+    }
+    if (!(subject.proficiencyBonus instanceof ProficiencyBonus)) {
+      throw new TypeError("proficiencyBonus must be a ProficiencyBonus");
+    }
+    if (!(subject.skills instanceof Skills)) {
+      throw new TypeError("skills must be a Skills");
+    }
     this.abilities = subject.abilities;
     this.proficiencyBonus = subject.proficiencyBonus;
     this.skills = subject.skills;
@@ -371,14 +383,18 @@ export class AbilityCheckProfile implements AbilityCheckSubject {
   }
 
   d20Test(check: AbilityCheck): D20Test<AbilityCheckContext> {
-    return check.kind === "any-skill"
-      ? selectBestCheck(this, check.checks).test
-      : evaluateCheck(this, check).test;
+    if (check instanceof AnySkillCheck) {
+      return selectBestCheck(this, check.checks).test;
+    }
+    assertSingleCheck(check);
+    return evaluateCheck(this, check).test;
   }
 
   passiveScore(check: AbilityCheck): number {
-    return check.kind === "any-skill"
-      ? maxPassiveScore(this, check.checks)
-      : passiveScoreOf(evaluateCheck(this, check));
+    if (check instanceof AnySkillCheck) {
+      return maxPassiveScore(this, check.checks);
+    }
+    assertSingleCheck(check);
+    return passiveScoreOf(evaluateCheck(this, check));
   }
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Ability } from "../abilities/index.js";
+import { Ability, ProficiencyBonus } from "../abilities/index.js";
 import { D20TestResolver } from "../d20-test/index.js";
-import { abilityCheckProfile } from "../testing/ability-check.js";
+import { abilityCheckProfile, abilityScores } from "../testing/ability-check.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
+  AbilityCheckProfile,
   HalfProficiencyScope,
   ProficiencyTier,
   RawAbilityCheck,
@@ -1101,5 +1102,65 @@ describe("AbilityCheckProfile", () => {
         proficientFloors: [],
       },
     });
+  });
+
+  it.each([[null], [undefined], [[]]])(
+    "rejects non-object subject %j on AbilityCheckProfile construction",
+    (badSubject) => {
+      expect(() => new AbilityCheckProfile(badSubject as never)).toThrow(TypeError);
+    },
+  );
+
+  it("rejects non-AbilityScores abilities on AbilityCheckProfile construction", () => {
+    expect(
+      () =>
+        new AbilityCheckProfile({
+          abilities: {} as never,
+          proficiencyBonus: new ProficiencyBonus(2),
+          skills: skills(),
+        }),
+    ).toThrow(TypeError);
+  });
+
+  it("rejects non-ProficiencyBonus proficiencyBonus on AbilityCheckProfile construction", () => {
+    expect(
+      () =>
+        new AbilityCheckProfile({
+          abilities: abilityScores({}),
+          proficiencyBonus: { value: 2 } as never,
+          skills: skills(),
+        }),
+    ).toThrow(TypeError);
+  });
+
+  it("rejects non-Skills skills on AbilityCheckProfile construction", () => {
+    expect(
+      () =>
+        new AbilityCheckProfile({
+          abilities: abilityScores({}),
+          proficiencyBonus: new ProficiencyBonus(2),
+          skills: {} as never,
+        }),
+    ).toThrow(TypeError);
+  });
+
+  it.each([
+    null,
+    { kind: "skill", skill: "stealth" },
+    { kind: "ability", ability: "strength" },
+    { kind: "any-skill", checks: [] },
+  ])("rejects non-AbilityCheck input %j in d20Test", (badCheck) => {
+    const profile = abilityCheckProfile({ pb: 2 });
+    expect(() => profile.d20Test(badCheck as never)).toThrow(TypeError);
+  });
+
+  it.each([
+    null,
+    { kind: "skill", skill: "stealth" },
+    { kind: "ability", ability: "strength" },
+    { kind: "any-skill", checks: [] },
+  ])("rejects non-AbilityCheck input %j in passiveScore", (badCheck) => {
+    const profile = abilityCheckProfile({ pb: 2 });
+    expect(() => profile.passiveScore(badCheck as never)).toThrow(TypeError);
   });
 });
