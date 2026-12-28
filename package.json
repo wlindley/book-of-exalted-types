@@ -28,6 +28,10 @@
     "./skills": {
       "types": "./dist/skills/index.d.ts",
       "import": "./dist/skills/index.js"
+    },
+    "./saving-throws": {
+      "types": "./dist/saving-throws/index.d.ts",
+      "import": "./dist/saving-throws/index.js"
     }
   },
   "engines": {
