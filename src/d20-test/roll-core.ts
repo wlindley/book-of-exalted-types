@@ -7,7 +7,7 @@ import {
   RerollD20Step,
   appendRollStep,
 } from "./d20-slot.js";
-import { D20TestResult } from "./d20-test-result.js";
+import { createD20TestResult, type D20TestResult } from "./d20-test-result.js";
 import { SINGLE_D20_POLICY, type D20SelectionPolicy } from "./selection-policy.js";
 import { assertSlotIndex } from "./validation.js";
 
@@ -66,10 +66,10 @@ export function rollD20Test<TContext>(
 ): D20TestResult<TContext> {
   const { slots, selectionPolicy } = rollD20Slots(test, rng);
   const modifiers = test.modifiers.map((spec) => spec.roll(rng));
-  return new D20TestResult({
+  return createD20TestResult({
     slots,
     selectionPolicy,
-    ...(test.floor !== undefined ? { floor: test.floor } : {}),
+    floor: test.floor,
     modifiers,
     context: test.context,
   });

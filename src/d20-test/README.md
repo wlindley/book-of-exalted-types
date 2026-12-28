@@ -43,7 +43,6 @@ import {
   type D20Floor,
   type FixedD20,
   type D20TestInit,
-  type D20TestResultInit,
   type RollActionOptions,
   type AppliedModifier,
   type ModifierSpec,
@@ -96,7 +95,6 @@ Immutable, JSON-serializable D20 Test specification.
 - `AppliedDiceModifier`: `{ kind: "dice", die, rolls, sign, total, source? }`.
 
 ### `D20TestResult<TContext>` & `D20RollSlot`
-- `new D20TestResult(init: D20TestResultInit<TContext>)`: Directly constructs a frozen `D20TestResult` (`slots`, `selectionPolicy`, and `context` are required; `modifiers` defaults to `[]` and `floor` defaults to `undefined`), validating non-empty `slots` (one `D20RollSlot` per d20 rolled—1 normally, 2 for advantage/disadvantage, 3 for Elven Accuracy) and eager `selectionPolicy.selectSlot()` bounds.
 - `D20RollSlot`: Represents a single rolled d20 die within `result.slots`, storing a frozen non-empty `steps` audit history (`D20RollStep`: `InitialD20Step` with `kind: "initial"`, `RerollD20Step` with `kind: "reroll"`, `ReplacedD20Step` with `kind: "replaced"`) along with `initialValue`, `value`, `wasRerolled`, and `wasReplaced`.
 - **Properties**: `slots`, `selectionPolicy`, `floor`, `selectedSlotIndex`, `selectedSlot`, `rawD20`, `effectiveD20`, `isFloorApplied`, `isNatural1`, `isNatural20`, `modifiers`, `modifierTotal`, `total`, `context`.
 - `result.plus(modifier, source?)` / `result.minus(modifier, source?)`: Returns a new result with a flat post-roll modifier.
