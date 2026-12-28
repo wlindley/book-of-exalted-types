@@ -12,12 +12,23 @@ export interface DeathSavesInit {
   readonly failures?: number;
 }
 
+export interface DeathSaveDamageOptions {
+  readonly critical?: boolean;
+}
+
 function validateDeathSavesState(status: DeathSaveStatus, successes: number, failures: number): void {
   const maxSuccesses = status === DeathSaveStatus.STABLE ? 0 : 2;
   const minFailures = status === DeathSaveStatus.DEAD ? 3 : 0;
   const maxFailures = status === DeathSaveStatus.DYING ? 2 : minFailures;
   assertIntegerInRange(successes, 0, maxSuccesses, "successes");
   assertIntegerInRange(failures, minFailures, maxFailures, "failures");
+}
+
+function advanceFailures(successes: number, failures: number, delta: number): DeathSaves {
+  const totalFailures = failures + delta;
+  return totalFailures >= 3
+    ? new DeathSaves({ status: DeathSaveStatus.DEAD, successes, failures: 3 })
+    : new DeathSaves({ status: DeathSaveStatus.DYING, successes, failures: totalFailures });
 }
 
 export class DeathSaves {
@@ -34,6 +45,11 @@ export class DeathSaves {
     this.successes = successes;
     this.failures = failures;
     Object.freeze(this);
+  }
+
+  applyDamage(options?: DeathSaveDamageOptions): DeathSaves {
+    if (this.status === DeathSaveStatus.DEAD) return this;
+    return advanceFailures(this.successes, this.failures, options?.critical ? 2 : 1);
   }
 
   stabilize(): DeathSaves {
