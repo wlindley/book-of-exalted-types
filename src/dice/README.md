@@ -53,7 +53,6 @@ Immutable, serializable fluent builder for rolling groups of dice, mixed dice, a
 ### `RollResult` & `DiceGroupResult`
 Immutable result of rolling a `DicePool`.
 
-- `new RollResult(groups?: readonly DiceGroupResult[], modifiers?: readonly number[])`: Directly constructs a deeply frozen `RollResult`, validating each group (`die instanceof Die`, non-empty `rolls` array in `[1, die.sides]`, `sign` in `{1, -1}`) and safe-integer modifiers (stripping `0` entries). Throws `TypeError` for non-array `groups`/`rolls`/`modifiers`, non-object/sparse group entries, or non-`Die` values, and `RangeError` for empty/out-of-range/non-integer rolls, invalid `sign`, or non-safe-integer modifiers.
 - `result.groups: readonly DiceGroupResult[]`: Frozen list of `{ die, rolls, sign }` (`sign` is `1` for added dice or `-1` for subtracted dice; values in `rolls` are always positive `[1, die.sides]`).
 - `result.modifiers: readonly number[]`: Frozen list of applied non-zero static modifiers.
 - `result.diceTotal: number`: Computed signed sum of all rolled die values (`sign * sum(rolls)` per group).

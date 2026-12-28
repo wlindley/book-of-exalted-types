@@ -6,7 +6,7 @@ import {
 } from "../internal/validation.js";
 import { assertDie, type Die } from "./die.js";
 import { defaultRandom, type RandomGenerator } from "./random.js";
-import { RollResult, type DiceGroupResult } from "./roll-result.js";
+import { createRollResult, type DiceGroupResult, type RollResult } from "./roll-result.js";
 import { assertSign, normalizeModifiers } from "./validation.js";
 
 export interface DiceGroup {
@@ -105,7 +105,7 @@ export class DicePool {
 
   roll(rng: RandomGenerator = defaultRandom): RollResult {
     const groups = this.groups.map((group) => rollGroup(group, rng));
-    return new RollResult(groups, this.modifiers);
+    return createRollResult(groups, this.modifiers);
   }
 }
 
