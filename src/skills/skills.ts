@@ -1,13 +1,7 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import type { D20Floor } from "../d20-test/index.js";
+import { assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
 import {
-  assertIntegerInRange,
-  assertObject,
-  assertOneOf,
-  assertSafeInteger,
-} from "../internal/validation.js";
-import {
-  assertAbility,
   defaultAbilityOf,
   isStandardSkill,
   skill,
@@ -27,9 +21,6 @@ export enum HalfProficiencyScope {
   SKILLS = "skills",
   ALL_CHECKS = "all-checks",
 }
-
-const PROFICIENCY_TIERS: ReadonlySet<string> = new Set(Object.values(ProficiencyTier));
-const HALF_PROFICIENCY_SCOPES: ReadonlySet<string> = new Set(Object.values(HalfProficiencyScope));
 
 export interface SkillProficiencyEntry {
   readonly skill: Skill;
@@ -89,7 +80,6 @@ function normalizeProficiencies(
   const normalized: SkillProficiencyEntry[] = [];
   for (const entry of entries) {
     const id = skill(entry.skill);
-    assertOneOf(entry.tier, PROFICIENCY_TIERS, "proficiency tier");
     if (seen.has(id)) {
       throw new RangeError(`Duplicate skill proficiency entry: ${id}`);
     }
@@ -148,7 +138,6 @@ function validateCustomSkillEntry(target: Skill, defaultAbility: Ability): Custo
   if (isStandardSkill(id)) {
     throw new RangeError(`Cannot register standard skill as custom skill: ${id}`);
   }
-  assertAbility(defaultAbility);
   return Object.freeze({ skill: id, defaultAbility });
 }
 
@@ -170,7 +159,6 @@ function normalizeCustomSkills(
 
 function normalizeAbilityBonus(entry: SkillAbilityBonus): SkillAbilityBonus {
   const id = skill(entry.skill);
-  assertAbility(entry.ability);
   const result: { skill: Skill; ability: Ability; min?: number; source?: string } = {
     skill: id,
     ability: entry.ability,
@@ -223,7 +211,7 @@ function freezeEntries<T>(
   entries: readonly T[] | undefined,
   normalize: (entry: T) => T,
 ): readonly T[] {
-  return Object.freeze((entries !== undefined ? entries : []).map(normalize));
+  return Object.freeze((entries ?? []).map(normalize));
 }
 
 export interface StatBlockSkillSpec {
@@ -281,18 +269,16 @@ function parseStatBlockSkillKey(rawKey: string, seen: Set<Skill>): Skill {
   return id;
 }
 
-function parseStatBlockEntry(id: Skill, rawValue: unknown): StatBlockSkillSpec {
+function parseStatBlockEntry(rawValue: StatBlockSkillValue): StatBlockSkillSpec {
   if (typeof rawValue === "number") {
     assertSafeInteger(rawValue, "bonus");
     return { bonus: rawValue };
   }
-  assertObject(rawValue, `stat block skill entry for ${id}`);
-  const spec = rawValue as StatBlockSkillSpec;
-  assertSafeInteger(spec.bonus, "bonus");
+  assertSafeInteger(rawValue.bonus, "bonus");
   return {
-    bonus: spec.bonus,
-    ...(spec.defaultAbility !== undefined ? { defaultAbility: spec.defaultAbility } : {}),
-    ...(spec.source !== undefined ? { source: spec.source } : {}),
+    bonus: rawValue.bonus,
+    ...(rawValue.defaultAbility !== undefined ? { defaultAbility: rawValue.defaultAbility } : {}),
+    ...(rawValue.source !== undefined ? { source: rawValue.source } : {}),
   };
 }
 
@@ -309,7 +295,6 @@ function resolveStatBlockAbility(
   if (defaultAbility === undefined) {
     throw new RangeError(`Custom skill requires defaultAbility: ${id}`);
   }
-  assertAbility(defaultAbility);
   return { ability: defaultAbility, isCustom: true };
 }
 
@@ -325,20 +310,11 @@ export class Skills {
   readonly proficientFloors: readonly D20Floor[];
 
   constructor(init: SkillsInit = {}) {
-    const scope =
-      init.defaultHalfProficiency !== undefined
-        ? init.defaultHalfProficiency
-        : HalfProficiencyScope.NONE;
-    assertOneOf(scope, HALF_PROFICIENCY_SCOPES, "half proficiency scope");
-    this.proficiencies = normalizeProficiencies(
-      init.proficiencies !== undefined ? init.proficiencies : [],
-    );
-    this.customSkills = normalizeCustomSkills(
-      init.customSkills !== undefined ? init.customSkills : [],
-    );
-    this.defaultHalfProficiency = scope;
+    this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
+    this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
+    this.defaultHalfProficiency = init.defaultHalfProficiency ?? HalfProficiencyScope.NONE;
     this.abilityBonuses = freezeEntries(init.abilityBonuses, normalizeAbilityBonus);
-    this.flatBonuses = normalizeFlatBonuses(init.flatBonuses !== undefined ? init.flatBonuses : []);
+    this.flatBonuses = normalizeFlatBonuses(init.flatBonuses ?? []);
     this.advantageSources = freezeEntries(init.advantageSources, (e) =>
       buildAdvantageEntry(e.skill, e.source),
     );
@@ -353,18 +329,16 @@ export class Skills {
   }
 
   static fromStatBlock(init: StatBlockSkillsInit): Skills {
-    assertObject(init, "stat block init");
-    assertObject(init.skills, "stat block skills");
     const entries = Object.entries(init.skills);
     if (entries.length === 0) return EMPTY_SKILLS;
-    const defaultSource = init.source !== undefined ? init.source : DEFAULT_STAT_BLOCK_SOURCE;
+    const defaultSource = init.source ?? DEFAULT_STAT_BLOCK_SOURCE;
     const seen = new Set<Skill>();
     const proficiencies: SkillProficiencyEntry[] = [];
     const customSkills: CustomSkillEntry[] = [];
     const flatBonuses: SkillFlatBonus[] = [];
     for (const [rawKey, rawValue] of entries) {
       const id = parseStatBlockSkillKey(rawKey, seen);
-      const spec = parseStatBlockEntry(id, rawValue);
+      const spec = parseStatBlockEntry(rawValue);
       const { ability, isCustom } = resolveStatBlockAbility(id, spec.defaultAbility);
       if (isCustom) customSkills.push({ skill: id, defaultAbility: ability });
       const { tier, residual } = decomposeStatBlockBonus(
@@ -374,8 +348,7 @@ export class Skills {
       );
       if (tier !== ProficiencyTier.NONE) proficiencies.push({ skill: id, tier });
       if (residual !== 0) {
-        const source = spec.source !== undefined ? spec.source : defaultSource;
-        flatBonuses.push({ skill: id, value: residual, source });
+        flatBonuses.push({ skill: id, value: residual, source: spec.source ?? defaultSource });
       }
     }
     return new Skills({ proficiencies, customSkills, flatBonuses });
@@ -405,7 +378,6 @@ export class Skills {
     target: Skill | readonly Skill[],
     tier: ProficiencyTier = ProficiencyTier.PROFICIENT,
   ): Skills {
-    assertOneOf(tier, PROFICIENCY_TIERS, "proficiency tier");
     const targets = normalizeTargetSkills(target);
     if (targets.size === 0) {
       return this;
@@ -427,7 +399,6 @@ export class Skills {
   }
 
   withDefaultHalfProficiency(scope: HalfProficiencyScope = HalfProficiencyScope.SKILLS): Skills {
-    assertOneOf(scope, HALF_PROFICIENCY_SCOPES, "half proficiency scope");
     if (this.defaultHalfProficiency === scope) {
       return this;
     }

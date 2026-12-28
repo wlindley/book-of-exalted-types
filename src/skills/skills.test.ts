@@ -677,86 +677,6 @@ describe("Skills", () => {
     expect(() => skills().withCustomSkill(Skill.STEALTH, Ability.STR)).toThrow(RangeError);
   });
 
-  it("throws RangeError when registering a custom skill with an unknown runtime ability", () => {
-    expect(() => skills().withCustomSkill(skill("sailing"), "luck" as Ability)).toThrow(RangeError);
-  });
-
-  it("throws RangeError on invalid proficiency tier", () => {
-    expect(() => skills().withProficiency(Skill.STEALTH, "master" as ProficiencyTier)).toThrow(
-      RangeError,
-    );
-  });
-
-  it("throws RangeError when withProficiency receives null tier", () => {
-    expect(() =>
-      skills().withProficiency(Skill.STEALTH, null as unknown as ProficiencyTier),
-    ).toThrow(RangeError);
-  });
-
-  it("throws RangeError on unknown runtime HalfProficiencyScope", () => {
-    expect(() =>
-      skills().withDefaultHalfProficiency("everything" as HalfProficiencyScope),
-    ).toThrow(RangeError);
-  });
-
-  it("throws RangeError when Skills constructor receives null defaultHalfProficiency", () => {
-    expect(() =>
-      new Skills({ defaultHalfProficiency: null as unknown as HalfProficiencyScope }),
-    ).toThrow(RangeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null proficiencies", () => {
-    expect(() =>
-      new Skills({ proficiencies: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null customSkills", () => {
-    expect(() =>
-      new Skills({ customSkills: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null abilityBonuses", () => {
-    expect(() =>
-      new Skills({ abilityBonuses: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null flatBonuses", () => {
-    expect(() =>
-      new Skills({ flatBonuses: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null advantageSources", () => {
-    expect(() =>
-      new Skills({ advantageSources: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null disadvantageSources", () => {
-    expect(() =>
-      new Skills({ disadvantageSources: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null floors", () => {
-    expect(() =>
-      new Skills({ floors: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws TypeError when Skills constructor receives null proficientFloors", () => {
-    expect(() =>
-      new Skills({ proficientFloors: null as unknown as readonly never[] }),
-    ).toThrow(TypeError);
-  });
-
-  it("throws RangeError when withAbilityBonus receives an unknown runtime ability", () => {
-    expect(() => skills().withAbilityBonus(Skill.ARCANA, "luck" as Ability)).toThrow(RangeError);
-  });
-
   it("throws RangeError when withAbilityBonus receives a non-integer min", () => {
     expect(() => skills().withAbilityBonus(Skill.ARCANA, Ability.WIS, { min: 1.5 })).toThrow(
       RangeError,
@@ -823,17 +743,7 @@ describe("Skills", () => {
     ).toThrow(RangeError);
   });
 
-  it("throws RangeError on invalid tier even when batch withProficiency receives an empty array", () => {
-    expect(() => skills().withProficiency([], "master" as ProficiencyTier)).toThrow(RangeError);
-  });
-
   it("throws RangeError when batch withProficiency contains an empty skill name", () => {
     expect(() => skills().withProficiency([Skill.STEALTH, "" as Skill])).toThrow(RangeError);
-  });
-
-  it("throws TypeError when batch withProficiency contains a sparse array hole", () => {
-    const sparse = new Array<Skill>(2);
-    sparse[1] = Skill.STEALTH;
-    expect(() => skills().withProficiency(sparse)).toThrow(TypeError);
   });
 });

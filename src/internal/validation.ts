@@ -16,16 +16,6 @@ export function assertSafeIntegerAtLeast(
   }
 }
 
-export function assertOneOf<T extends string>(
-  value: T,
-  allowed: ReadonlySet<string>,
-  label: string,
-): void {
-  if (!allowed.has(value)) {
-    throw new RangeError(`Unknown ${label}: ${String(value)}`);
-  }
-}
-
 export function assertIntegerInRange(
   value: number,
   min: number,
@@ -36,11 +26,5 @@ export function assertIntegerInRange(
     throw new RangeError(
       `${name} must be an integer between ${min} and ${max}, received ${value}`,
     );
-  }
-}
-
-export function assertObject(value: unknown, label: string): void {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(`${label} must be an object`);
   }
 }

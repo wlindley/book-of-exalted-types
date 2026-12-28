@@ -1,6 +1,5 @@
-import { ALL_ABILITIES, Ability } from "../abilities/index.js";
+import { Ability } from "../abilities/index.js";
 import { normalizeName } from "../internal/normalize.js";
-import { assertOneOf } from "../internal/validation.js";
 
 export const Skill = Object.freeze({
   ACROBATICS: "acrobatics",
@@ -64,11 +63,6 @@ const STANDARD_SKILL_ABILITIES: Readonly<Record<StandardSkill, Ability>> = Objec
 });
 
 const STANDARD_SKILL_SET: ReadonlySet<string> = new Set(STANDARD_SKILLS);
-const ABILITY_SET: ReadonlySet<string> = new Set(ALL_ABILITIES);
-
-export function assertAbility(value: Ability): void {
-  assertOneOf(value, ABILITY_SET, "ability");
-}
 
 export function skill(name: string): Skill {
   return normalizeName(name, "Skill") as Skill;
@@ -79,8 +73,5 @@ export function isStandardSkill(value: Skill): value is StandardSkill {
 }
 
 export function defaultAbilityOf(value: StandardSkill): Ability {
-  if (!STANDARD_SKILL_SET.has(value)) {
-    throw new RangeError(`No default ability for custom skill: ${String(value)}`);
-  }
   return STANDARD_SKILL_ABILITIES[value];
 }
