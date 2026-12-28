@@ -5,6 +5,7 @@ import {
 } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
 import { savingThrows, type SavingThrows } from "./saving-throws.js";
+import { matchesSaveScope, type SaveTarget } from "./scope.js";
 
 export interface VoluntaryFailure {
   readonly source?: string;
@@ -59,6 +60,28 @@ export interface SavingThrowSubject {
   readonly savingThrows?: SavingThrows;
 }
 
+function applySaveBonuses<TContext>(
+  test: D20Test<TContext>,
+  target: SaveTarget,
+  saves: SavingThrows,
+  abilities: AbilityScoreLookup | undefined,
+): D20Test<TContext> {
+  let next = test;
+  for (const bonus of saves.abilityBonuses) {
+    if (!matchesSaveScope(bonus.scope, target)) continue;
+    const raw = abilities?.modifier(bonus.ability);
+    if (raw === undefined) continue;
+    const value = bonus.min !== undefined ? Math.max(raw, bonus.min) : raw;
+    next = next.plus(value, bonus.source ?? bonus.ability);
+  }
+  for (const bonus of saves.flatBonuses) {
+    if (matchesSaveScope(bonus.scope, target)) {
+      next = next.plus(bonus.value, bonus.source);
+    }
+  }
+  return next;
+}
+
 export class SavingThrowProfile implements SavingThrowSubject {
   readonly abilities?: AbilityScoreLookup;
   readonly proficiencyBonus: ProficiencyBonus;
@@ -89,6 +112,7 @@ export class SavingThrowProfile implements SavingThrowSubject {
     if (proficient) {
       test = test.plus(this.proficiencyBonus.value, "Proficiency");
     }
+    test = applySaveBonuses(test, save.ability, this.savingThrows, this.abilities);
     if (save.voluntaryFailure !== undefined) {
       test = test.withForcedOutcome(
         false,

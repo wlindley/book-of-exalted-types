@@ -1,13 +1,36 @@
+import type { Ability } from "../abilities/index.js";
+import { assertSafeInteger } from "../internal/validation.js";
 import {
   ALL_SAVES,
   type SaveProficiencyScope,
   type SaveProficiencyTarget,
+  type SaveScope,
   type SaveTarget,
 } from "./scope.js";
+
+export interface SaveAbilityBonusOptions {
+  readonly min?: number;
+  readonly source?: string;
+}
+
+export interface SaveAbilityBonus {
+  readonly scope: SaveScope;
+  readonly ability: Ability;
+  readonly min?: number;
+  readonly source?: string;
+}
+
+export interface SaveFlatBonus {
+  readonly scope: SaveScope;
+  readonly value: number;
+  readonly source?: string;
+}
 
 export interface SavingThrowsInit {
   readonly proficiencies?: readonly SaveProficiencyTarget[];
   readonly allSavesProficient?: boolean;
+  readonly abilityBonuses?: readonly SaveAbilityBonus[];
+  readonly flatBonuses?: readonly SaveFlatBonus[];
 }
 
 function normalizeProficiencies(
@@ -55,13 +78,47 @@ function updateProficiencyList(
   return additions.length > 0 ? [...current, ...additions] : undefined;
 }
 
+function normalizeAbilityBonus(entry: SaveAbilityBonus): SaveAbilityBonus {
+  const result: { scope: SaveScope; ability: Ability; min?: number; source?: string } = {
+    scope: entry.scope,
+    ability: entry.ability,
+  };
+  if (entry.min !== undefined) {
+    assertSafeInteger(entry.min, "min");
+    result.min = entry.min + 0;
+  }
+  if (entry.source !== undefined) {
+    result.source = entry.source;
+  }
+  return Object.freeze(result);
+}
+
+function buildFlatBonus(scope: SaveScope, value: number, source?: string): SaveFlatBonus {
+  return Object.freeze(source !== undefined ? { scope, value, source } : { scope, value });
+}
+
+function normalizeFlatBonuses(entries: readonly SaveFlatBonus[]): readonly SaveFlatBonus[] {
+  const normalized: SaveFlatBonus[] = [];
+  for (const entry of entries) {
+    assertSafeInteger(entry.value, "value");
+    if (entry.value !== 0) {
+      normalized.push(buildFlatBonus(entry.scope, entry.value, entry.source));
+    }
+  }
+  return Object.freeze(normalized);
+}
+
 export class SavingThrows {
   readonly proficiencies: readonly SaveProficiencyTarget[];
   readonly allSavesProficient: boolean;
+  readonly abilityBonuses: readonly SaveAbilityBonus[];
+  readonly flatBonuses: readonly SaveFlatBonus[];
 
   constructor(init: SavingThrowsInit = {}) {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.allSavesProficient = init.allSavesProficient ?? false;
+    this.abilityBonuses = Object.freeze((init.abilityBonuses ?? []).map(normalizeAbilityBonus));
+    this.flatBonuses = normalizeFlatBonuses(init.flatBonuses ?? []);
     Object.freeze(this);
   }
 
@@ -85,10 +142,44 @@ export class SavingThrows {
     });
   }
 
+  withAbilityBonus(
+    scope: SaveScope,
+    ability: Ability,
+    options?: SaveAbilityBonusOptions,
+  ): SavingThrows {
+    const entry: SaveAbilityBonus = {
+      scope,
+      ability,
+      ...(options?.min !== undefined ? { min: options.min } : {}),
+      ...(options?.source !== undefined ? { source: options.source } : {}),
+    };
+    return this.#with({ abilityBonuses: [...this.abilityBonuses, entry] });
+  }
+
+  plus(scope: SaveScope, value: number, source?: string): SavingThrows {
+    return this.#addFlatBonus(scope, value, 1, source);
+  }
+
+  minus(scope: SaveScope, value: number, source?: string): SavingThrows {
+    return this.#addFlatBonus(scope, value, -1, source);
+  }
+
+  #addFlatBonus(scope: SaveScope, value: number, sign: 1 | -1, source?: string): SavingThrows {
+    assertSafeInteger(value, "value");
+    if (value === 0) {
+      return this;
+    }
+    return this.#with({
+      flatBonuses: [...this.flatBonuses, buildFlatBonus(scope, sign * value, source)],
+    });
+  }
+
   #toInit(): SavingThrowsInit {
     return {
       proficiencies: this.proficiencies,
       allSavesProficient: this.allSavesProficient,
+      abilityBonuses: this.abilityBonuses,
+      flatBonuses: this.flatBonuses,
     };
   }
 
