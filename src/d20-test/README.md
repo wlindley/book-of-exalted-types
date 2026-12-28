@@ -77,7 +77,7 @@ import {
 Immutable, JSON-serializable D20 Test specification.
 
 - `d20Test()` / `d20Test(context)`: Creates an immutable `D20Test` with optional caller-defined `context`.
-- `new D20Test(init: D20TestInit<TContext>)`: Directly constructs a deeply frozen, validated `D20Test`.
+- `new D20Test(init: D20TestInit<TContext>)`: Directly constructs a deeply frozen, validated `D20Test` (`context` is required; collection fields default to `[]` and `customSelectionPolicy`/`fixedD20` default to `undefined`).
 - **Properties**: `context`, `modifiers` (`readonly ModifierSpec[]` — `FlatModifierSpec` / `DiceModifierSpec`), `advantageSources` (`readonly AdvantageSource[]`), `disadvantageSources` (`readonly AdvantageSource[]`), `hasAdvantage`, `hasDisadvantage`, `customSelectionPolicy`, `selectionPolicy`, `floors` (`readonly D20Floor[]`), `floor` (highest `D20Floor`), `rerollRules` (`readonly D20RerollRule[]`), `fixedD20` (`FixedD20 | undefined`).
 - `test.plus(modifier, source?)` / `test.minus(modifier, source?)`: Adds or subtracts a flat integer modifier with an optional `source` label (`0` is a no-op; non-safe-integer throws `RangeError`).
 - `test.plus(count, die, source?)` / `test.minus(count, die, source?)`: Adds or subtracts bonus/penalty dice with an optional `source` label (`0` is a no-op; negative or non-safe-integer `count` throws `RangeError`).
@@ -96,7 +96,7 @@ Immutable, JSON-serializable D20 Test specification.
 - `AppliedDiceModifier`: `{ kind: "dice", die, rolls, sign, total, source? }`.
 
 ### `D20TestResult<TContext>` & `D20RollSlot`
-- `new D20TestResult(init: D20TestResultInit<TContext>)`: Directly constructs a frozen `D20TestResult`, validating non-empty `slots` (one `D20RollSlot` per d20 rolled—1 normally, 2 for advantage/disadvantage, 3 for Elven Accuracy) and eager `selectionPolicy.selectSlot()` bounds.
+- `new D20TestResult(init: D20TestResultInit<TContext>)`: Directly constructs a frozen `D20TestResult` (`slots`, `selectionPolicy`, and `context` are required; `modifiers` defaults to `[]` and `floor` defaults to `undefined`), validating non-empty `slots` (one `D20RollSlot` per d20 rolled—1 normally, 2 for advantage/disadvantage, 3 for Elven Accuracy) and eager `selectionPolicy.selectSlot()` bounds.
 - `D20RollSlot`: Represents a single rolled d20 die within `result.slots`, storing a frozen non-empty `steps` audit history (`D20RollStep`: `InitialD20Step` with `kind: "initial"`, `RerollD20Step` with `kind: "reroll"`, `ReplacedD20Step` with `kind: "replaced"`) along with `initialValue`, `value`, `wasRerolled`, and `wasReplaced`.
 - **Properties**: `slots`, `selectionPolicy`, `floor`, `selectedSlotIndex`, `selectedSlot`, `rawD20`, `effectiveD20`, `isFloorApplied`, `isNatural1`, `isNatural20`, `modifiers`, `modifierTotal`, `total`, `context`.
 - `result.plus(modifier, source?)` / `result.minus(modifier, source?)`: Returns a new result with a flat post-roll modifier.

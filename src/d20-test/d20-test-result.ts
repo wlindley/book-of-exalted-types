@@ -1,5 +1,5 @@
 import { D20, Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertArray, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { freezeFloor, type D20Floor } from "./d20-test.js";
 import {
   D20RollSlot,
@@ -25,8 +25,8 @@ export interface RollActionOptions {
 export interface D20TestResultInit<TContext = undefined> {
   readonly slots: readonly D20RollSlot[];
   readonly selectionPolicy: D20SelectionPolicy;
-  readonly floor: D20Floor | undefined;
-  readonly modifiers: readonly AppliedModifier[];
+  readonly floor?: D20Floor;
+  readonly modifiers?: readonly AppliedModifier[];
   readonly context: TContext;
 }
 
@@ -44,7 +44,10 @@ export class D20TestResult<TContext = undefined> {
     this.slots = Object.freeze([...init.slots]);
     this.selectionPolicy = init.selectionPolicy;
     this.floor = init.floor !== undefined ? freezeFloor(init.floor) : undefined;
-    this.modifiers = Object.freeze([...init.modifiers]);
+    if (init.modifiers !== undefined) {
+      assertArray(init.modifiers, "modifiers");
+    }
+    this.modifiers = Object.freeze(init.modifiers !== undefined ? [...init.modifiers] : []);
     this.context = init.context;
     Object.freeze(this);
     void this.selectedSlotIndex;
@@ -101,7 +104,7 @@ export class D20TestResult<TContext = undefined> {
     return new D20TestResult({
       slots: this.slots,
       selectionPolicy: this.selectionPolicy,
-      floor: this.floor,
+      ...(this.floor !== undefined ? { floor: this.floor } : {}),
       modifiers: this.modifiers,
       context: this.context,
       ...patch,
