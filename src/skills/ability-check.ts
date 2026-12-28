@@ -187,8 +187,7 @@ interface CheckModifier {
 
 interface EvaluatedCheck {
   readonly test: D20Test<AbilityCheckContext>;
-  readonly flatBonus: number;
-  readonly flatBonusBig: bigint;
+  readonly flatBonus: bigint;
 }
 
 function proficiencyModifier(
@@ -306,15 +305,13 @@ function evaluateCheck(
     modifiers.push(...collectSkillModifiers(context.skill, subject.skills, subject.abilities));
   }
   let test = d20Test(context);
-  let flatBonus = 0;
-  let flatBonusBig = 0n;
+  let flatBonus = 0n;
   for (const entry of modifiers) {
     test = test.plus(entry.value, entry.source);
-    flatBonus += entry.value;
-    flatBonusBig += BigInt(entry.value);
+    flatBonus += BigInt(entry.value);
   }
   const withAdvantage = applyAdvantageSources(test, context, subject.skills);
-  return { test: applyFloors(withAdvantage, context, subject.skills), flatBonus, flatBonusBig };
+  return { test: applyFloors(withAdvantage, context, subject.skills), flatBonus };
 }
 
 function dieWeight(face: number, test: D20Test<AbilityCheckContext>): number {
@@ -329,7 +326,7 @@ function expectedValue400(evaluated: EvaluatedCheck): bigint {
   for (let face = 1; face <= 20; face++) {
     dieSum += dieWeight(face, evaluated.test) * Math.max(face, floor);
   }
-  return 400n * evaluated.flatBonusBig + BigInt(dieSum);
+  return 400n * evaluated.flatBonus + BigInt(dieSum);
 }
 
 function selectBestCheck(subject: AbilityCheckSubject, checks: readonly SkillCheck[]): EvaluatedCheck {
@@ -350,7 +347,7 @@ function passiveScoreOf({ test, flatBonus }: EvaluatedCheck): number {
   const adjustment = test.hasAdvantage ? 5 : test.hasDisadvantage ? -5 : 0;
   const base = 10 + adjustment;
   const clampedBase = test.floor !== undefined ? Math.max(test.floor.minValue, base) : base;
-  return clampedBase + flatBonus + 0;
+  return Number(BigInt(clampedBase) + flatBonus);
 }
 
 function maxPassiveScore(subject: AbilityCheckSubject, checks: readonly SkillCheck[]): number {
