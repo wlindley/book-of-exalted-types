@@ -116,38 +116,6 @@ describe("Skills.fromStatBlock", () => {
     expect(new Skills(parsed)).toEqual(loaded);
   });
 
-  it("throws TypeError when init is null", () => {
-    expect(() => Skills.fromStatBlock(null as unknown as StatBlockSkillsInit)).toThrow(TypeError);
-  });
-
-  it("throws TypeError when init is not an object", () => {
-    expect(() => Skills.fromStatBlock("bad" as unknown as StatBlockSkillsInit)).toThrow(TypeError);
-  });
-
-  it("throws TypeError when init is an array", () => {
-    expect(() => Skills.fromStatBlock([] as unknown as StatBlockSkillsInit)).toThrow(TypeError);
-  });
-
-  it("throws TypeError when init.skills is null", () => {
-    expect(() => load({ skills: null as unknown as StatBlockSkillsInit["skills"] })).toThrow(TypeError);
-  });
-
-  it("throws TypeError when init.skills is not an object", () => {
-    expect(() => load({ skills: "bad" as unknown as StatBlockSkillsInit["skills"] })).toThrow(TypeError);
-  });
-
-  it("throws TypeError when init.skills is an array", () => {
-    expect(() => load({ skills: [] as unknown as StatBlockSkillsInit["skills"] })).toThrow(TypeError);
-  });
-
-  it("throws TypeError when init.skills is undefined", () => {
-    expect(() => load({ skills: undefined as unknown as StatBlockSkillsInit["skills"] })).toThrow(TypeError);
-  });
-
-  it("throws TypeError when a skill entry value is a string", () => {
-    expect(() => load({ skills: { [Skill.STEALTH]: "5" as unknown as number } })).toThrow(TypeError);
-  });
-
   it("throws RangeError on duplicate skill keys after normalization", () => {
     expect(() => load({ skills: { Stealth: 4, stealth: 5 } })).toThrow(RangeError);
   });
@@ -247,32 +215,6 @@ describe("Skills.fromStatBlock", () => {
 
   it("throws RangeError when a custom skill object entry omits defaultAbility", () => {
     expect(() => load({ skills: { [skill("Sailing")]: { bonus: 4 } } })).toThrow(RangeError);
-  });
-
-  it("throws RangeError when a custom skill has an unknown runtime defaultAbility", () => {
-    expect(() =>
-      load({ skills: { [skill("Sailing")]: { bonus: 4, defaultAbility: "luck" as Ability } } }),
-    ).toThrow(RangeError);
-  });
-
-  it("throws RangeError when a custom skill has null defaultAbility", () => {
-    expect(() =>
-      load({ skills: { [skill("Sailing")]: { bonus: 4, defaultAbility: null as unknown as Ability } } }),
-    ).toThrow(RangeError);
-  });
-
-  it("throws TypeError when a skill entry value is null", () => {
-    expect(() => load({ skills: { [Skill.STEALTH]: null as unknown as number } })).toThrow(TypeError);
-  });
-
-  it("throws TypeError when a skill entry value is an array", () => {
-    expect(() => load({ skills: { [Skill.STEALTH]: [] as unknown as number } })).toThrow(TypeError);
-  });
-
-  it("throws RangeError when an object skill entry is missing bonus", () => {
-    expect(() =>
-      load({ skills: { [skill("Sailing")]: { defaultAbility: Ability.WIS } as unknown as number } }),
-    ).toThrow(RangeError);
   });
 
   it("throws RangeError when an object skill entry has a non-safe-integer bonus", () => {

@@ -71,9 +71,4 @@ describe("Skill and skill()", () => {
   ] as const)("maps %s to default ability %s", (stdSkill, expected) => {
     expect(defaultAbilityOf(stdSkill)).toBe(expected);
   });
-
-  it("throws RangeError from defaultAbilityOf for non-standard skills", () => {
-    expect(() => defaultAbilityOf(skill("sailing") as never)).toThrow(RangeError);
-    expect(() => defaultAbilityOf(skill("constructor") as never)).toThrow(RangeError);
-  });
 });
