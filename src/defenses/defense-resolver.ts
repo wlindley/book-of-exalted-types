@@ -1,7 +1,7 @@
 import type { DamageResult } from "../damage/index.js";
 import { damageDefenses, type DamageDefenses } from "./damage-defenses.js";
 import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
-import { HitPointDamageEffect, HitPoints } from "./hit-points.js";
+import { HitPointDamageEffect, HitPoints, ZeroHpRule } from "./hit-points.js";
 
 export interface DefenseSubject {
   readonly hitPoints: HitPoints;
@@ -11,6 +11,8 @@ export interface DefenseSubject {
 export interface ResolveDamageOptions<TContext = undefined> {
   readonly multiplier?: number;
   readonly adjustment?: number;
+  readonly knockOut?: boolean;
+  readonly zeroHpRule?: ZeroHpRule;
   readonly context?: TContext;
 }
 
@@ -67,9 +69,29 @@ export class DamageResolution<TContext = undefined> {
   }
 }
 
+function classifyZeroHpEffect(
+  previous: HitPoints,
+  nextCurrent: number,
+  overflow: number,
+  zeroHpRule: ZeroHpRule,
+): HitPointDamageEffect {
+  if (previous.current === 0) {
+    return overflow >= previous.max
+      ? HitPointDamageEffect.INSTANT_DEATH
+      : HitPointDamageEffect.DAMAGED_AT_ZERO;
+  }
+  if (nextCurrent > 0) return HitPointDamageEffect.DAMAGED;
+  if (zeroHpRule === ZeroHpRule.INSTANT_DEATH || overflow >= previous.max) {
+    return HitPointDamageEffect.INSTANT_DEATH;
+  }
+  return HitPointDamageEffect.DROPPED_TO_ZERO;
+}
+
 function applyDamageToHitPoints<TContext>(
   defended: DefendedDamage,
   previous: HitPoints,
+  knockOut: boolean,
+  zeroHpRule: ZeroHpRule,
   context: TContext,
 ): DamageResolution<TContext> {
   const amount = defended.total;
@@ -78,6 +100,26 @@ function applyDamageToHitPoints<TContext>(
   }
   const temporaryAbsorbed = Math.min(previous.temporary, amount);
   const afterTemp = amount - temporaryAbsorbed;
+  if (knockOut && previous.current > 0 && afterTemp >= previous.current) {
+    const next = new HitPoints({
+      baseMax: previous.baseMax,
+      maxReduction: previous.maxReduction,
+      current: 1,
+      temporary: previous.temporary - temporaryAbsorbed,
+      zeroHpRule: previous.zeroHpRule,
+    });
+    return createDamageResolution(
+      defended,
+      previous,
+      next,
+      amount,
+      temporaryAbsorbed,
+      previous.current - 1,
+      0,
+      HitPointDamageEffect.KNOCKED_OUT,
+      context,
+    );
+  }
   const hitPointsLost = Math.min(previous.current, afterTemp);
   const overflow = afterTemp - hitPointsLost;
   const nextCurrent = previous.current - hitPointsLost;
@@ -86,8 +128,8 @@ function applyDamageToHitPoints<TContext>(
     maxReduction: previous.maxReduction,
     current: nextCurrent,
     temporary: previous.temporary - temporaryAbsorbed,
+    zeroHpRule: previous.zeroHpRule,
   });
-  const effect = nextCurrent === 0 ? HitPointDamageEffect.DROPPED_TO_ZERO : HitPointDamageEffect.DAMAGED;
   return createDamageResolution(
     defended,
     previous,
@@ -96,7 +138,7 @@ function applyDamageToHitPoints<TContext>(
     temporaryAbsorbed,
     hitPointsLost,
     overflow,
-    effect,
+    classifyZeroHpEffect(previous, nextCurrent, overflow, zeroHpRule),
     context,
   );
 }
@@ -111,6 +153,12 @@ export class DefenseResolver<TContext = undefined> {
     if (options?.multiplier !== undefined) evalOpts.multiplier = options.multiplier;
     if (options?.adjustment !== undefined) evalOpts.adjustment = options.adjustment;
     const defended = evaluateDefenses(damage, target.damageDefenses ?? damageDefenses(), evalOpts);
-    return applyDamageToHitPoints(defended, target.hitPoints, options?.context as TContext);
+    return applyDamageToHitPoints(
+      defended,
+      target.hitPoints,
+      options?.knockOut ?? false,
+      options?.zeroHpRule ?? target.hitPoints.zeroHpRule,
+      options?.context as TContext,
+    );
   }
 }
