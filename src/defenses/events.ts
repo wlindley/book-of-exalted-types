@@ -4,7 +4,7 @@ import { assertIntegerInRange, assertSafeInteger, assertSafeIntegerAtLeast } fro
 import type { DamageDefenses } from "./damage-defenses.js";
 import type { DefendedDamage } from "./defended-damage.js";
 import type { HitPoints, ZeroHpRule } from "./hit-points.js";
-import type { DamageResolution, HealResolution } from "./defense-resolver.js";
+import type { DamageResolution, HealResolution, TemporaryHpResolution } from "./defense-resolver.js";
 
 export type MaybePromise<T> = T | Promise<T>;
 
@@ -160,6 +160,55 @@ export class HealResolvedEvent<TContext = undefined> {
   }
 }
 
+export type TemporaryHpDecision = "keep" | "replace";
+
+export let createBeforeTemporaryHpEvent!: <TContext>(
+  hitPoints: HitPoints, amount: number, decision: TemporaryHpDecision, context: TContext, source?: string,
+) => BeforeTemporaryHpEvent<TContext>;
+
+export class BeforeTemporaryHpEvent<TContext = undefined> {
+  readonly source?: string;
+  private constructor(
+    readonly hitPoints: HitPoints, readonly amount: number, readonly decision: TemporaryHpDecision,
+    readonly context: TContext, source?: string,
+  ) {
+    if (source !== undefined) this.source = source;
+    Object.freeze(this);
+  }
+
+  static {
+    createBeforeTemporaryHpEvent = (hitPoints, amount, decision, context, source) =>
+      new BeforeTemporaryHpEvent(hitPoints, amount, decision, context, source);
+  }
+
+  withAmount(amount: number, source?: string): BeforeTemporaryHpEvent<TContext> {
+    assertSafeIntegerAtLeast(amount, 0, "amount");
+    return new BeforeTemporaryHpEvent(this.hitPoints, amount + 0, this.decision, this.context, source ?? this.source);
+  }
+
+  replace(source?: string): BeforeTemporaryHpEvent<TContext> {
+    return new BeforeTemporaryHpEvent(this.hitPoints, this.amount, "replace", this.context, source ?? this.source);
+  }
+
+  keep(source?: string): BeforeTemporaryHpEvent<TContext> {
+    return new BeforeTemporaryHpEvent(this.hitPoints, this.amount, "keep", this.context, source ?? this.source);
+  }
+}
+
+export let createTemporaryHpResolvedEvent!: <TContext>(
+  outcome: TemporaryHpResolution<TContext>, context: TContext,
+) => TemporaryHpResolvedEvent<TContext>;
+
+export class TemporaryHpResolvedEvent<TContext = undefined> {
+  private constructor(readonly outcome: TemporaryHpResolution<TContext>, readonly context: TContext) {
+    Object.freeze(this);
+  }
+
+  static {
+    createTemporaryHpResolvedEvent = (outcome, context) => new TemporaryHpResolvedEvent(outcome, context);
+  }
+}
+
 export interface DefenseInterceptor<TContext = undefined> extends PrioritizedInterceptor {
   beforeDefenses?(event: BeforeDefensesEvent<TContext>): MaybePromise<BeforeDefensesEvent<TContext> | void>;
   beforeDamage?(event: BeforeDamageEvent<TContext>): MaybePromise<BeforeDamageEvent<TContext> | void>;
@@ -167,4 +216,6 @@ export interface DefenseInterceptor<TContext = undefined> extends PrioritizedInt
   damageResolved?(event: DamageResolvedEvent<TContext>): MaybePromise<void>;
   beforeHeal?(event: BeforeHealEvent<TContext>): MaybePromise<BeforeHealEvent<TContext> | void>;
   healResolved?(event: HealResolvedEvent<TContext>): MaybePromise<void>;
+  beforeTemporaryHp?(event: BeforeTemporaryHpEvent<TContext>): MaybePromise<BeforeTemporaryHpEvent<TContext> | void>;
+  temporaryHpResolved?(event: TemporaryHpResolvedEvent<TContext>): MaybePromise<void>;
 }

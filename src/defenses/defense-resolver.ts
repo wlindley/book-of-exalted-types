@@ -7,13 +7,16 @@ import {
   BeforeDamageEvent,
   BeforeDefensesEvent,
   BeforeHealEvent,
+  BeforeTemporaryHpEvent,
   ZeroHpDecision,
   createBeforeDamageEvent,
   createBeforeDefensesEvent,
   createBeforeHealEvent,
+  createBeforeTemporaryHpEvent,
   createBeforeZeroHpEvent,
   createDamageResolvedEvent,
   createHealResolvedEvent,
+  createTemporaryHpResolvedEvent,
   type DefenseInterceptor,
 } from "./events.js";
 import { HitPointDamageEffect, HitPoints, ZeroHpRule } from "./hit-points.js";
@@ -173,6 +176,10 @@ export interface ResolveHealOptions<TContext = undefined> {
   readonly interceptors?: readonly DefenseInterceptor<TContext>[];
 }
 
+export interface ResolveTemporaryHpOptions<TContext = undefined> extends ResolveHealOptions<TContext> {
+  readonly replace?: boolean;
+}
+
 let createHealResolution!: <TContext>(
   previous: HitPoints, next: HitPoints, amount: number, healed: number, revived: boolean, context: TContext,
 ) => HealResolution<TContext>;
@@ -186,6 +193,22 @@ export class HealResolution<TContext = undefined> {
   static {
     createHealResolution = (previous, next, amount, healed, revived, context) =>
       new HealResolution(previous, next, amount, healed, revived, context);
+  }
+}
+
+let createTemporaryHpResolution!: <TContext>(
+  previous: HitPoints, next: HitPoints, amount: number, replaced: boolean, context: TContext,
+) => TemporaryHpResolution<TContext>;
+
+export class TemporaryHpResolution<TContext = undefined> {
+  private constructor(
+    readonly previous: HitPoints, readonly next: HitPoints, readonly amount: number,
+    readonly replaced: boolean, readonly context: TContext,
+  ) { Object.freeze(this); }
+
+  static {
+    createTemporaryHpResolution = (previous, next, amount, replaced, context) =>
+      new TemporaryHpResolution(previous, next, amount, replaced, context);
   }
 }
 
@@ -248,6 +271,32 @@ export class DefenseResolver<TContext = undefined> {
     const resolvedEvent = createHealResolvedEvent(resolution, context);
     for (const interceptor of interceptors) {
       if (interceptor.healResolved !== undefined) await interceptor.healResolved(resolvedEvent);
+    }
+    return resolution;
+  }
+
+  async resolveTemporaryHp(
+    target: DefenseSubject,
+    amount: number,
+    options?: ResolveTemporaryHpOptions<TContext>,
+  ): Promise<TemporaryHpResolution<TContext>> {
+    assertSafeIntegerAtLeast(amount, 0, "amount");
+    const interceptors = this.#registry.snapshot(options?.interceptors);
+    const context = options?.context as TContext;
+    const previous = target.hitPoints;
+    const initialDecision = amount === 0 ? "keep" : (options?.replace || amount > previous.temporary) ? "replace" : "keep";
+    let event = createBeforeTemporaryHpEvent(previous, amount + 0, initialDecision, context);
+    for (const interceptor of interceptors) {
+      if (interceptor.beforeTemporaryHp === undefined) continue;
+      const next = await interceptor.beforeTemporaryHp(event);
+      if (next instanceof BeforeTemporaryHpEvent) event = next;
+    }
+    const replaced = event.decision === "replace" && event.amount > 0;
+    const next = replaced && event.amount !== previous.temporary ? buildNextHitPoints(previous, previous.current, event.amount) : previous;
+    const resolution = createTemporaryHpResolution(previous, next, event.amount, replaced, context);
+    const resolvedEvent = createTemporaryHpResolvedEvent(resolution, context);
+    for (const interceptor of interceptors) {
+      if (interceptor.temporaryHpResolved !== undefined) await interceptor.temporaryHpResolved(resolvedEvent);
     }
     return resolution;
   }
