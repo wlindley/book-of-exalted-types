@@ -4,3 +4,4 @@ export * from "./d20-test/index.js";
 export * from "./abilities/index.js";
 export * from "./skills/index.js";
 export * from "./saving-throws/index.js";
+export * from "./defenses/index.js";
