@@ -44,7 +44,7 @@ describe("HitPoints and hitPoints()", () => {
   it("round-trips HitPoints cleanly through JSON and its constructor", () => {
     const hp = new HitPoints({ baseMax: 24, maxReduction: 4, current: 15, temporary: 6 });
     const parsed = JSON.parse(JSON.stringify(hp));
-    expect(parsed).toEqual({ baseMax: 24, maxReduction: 4, current: 15, temporary: 6 });
+    expect(parsed).toEqual({ baseMax: 24, maxReduction: 4, current: 15, temporary: 6, zeroHpRule: "death-saves" });
     expect(new HitPoints(parsed)).toEqual(hp);
   });
 
@@ -101,8 +101,8 @@ describe("DefenseResolver.resolveDamage (basic HP & Temp HP)", () => {
   it("serializes DamageResolution cleanly to JSON", async () => {
     const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(4, DamageType.SLASHING));
     const json = JSON.parse(JSON.stringify(res));
-    expect(json.previous).toEqual({ baseMax: 10, maxReduction: 0, current: 10, temporary: 0 });
-    expect(json.next).toEqual({ baseMax: 10, maxReduction: 0, current: 6, temporary: 0 });
+    expect(json.previous).toEqual({ baseMax: 10, maxReduction: 0, current: 10, temporary: 0, zeroHpRule: "death-saves" });
+    expect(json.next).toEqual({ baseMax: 10, maxReduction: 0, current: 6, temporary: 0, zeroHpRule: "death-saves" });
     expect(json.defended.components).toEqual([
       { type: "slashing", raw: 4, immune: false, resisted: false, vulnerable: false, final: 4 },
     ]);
