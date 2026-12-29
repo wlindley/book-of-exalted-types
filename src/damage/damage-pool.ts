@@ -1,5 +1,5 @@
 import { type DicePool, dice, type RandomGenerator } from "../dice/index.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertSafeInteger } from "../internal/validation.js";
 import {
   dedupeTags,
   matchesTagFilter,
@@ -83,7 +83,7 @@ export class DamagePool {
 
   minus(reduction: DicePool | number): DamagePool {
     if (typeof reduction === "number") {
-      assertSafeIntegerAtLeast(reduction, 0, "reduction");
+      assertSafeInteger(reduction, "reduction");
       if (reduction === 0) {
         return this;
       }
