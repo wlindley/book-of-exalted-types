@@ -5,8 +5,10 @@ import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
 import {
   BeforeDamageEvent,
   BeforeDefensesEvent,
+  ZeroHpDecision,
   createBeforeDamageEvent,
   createBeforeDefensesEvent,
+  createBeforeZeroHpEvent,
   createDamageResolvedEvent,
   type DefenseInterceptor,
 } from "./events.js";
@@ -74,6 +76,19 @@ async function runObservers<TEvent, TInterceptor>(
   }
 }
 
+async function runBeforeZeroHp<TContext>(
+  previous: HitPoints, amount: number, overflow: number, zeroHpRule: ZeroHpRule, context: TContext,
+  interceptors: readonly DefenseInterceptor<TContext>[],
+): Promise<ZeroHpDecision | undefined> {
+  const event = createBeforeZeroHpEvent(previous, amount, overflow, overflow >= previous.max, zeroHpRule, context);
+  for (const interceptor of interceptors) {
+    if (interceptor.beforeZeroHp === undefined) continue;
+    const decision = await interceptor.beforeZeroHp(event);
+    if (decision instanceof ZeroHpDecision) return decision;
+  }
+  return undefined;
+}
+
 function buildNextHitPoints(previous: HitPoints, current: number, temporary: number): HitPoints {
   return new HitPoints({
     baseMax: previous.baseMax, maxReduction: previous.maxReduction, current, temporary, zeroHpRule: previous.zeroHpRule,
@@ -90,20 +105,38 @@ function classifyZeroHpEffect(previous: HitPoints, nextCurrent: number, overflow
     : HitPointDamageEffect.DROPPED_TO_ZERO;
 }
 
+function buildZeroHpOverrideResolution<TContext>(
+  defended: DefendedDamage, previous: HitPoints, amount: number, temporaryAbsorbed: number,
+  decision: ZeroHpDecision | undefined, knockOut: boolean, context: TContext,
+): DamageResolution<TContext> | undefined {
+  const nextTemp = previous.temporary - temporaryAbsorbed;
+  if (knockOut || decision?.kind === "knock-out") {
+    return createDamageResolution(
+      defended, previous, buildNextHitPoints(previous, 1, nextTemp), amount,
+      temporaryAbsorbed, previous.current - 1, 0, HitPointDamageEffect.KNOCKED_OUT, context,
+    );
+  }
+  if (decision?.kind === "leave-at") {
+    return createDamageResolution(
+      defended, previous, buildNextHitPoints(previous, decision.hitPoints, nextTemp), amount,
+      temporaryAbsorbed, Math.max(0, previous.current - decision.hitPoints), 0, HitPointDamageEffect.DAMAGED, context,
+    );
+  }
+  return undefined;
+}
+
 function buildDamageResolution<TContext>(
   defended: DefendedDamage, previous: HitPoints, amount: number,
-  knockOut: boolean, zeroHpRule: ZeroHpRule, context: TContext,
+  decision: ZeroHpDecision | undefined, knockOut: boolean, zeroHpRule: ZeroHpRule, context: TContext,
 ): DamageResolution<TContext> {
   if (amount === 0) {
     return createDamageResolution(defended, previous, previous, 0, 0, 0, 0, HitPointDamageEffect.NONE, context);
   }
   const temporaryAbsorbed = Math.min(previous.temporary, amount);
   const afterTemp = amount - temporaryAbsorbed;
-  if (knockOut && previous.current > 0 && afterTemp >= previous.current) {
-    return createDamageResolution(
-      defended, previous, buildNextHitPoints(previous, 1, previous.temporary - temporaryAbsorbed), amount,
-      temporaryAbsorbed, previous.current - 1, 0, HitPointDamageEffect.KNOCKED_OUT, context,
-    );
+  if (previous.current > 0 && afterTemp >= previous.current) {
+    const overridden = buildZeroHpOverrideResolution(defended, previous, amount, temporaryAbsorbed, decision, knockOut, context);
+    if (overridden !== undefined) return overridden;
   }
   const hitPointsLost = Math.min(previous.current, afterTemp);
   const overflow = afterTemp - hitPointsLost;
@@ -138,10 +171,13 @@ export class DefenseResolver<TContext = undefined> {
       createBeforeDamageEvent(target.hitPoints, defended, defended.total, context),
       interceptors, (i, e) => i.beforeDamage?.(e), (v): v is BeforeDamageEvent<TContext> => v instanceof BeforeDamageEvent,
     );
-    const resolution = buildDamageResolution(
-      defended, target.hitPoints, beforeDmg.amount,
-      options?.knockOut ?? false, options?.zeroHpRule ?? target.hitPoints.zeroHpRule, context,
-    );
+    const zeroHpRule = options?.zeroHpRule ?? target.hitPoints.zeroHpRule;
+    const knockOut = options?.knockOut ?? false;
+    const afterTemp = beforeDmg.amount - Math.min(target.hitPoints.temporary, beforeDmg.amount);
+    const decision = !knockOut && beforeDmg.amount > 0 && target.hitPoints.current > 0 && afterTemp >= target.hitPoints.current
+      ? await runBeforeZeroHp(target.hitPoints, beforeDmg.amount, afterTemp - target.hitPoints.current, zeroHpRule, context, interceptors)
+      : undefined;
+    const resolution = buildDamageResolution(defended, target.hitPoints, beforeDmg.amount, decision, knockOut, zeroHpRule, context);
     await runObservers(createDamageResolvedEvent(resolution, context), interceptors, (i, e) => i.damageResolved?.(e));
     return resolution;
   }
