@@ -1,21 +1,29 @@
-import { DamageType, damageType } from "../damage/index.js";
+import { DamageType, damageTag, damageType, type DamageTag } from "../damage/index.js";
+import { assertSafeInteger } from "../internal/validation.js";
 
 export const ALL_DAMAGE = "all" as const;
 export type DamageDefenseScope = DamageType | typeof ALL_DAMAGE;
 
 export interface DamageDefenseOptions {
+  readonly requireTags?: readonly DamageTag[];
+  readonly excludeTags?: readonly DamageTag[];
   readonly source?: string;
 }
 
-export interface DamageDefenseEntry {
+export interface DamageDefenseEntry extends DamageDefenseOptions {
   readonly scope: DamageDefenseScope;
-  readonly source?: string;
+}
+
+export interface DamageAdjustmentEntry extends DamageDefenseOptions {
+  readonly scopes: readonly DamageDefenseScope[];
+  readonly value: number;
 }
 
 export interface DamageDefensesInit {
   readonly immunities?: readonly DamageDefenseEntry[];
   readonly resistances?: readonly DamageDefenseEntry[];
   readonly vulnerabilities?: readonly DamageDefenseEntry[];
+  readonly adjustments?: readonly DamageAdjustmentEntry[];
 }
 
 export function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
@@ -37,29 +45,51 @@ export function normalizeUniqueDefenseScopes(
   return result;
 }
 
+function normalizeTagOptions(options?: DamageDefenseOptions): DamageDefenseOptions {
+  const requireTags = options?.requireTags ? Object.freeze([...new Set(options.requireTags.map(damageTag))]) : undefined;
+  const excludeTags = options?.excludeTags ? Object.freeze([...new Set(options.excludeTags.map(damageTag))]) : undefined;
+  if (requireTags !== undefined && excludeTags !== undefined) {
+    for (const tag of requireTags) {
+      if (excludeTags.includes(tag)) throw new RangeError(`Tag cannot be both required and excluded: ${tag}`);
+    }
+  }
+  const result: { requireTags?: readonly DamageTag[]; excludeTags?: readonly DamageTag[]; source?: string } = {};
+  if (requireTags !== undefined && requireTags.length > 0) result.requireTags = requireTags;
+  if (excludeTags !== undefined && excludeTags.length > 0) result.excludeTags = excludeTags;
+  if (options?.source !== undefined) result.source = options.source;
+  return result;
+}
+
 function freezeEntry(entry: DamageDefenseEntry): DamageDefenseEntry {
-  const scope = normalizeDefenseScope(entry.scope);
-  return Object.freeze(entry.source !== undefined ? { scope, source: entry.source } : { scope });
+  return Object.freeze({ scope: normalizeDefenseScope(entry.scope), ...normalizeTagOptions(entry) });
+}
+
+function freezeAdjustment(entry: DamageAdjustmentEntry): DamageAdjustmentEntry | undefined {
+  assertSafeInteger(entry.value, "value");
+  const scopes = Object.freeze([...normalizeUniqueDefenseScopes(entry.scopes)]);
+  if (scopes.length === 0 || entry.value === 0) return undefined;
+  return Object.freeze({ scopes, value: entry.value + 0, ...normalizeTagOptions(entry) });
 }
 
 function buildEntries(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
   options?: DamageDefenseOptions,
 ): readonly DamageDefenseEntry[] {
-  return normalizeUniqueDefenseScopes(scope).map((item) =>
-    freezeEntry(options?.source !== undefined ? { scope: item, source: options.source } : { scope: item }),
-  );
+  const opts = normalizeTagOptions(options);
+  return normalizeUniqueDefenseScopes(scope).map((item) => Object.freeze({ scope: item, ...opts }));
 }
 
 export class DamageDefenses {
   readonly immunities: readonly DamageDefenseEntry[];
   readonly resistances: readonly DamageDefenseEntry[];
   readonly vulnerabilities: readonly DamageDefenseEntry[];
+  readonly adjustments: readonly DamageAdjustmentEntry[];
 
   constructor(init: DamageDefensesInit = {}) {
     this.immunities = Object.freeze((init.immunities ?? []).map(freezeEntry));
     this.resistances = Object.freeze((init.resistances ?? []).map(freezeEntry));
     this.vulnerabilities = Object.freeze((init.vulnerabilities ?? []).map(freezeEntry));
+    this.adjustments = Object.freeze((init.adjustments ?? []).map(freezeAdjustment).filter((e): e is DamageAdjustmentEntry => e !== undefined));
     Object.freeze(this);
   }
 
@@ -68,6 +98,7 @@ export class DamageDefenses {
       immunities: patch.immunities ?? this.immunities,
       resistances: patch.resistances ?? this.resistances,
       vulnerabilities: patch.vulnerabilities ?? this.vulnerabilities,
+      adjustments: patch.adjustments ?? this.adjustments,
     });
   }
 
@@ -84,6 +115,19 @@ export class DamageDefenses {
   withVulnerability(scope: DamageDefenseScope | readonly DamageDefenseScope[], options?: DamageDefenseOptions): DamageDefenses {
     const additions = buildEntries(scope, options);
     return additions.length === 0 ? this : this.#with({ vulnerabilities: [...this.vulnerabilities, ...additions] });
+  }
+
+  plus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
+    assertSafeInteger(value, "value");
+    const scopes = normalizeUniqueDefenseScopes(scope);
+    if (scopes.length === 0 || value === 0) return this;
+    const entry = Object.freeze({ scopes: Object.freeze([...scopes]), value: value + 0, ...normalizeTagOptions(options) });
+    return this.#with({ adjustments: [...this.adjustments, entry] });
+  }
+
+  minus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
+    assertSafeInteger(value, "value");
+    return this.plus(scope, -value, options);
   }
 }
 

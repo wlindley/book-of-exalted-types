@@ -1,6 +1,13 @@
-import type { DamageResult, DamageType } from "../damage/index.js";
+import type { DamageComponentResult, DamageResult, DamageTag, DamageType } from "../damage/index.js";
 import { assertSafeInteger } from "../internal/validation.js";
-import { ALL_DAMAGE, type DamageDefenseEntry, type DamageDefenses } from "./damage-defenses.js";
+import {
+  ALL_DAMAGE,
+  type DamageAdjustmentEntry,
+  type DamageDefenseEntry,
+  type DamageDefenseOptions,
+  type DamageDefenseScope,
+  type DamageDefenses,
+} from "./damage-defenses.js";
 
 export interface DefendedDamageComponent {
   readonly type: DamageType;
@@ -9,6 +16,16 @@ export interface DefendedDamageComponent {
   readonly resisted: boolean;
   readonly vulnerable: boolean;
   readonly final: number;
+}
+
+interface DamageBucket {
+  readonly type: DamageType;
+  readonly immune: boolean;
+  readonly resisted: boolean;
+  readonly vulnerable: boolean;
+  readonly adjustmentIndices: readonly number[];
+  raw: number;
+  adjusted: number;
 }
 
 let createDefendedDamage!: (input: DamageResult, components: readonly DefendedDamageComponent[]) => DefendedDamage;
@@ -49,11 +66,67 @@ export class DefendedDamage {
   }
 }
 
-function hasMatchingEntry(entries: readonly DamageDefenseEntry[], type: DamageType): boolean {
-  return entries.some((entry) => entry.scope === ALL_DAMAGE || entry.scope === type);
+function matchesTags(tags: readonly DamageTag[], options: DamageDefenseOptions): boolean {
+  if (options.requireTags !== undefined && !options.requireTags.every((t) => tags.includes(t))) return false;
+  if (options.excludeTags !== undefined && options.excludeTags.some((t) => tags.includes(t))) return false;
+  return true;
 }
 
-function applyResistanceAndVulnerability(amount: number, resisted: boolean, vulnerable: boolean): number {
+function matchesScope(scope: DamageDefenseScope, type: DamageType): boolean {
+  return scope === ALL_DAMAGE || scope === type;
+}
+
+function matchesEntries(entries: readonly DamageDefenseEntry[], component: DamageComponentResult): boolean {
+  return entries.some((e) => matchesScope(e.scope, component.type) && matchesTags(component.tags, e));
+}
+
+function matchingAdjustmentIndices(adjustments: readonly DamageAdjustmentEntry[], component: DamageComponentResult): number[] {
+  const indices: number[] = [];
+  for (let i = 0; i < adjustments.length; i += 1) {
+    const entry = adjustments[i]!;
+    if (entry.scopes.some((s) => matchesScope(s, component.type)) && matchesTags(component.tags, entry)) {
+      indices.push(i);
+    }
+  }
+  return indices;
+}
+
+function buildBuckets(damage: DamageResult, defenses: DamageDefenses): DamageBucket[] {
+  const map = new Map<string, DamageBucket>();
+  for (const component of damage.components) {
+    const immune = matchesEntries(defenses.immunities, component);
+    const resisted = !immune && matchesEntries(defenses.resistances, component);
+    const vulnerable = !immune && matchesEntries(defenses.vulnerabilities, component);
+    const adjustmentIndices = immune ? [] : matchingAdjustmentIndices(defenses.adjustments, component);
+    const key = `${component.type}|${immune ? 1 : 0}|${resisted ? 1 : 0}|${vulnerable ? 1 : 0}|${adjustmentIndices.join(",")}`;
+    const existing = map.get(key);
+    if (existing !== undefined) {
+      existing.raw += component.roll.total;
+    } else {
+      map.set(key, { type: component.type, immune, resisted, vulnerable, adjustmentIndices, raw: component.roll.total, adjusted: 0 });
+    }
+  }
+  return [...map.values()];
+}
+
+function applyPoolDelta(buckets: readonly DamageBucket[], delta: number): void {
+  if (delta === 0 || buckets.length === 0) return;
+  if (delta > 0) {
+    const next = buckets[0]!.adjusted + delta;
+    assertSafeInteger(next, "adjusted damage");
+    buckets[0]!.adjusted = next;
+    return;
+  }
+  let remaining = -delta;
+  for (const bucket of buckets) {
+    if (remaining === 0) break;
+    const deduction = Math.min(Math.max(0, bucket.adjusted), remaining);
+    bucket.adjusted -= deduction;
+    remaining -= deduction;
+  }
+}
+
+function applyStage2And3(amount: number, resisted: boolean, vulnerable: boolean): number {
   const afterResistance = resisted ? Math.floor(amount / 2) : amount;
   if (!vulnerable) return afterResistance;
   const doubled = afterResistance * 2;
@@ -62,19 +135,23 @@ function applyResistanceAndVulnerability(amount: number, resisted: boolean, vuln
 }
 
 export function evaluateDefenses(damage: DamageResult, defenses: DamageDefenses): DefendedDamage {
-  let remainingReduction = damage.reductionTotal;
-  const evaluated: DefendedDamageComponent[] = [];
-  for (const [type, raw] of damage.byType) {
-    if (hasMatchingEntry(defenses.immunities, type)) {
-      evaluated.push({ type, raw, immune: true, resisted: false, vulnerable: false, final: 0 });
-      continue;
-    }
-    const deduction = Math.min(raw, remainingReduction);
-    remainingReduction -= deduction;
-    const resisted = hasMatchingEntry(defenses.resistances, type);
-    const vulnerable = hasMatchingEntry(defenses.vulnerabilities, type);
-    const final = applyResistanceAndVulnerability(raw - deduction, resisted, vulnerable);
-    evaluated.push({ type, raw, immune: false, resisted, vulnerable, final });
+  const buckets = buildBuckets(damage, defenses);
+  const nonImmune = buckets.filter((b) => !b.immune);
+  for (const bucket of buckets) {
+    bucket.raw = Math.max(0, bucket.raw);
+    if (!bucket.immune) bucket.adjusted = bucket.raw;
   }
+  for (let i = 0; i < defenses.adjustments.length; i += 1) {
+    applyPoolDelta(nonImmune.filter((b) => b.adjustmentIndices.includes(i)), defenses.adjustments[i]!.value);
+  }
+  applyPoolDelta(nonImmune, -damage.reductionTotal);
+  const evaluated: DefendedDamageComponent[] = buckets.map((b) => ({
+    type: b.type,
+    raw: b.raw,
+    immune: b.immune,
+    resisted: b.resisted,
+    vulnerable: b.vulnerable,
+    final: b.immune ? 0 : applyStage2And3(Math.max(0, b.adjusted), b.resisted, b.vulnerable),
+  }));
   return createDefendedDamage(damage, evaluated);
 }

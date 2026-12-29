@@ -16,6 +16,7 @@ import {
   HitPointDamageEffect,
   DefenseResolver,
   DamageResolution,
+  type DamageAdjustmentEntry,
   type DamageDefenseScope,
   type DamageDefenseOptions,
   type DamageDefenseEntry,
@@ -31,19 +32,21 @@ import {
 ## Public Interface
 
 ### `ALL_DAMAGE`, `DamageDefenses`, `damageDefenses()`, & `objectDefenses()`
-Immutable, JSON-serializable damage defense configuration (using `DamageType` from `book-of-exalted-types/damage`).
+Immutable, JSON-serializable damage defense configuration (using `DamageType` and `DamageTag` from `book-of-exalted-types/damage`).
 
 - `ALL_DAMAGE`: Scope constant `"all"` applying to every damage type.
 - `DamageDefenseScope`: `DamageType | typeof ALL_DAMAGE`.
 - `damageDefenses()`: Returns the shared empty frozen `DamageDefenses` instance.
 - `objectDefenses()`: Returns the shared frozen `DamageDefenses` instance with Immunity to Poison and Psychic damage.
-- `new DamageDefenses(init?: DamageDefensesInit)`: Constructs a deeply frozen `DamageDefenses` (`DamageDefensesInit`: `{ readonly immunities?: readonly DamageDefenseEntry[]; readonly resistances?: readonly DamageDefenseEntry[]; readonly vulnerabilities?: readonly DamageDefenseEntry[] }`).
-- `defenses.withImmunity(scope, options?)` / `withResistance(scope, options?)` / `withVulnerability(scope, options?)`: Appends entries for a single `DamageDefenseScope` or an array of unique scopes (`DamageDefenseOptions`: `{ readonly source?: string }`). Empty arrays return the same frozen instance; duplicate scopes in an array throw `RangeError`.
+- `new DamageDefenses(init?: DamageDefensesInit)`: Constructs a deeply frozen `DamageDefenses` (`immunities`, `resistances`, `vulnerabilities`, `adjustments`).
+- `DamageDefenseOptions`: `{ readonly requireTags?: readonly DamageTag[]; readonly excludeTags?: readonly DamageTag[]; readonly source?: string }` (`requireTags` = AND, `excludeTags` = NOR; overlapping tags throw `RangeError`).
+- `defenses.withImmunity(scope, options?)` / `withResistance(scope, options?)` / `withVulnerability(scope, options?)`: Appends entries for a single `DamageDefenseScope` or array of unique scopes. Empty arrays return the same frozen instance; duplicate scopes throw `RangeError`.
+- `defenses.plus(scope, value, options?)` / `defenses.minus(scope, value, options?)`: Appends a single-pool flat adjustment (`value` is a signed safe integer; `0` or empty scope array returns the same frozen instance).
 
 ### `DefendedDamage`
-Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefenses` in strict SRD 5.2.1 order (Immunity forces `0`; untyped reductions apply across non-immune types in insertion order before Resistance `Math.floor(n / 2)`, then Vulnerability `n * 2`).
+Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefenses` in strict SRD 5.2.1 order: Stage 1 (single-pool persistent `adjustments` and untyped `DamageResult.reductions` across non-immune buckets in insertion order, clamped `>= 0`) → Stage 2 Resistance (`Math.floor(n / 2)`) → Stage 3 Vulnerability (`n * 2`), with Immunity forcing `0`.
 
-- **Properties**: `input` (`DamageResult`), `components` (`readonly DefendedDamageComponent[]`), derived `byType` (`ReadonlyMap<DamageType, number>`), `totalOf(type)`, and derived `total`.
+- **Properties**: `input` (`DamageResult`), `components` (`readonly DefendedDamageComponent[]`), derived `total`, `byType` (`ReadonlyMap<DamageType, number>`), and `totalOf(type)`.
 
 ### `HitPoints`, `hitPoints()`, & `HitPointDamageEffect`
 Immutable, JSON-serializable Hit Points value object.
