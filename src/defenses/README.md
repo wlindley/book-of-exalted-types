@@ -17,6 +17,9 @@ import {
   HitPointDamageEffect,
   DefenseResolver,
   DamageResolution,
+  BeforeDefensesEvent,
+  BeforeDamageEvent,
+  DamageResolvedEvent,
   type DamageAdjustmentEntry,
   type DamageDefenseScope,
   type DamageDefenseOptions,
@@ -29,6 +32,7 @@ import {
   type ReduceMaxOptions,
   type DefenseSubject,
   type ResolveDamageOptions,
+  type DefenseInterceptor,
 } from "book-of-exalted-types/defenses";
 ```
 
@@ -69,10 +73,17 @@ Immutable, JSON-serializable Hit Points value object.
 Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageResult` to a target's Hit Points.
 
 - `DefenseSubject`: `{ readonly hitPoints: HitPoints; readonly damageDefenses?: DamageDefenses }`.
-- `ResolveDamageOptions<TContext>`: `{ readonly multiplier?: number; readonly knockOut?: boolean; readonly zeroHpRule?: ZeroHpRule; readonly context: TContext }` (`context` is required when `TContext` excludes `undefined`, optional otherwise).
+- `ResolveDamageOptions<TContext>`: `{ readonly multiplier?: number; readonly knockOut?: boolean; readonly zeroHpRule?: ZeroHpRule; readonly interceptors?: readonly DefenseInterceptor<TContext>[]; readonly context: TContext }` (`context` is required when `TContext` excludes `undefined`, optional otherwise).
 - `new DefenseResolver<TContext>()`: Creates a resolver instance.
-- `await resolver.resolveDamage(target, damage, options?)`: Evaluates `target.damageDefenses`, absorbs damage with Temporary Hit Points first, and reduces `current` Hit Points.
+- `resolver.register(interceptor: DefenseInterceptor<TContext>): () => void`: Registers a priority-ordered async interceptor (higher `priority` runs first, ties by registration order; returns an idempotent unsubscribe callback).
+- `await resolver.resolveDamage(target, damage, options?)`: Runs `beforeDefenses` → `DamageDefenses` evaluation → `beforeDamage` → HP update → `damageResolved`.
 - `DamageResolution<TContext>`: Frozen library-produced record exposing `defended`, `previous`, `next`, `damage`, `temporaryAbsorbed`, `hitPointsLost`, `overflow`, `effect`, and `context`.
+
+### Damage Lifecycle Events & `DefenseInterceptor<TContext>`
+- `BeforeDefensesEvent<TContext>`: `hitPoints`, `defenses`, `damage`, `multiplier`, `context`, with immutable `withDefenses`, `withDamage`, and `withMultiplier`.
+- `BeforeDamageEvent<TContext>`: `hitPoints`, `defended`, `amount`, `context`, with immutable `withAmount`.
+- `DamageResolvedEvent<TContext>`: `outcome` (`DamageResolution<TContext>`) and `context`.
+- `DefenseInterceptor<TContext>`: `{ priority?, beforeDefenses?, beforeDamage?, damageResolved? }`.
 
 ## Examples
 
