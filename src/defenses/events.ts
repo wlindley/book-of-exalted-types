@@ -181,17 +181,30 @@ export class BeforeTemporaryHpEvent<TContext = undefined> {
       new BeforeTemporaryHpEvent(hitPoints, amount, decision, context, source);
   }
 
+  #with(patch: { amount?: number; decision: TemporaryHpDecision; source?: string }): BeforeTemporaryHpEvent<TContext> {
+    return new BeforeTemporaryHpEvent(
+      this.hitPoints,
+      patch.amount ?? this.amount,
+      patch.decision,
+      this.context,
+      patch.source ?? this.source,
+    );
+  }
+
   withAmount(amount: number, source?: string): BeforeTemporaryHpEvent<TContext> {
     assertSafeIntegerAtLeast(amount, 0, "amount");
-    return new BeforeTemporaryHpEvent(this.hitPoints, amount + 0, this.decision, this.context, source ?? this.source);
+    const normalized = amount + 0;
+    const decision: TemporaryHpDecision =
+      normalized === 0 ? "keep" : normalized > this.hitPoints.temporary ? "replace" : "keep";
+    return this.#with(source !== undefined ? { amount: normalized, decision, source } : { amount: normalized, decision });
   }
 
   replace(source?: string): BeforeTemporaryHpEvent<TContext> {
-    return new BeforeTemporaryHpEvent(this.hitPoints, this.amount, "replace", this.context, source ?? this.source);
+    return this.#with(source !== undefined ? { decision: "replace", source } : { decision: "replace" });
   }
 
   keep(source?: string): BeforeTemporaryHpEvent<TContext> {
-    return new BeforeTemporaryHpEvent(this.hitPoints, this.amount, "keep", this.context, source ?? this.source);
+    return this.#with(source !== undefined ? { decision: "keep", source } : { decision: "keep" });
   }
 }
 
