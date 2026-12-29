@@ -17,11 +17,14 @@ import {
   HitPointDamageEffect,
   DefenseResolver,
   DamageResolution,
+  HealResolution,
   BeforeDefensesEvent,
   BeforeDamageEvent,
   BeforeZeroHpEvent,
   ZeroHpDecision,
   DamageResolvedEvent,
+  BeforeHealEvent,
+  HealResolvedEvent,
   type DamageAdjustmentEntry,
   type DamageDefenseScope,
   type DamageDefenseOptions,
@@ -34,6 +37,7 @@ import {
   type ReduceMaxOptions,
   type DefenseSubject,
   type ResolveDamageOptions,
+  type ResolveHealOptions,
   type DefenseInterceptor,
 } from "book-of-exalted-types/defenses";
 ```
@@ -79,14 +83,16 @@ Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageRe
 - `new DefenseResolver<TContext>()`: Creates a resolver instance.
 - `resolver.register(interceptor: DefenseInterceptor<TContext>): () => void`: Registers a priority-ordered async interceptor (higher `priority` runs first, ties by registration order; returns an idempotent unsubscribe callback).
 - `await resolver.resolveDamage(target, damage, options?)`: Runs `beforeDefenses` → `DamageDefenses` evaluation → `beforeDamage` → `beforeZeroHp` (when positive damage drops `current` from `> 0` to `0`) → HP update → `damageResolved`.
+- `await resolver.resolveHeal(target, amount, options?: ResolveHealOptions<TContext>)`: Runs `beforeHeal` → caps healing at `max` without affecting Temporary HP → `healResolved`, returning a frozen `HealResolution<TContext>` (`previous`, `next`, `amount`, `healed`, `revived`, `context`).
 - `DamageResolution<TContext>`: Frozen library-produced record exposing `defended`, `previous`, `next`, `damage`, `temporaryAbsorbed`, `hitPointsLost`, `overflow`, `effect`, and `context`.
 
-### Damage Lifecycle Events & `DefenseInterceptor<TContext>`
+### Lifecycle Events & `DefenseInterceptor<TContext>`
 - `BeforeDefensesEvent<TContext>`: `hitPoints`, `defenses`, `damage`, `multiplier`, `context`, with immutable `withDefenses`, `withDamage`, and `withMultiplier`.
 - `BeforeDamageEvent<TContext>`: `hitPoints`, `defended`, `amount`, `context`, with immutable `withAmount`.
 - `BeforeZeroHpEvent<TContext>` & `ZeroHpDecision`: `hitPoints`, `damage`, `overflow`, `massiveDamage`, `zeroHpRule`, `context`, with `leaveAt(hitPoints, source?)` and `knockOut(source?)`.
 - `DamageResolvedEvent<TContext>`: `outcome` (`DamageResolution<TContext>`) and `context`.
-- `DefenseInterceptor<TContext>`: `{ priority?, beforeDefenses?, beforeDamage?, beforeZeroHp?, damageResolved? }`.
+- `BeforeHealEvent<TContext>` & `HealResolvedEvent<TContext>`: `withAmount(amount, source?)` before healing and `outcome` (`HealResolution<TContext>`) after.
+- `DefenseInterceptor<TContext>`: `{ priority?, beforeDefenses?, beforeDamage?, beforeZeroHp?, damageResolved?, beforeHeal?, healResolved? }`.
 
 ## Examples
 

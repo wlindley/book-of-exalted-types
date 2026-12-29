@@ -4,7 +4,7 @@ import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/vali
 import type { DamageDefenses } from "./damage-defenses.js";
 import { assertValidMultiplier, type DefendedDamage } from "./defended-damage.js";
 import type { HitPoints, ZeroHpRule } from "./hit-points.js";
-import type { DamageResolution } from "./defense-resolver.js";
+import type { DamageResolution, HealResolution } from "./defense-resolver.js";
 
 type MaybePromise<T> = T | Promise<T>;
 
@@ -126,9 +126,49 @@ export class DamageResolvedEvent<TContext = undefined> {
   }
 }
 
+export let createBeforeHealEvent!: <TContext>(
+  hitPoints: HitPoints, amount: number, context: TContext, source?: string,
+) => BeforeHealEvent<TContext>;
+
+export class BeforeHealEvent<TContext = undefined> {
+  readonly source?: string;
+  private constructor(
+    readonly hitPoints: HitPoints, readonly amount: number, readonly context: TContext, source?: string,
+  ) {
+    if (source !== undefined) this.source = source;
+    Object.freeze(this);
+  }
+
+  static {
+    createBeforeHealEvent = (hitPoints, amount, context, source) =>
+      new BeforeHealEvent(hitPoints, amount, context, source);
+  }
+
+  withAmount(amount: number, source?: string): BeforeHealEvent<TContext> {
+    assertSafeIntegerAtLeast(amount, 0, "amount");
+    return new BeforeHealEvent(this.hitPoints, amount + 0, this.context, source ?? this.source);
+  }
+}
+
+export let createHealResolvedEvent!: <TContext>(
+  outcome: HealResolution<TContext>, context: TContext,
+) => HealResolvedEvent<TContext>;
+
+export class HealResolvedEvent<TContext = undefined> {
+  private constructor(readonly outcome: HealResolution<TContext>, readonly context: TContext) {
+    Object.freeze(this);
+  }
+
+  static {
+    createHealResolvedEvent = (outcome, context) => new HealResolvedEvent(outcome, context);
+  }
+}
+
 export interface DefenseInterceptor<TContext = undefined> extends PrioritizedInterceptor {
   beforeDefenses?(event: BeforeDefensesEvent<TContext>): MaybePromise<BeforeDefensesEvent<TContext> | void>;
   beforeDamage?(event: BeforeDamageEvent<TContext>): MaybePromise<BeforeDamageEvent<TContext> | void>;
   beforeZeroHp?(event: BeforeZeroHpEvent<TContext>): MaybePromise<ZeroHpDecision | void>;
   damageResolved?(event: DamageResolvedEvent<TContext>): MaybePromise<void>;
+  beforeHeal?(event: BeforeHealEvent<TContext>): MaybePromise<BeforeHealEvent<TContext> | void>;
+  healResolved?(event: HealResolvedEvent<TContext>): MaybePromise<void>;
 }
