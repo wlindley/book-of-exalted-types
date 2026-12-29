@@ -21,6 +21,12 @@ export {
   type ReduceMaxOptions,
 } from "./hit-points.js";
 export {
+  BeforeDamageEvent,
+  BeforeDefensesEvent,
+  DamageResolvedEvent,
+  type DefenseInterceptor,
+} from "./events.js";
+export {
   DamageResolution,
   DefenseResolver,
   type DefenseSubject,
