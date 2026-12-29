@@ -3,6 +3,7 @@ export {
   DamageDefenses,
   damageDefenses,
   objectDefenses,
+  type DamageAdjustmentEntry,
   type DamageDefenseEntry,
   type DamageDefenseOptions,
   type DamageDefenseScope,
