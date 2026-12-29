@@ -32,6 +32,10 @@
     "./saving-throws": {
       "types": "./dist/saving-throws/index.d.ts",
       "import": "./dist/saving-throws/index.js"
+    },
+    "./defenses": {
+      "types": "./dist/defenses/index.d.ts",
+      "import": "./dist/defenses/index.js"
     }
   },
   "engines": {

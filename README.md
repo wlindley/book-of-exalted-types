@@ -10,6 +10,7 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1).
 - [`book-of-exalted-types/abilities`](./src/abilities/README.md) — The six D&D abilities, immutable ability scores with modifier computation, and level/CR-derived proficiency bonuses.
 - [`book-of-exalted-types/skills`](./src/skills/README.md) — Branded standard and custom skills, proficiency tiers, and ability check builders producing `D20Test` specifications.
 - [`book-of-exalted-types/saving-throws`](./src/saving-throws/README.md) — Saving throw proficiencies, prompts, and `D20Test` builders with auto-fail support.
+- [`book-of-exalted-types/defenses`](./src/defenses/README.md) — Hit Points, damage defenses, and async defense resolution.
 
 ## License
 
