@@ -1,15 +1,19 @@
 import type { DamageResult } from "../damage/index.js";
 import { InterceptorRegistry } from "../internal/interceptors.js";
+import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { damageDefenses, type DamageDefenses } from "./damage-defenses.js";
 import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
 import {
   BeforeDamageEvent,
   BeforeDefensesEvent,
+  BeforeHealEvent,
   ZeroHpDecision,
   createBeforeDamageEvent,
   createBeforeDefensesEvent,
+  createBeforeHealEvent,
   createBeforeZeroHpEvent,
   createDamageResolvedEvent,
+  createHealResolvedEvent,
   type DefenseInterceptor,
 } from "./events.js";
 import { HitPointDamageEffect, HitPoints, ZeroHpRule } from "./hit-points.js";
@@ -146,6 +150,26 @@ function buildDamageResolution<TContext>(
   );
 }
 
+export type ResolveHealOptions<TContext = undefined> = ContextField<TContext> & {
+  readonly interceptors?: readonly DefenseInterceptor<TContext>[];
+};
+
+let createHealResolution!: <TContext>(
+  previous: HitPoints, next: HitPoints, amount: number, healed: number, revived: boolean, context: TContext,
+) => HealResolution<TContext>;
+
+export class HealResolution<TContext = undefined> {
+  private constructor(
+    readonly previous: HitPoints, readonly next: HitPoints, readonly amount: number,
+    readonly healed: number, readonly revived: boolean, readonly context: TContext,
+  ) { Object.freeze(this); }
+
+  static {
+    createHealResolution = (previous, next, amount, healed, revived, context) =>
+      new HealResolution(previous, next, amount, healed, revived, context);
+  }
+}
+
 export class DefenseResolver<TContext = undefined> {
   readonly #registry = new InterceptorRegistry<DefenseInterceptor<TContext>>();
 
@@ -178,6 +202,27 @@ export class DefenseResolver<TContext = undefined> {
       : undefined;
     const resolution = buildDamageResolution(defended, target.hitPoints, beforeDmg.amount, decision, knockOut, zeroHpRule, context);
     await runObservers(createDamageResolvedEvent(resolution, context), interceptors, (i, e) => i.damageResolved?.(e));
+    return resolution;
+  }
+
+  async resolveHeal(
+    target: DefenseSubject,
+    amount: number,
+    ...args: OptionsArgs<TContext, ResolveHealOptions<TContext>>
+  ): Promise<HealResolution<TContext>> {
+    assertSafeIntegerAtLeast(amount, 0, "amount");
+    const options = args[0];
+    const interceptors = this.#registry.snapshot(options?.interceptors);
+    const context = options?.context as TContext;
+    const event = await runTransform(
+      createBeforeHealEvent(target.hitPoints, amount + 0, context),
+      interceptors, (i, e) => i.beforeHeal?.(e), (v): v is BeforeHealEvent<TContext> => v instanceof BeforeHealEvent,
+    );
+    const previous = target.hitPoints;
+    const healed = Math.min(previous.max - previous.current, event.amount);
+    const next = healed === 0 ? previous : buildNextHitPoints(previous, previous.current + healed, previous.temporary);
+    const resolution = createHealResolution(previous, next, event.amount, healed, previous.current === 0 && next.current > 0, context);
+    await runObservers(createHealResolvedEvent(resolution, context), interceptors, (i, e) => i.healResolved?.(e));
     return resolution;
   }
 }
