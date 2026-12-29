@@ -55,10 +55,11 @@ Construct a neutral prompt for the clean-room subagent containing **only**:
    - `AGENTS.md` (explicitly marked as **evaluation criteria only**)
 2. Ordered PR stack entries (base-to-tip): PR number, title, `baseRefName -> headRefName`, and verified `<base_sha>...<head_sha>` three-dot diff range.
    - If the runtime's read-only subagent cannot run local `git diff`, include the raw `git diff <base_sha>...<head_sha>` output verbatim per PR.
-3. **Verbatim** user-approved chat examples and explicit user-approved design decisions/amendments from this conversation in quoted blocks:
+3. **Verbatim** user-approved design examples and explicit user-approved decisions/amendments in quoted blocks:
+   - Source these verbatim from the persisted design artifact (`<Artifact Directory Path>/*-design.md`) and/or the canonical approved-design comment on the tracking GitHub issue first (so context compaction never truncates them; if both exist and ever differ, prefer whichever reflects the latest user-approved amendments), supplementing from chat only for any user-approved amendments not yet recorded there.
    - Copy verbatim with zero paraphrasing, stripping unrelated conversational banter.
    - Never include unilateral agent choices as user-approved decisions.
-   - If the change had no prior approved chat examples or decisions, write `None`.
+   - If the change had no prior approved design examples or decisions, write `None`.
 
 ### 3. Invoke One Read-Only Clean-Room Subagent
 
