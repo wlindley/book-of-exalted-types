@@ -30,12 +30,12 @@ Use when **any** of the following hold:
 In `**Rationale:**`, distinguish whether `Low` reflects a single isolated hunk to double-check or broader test-clarity/design friction.
 
 ### Anti-Hedging Rule
-Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, co-extracting a tiny ~10-line shared helper alongside its first new consumer, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, grouping closely related property/behavior checks on a simple newly-exported utility class or an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, checking representative tuple indices and length rather than listing every element in `toEqualTypeOf`, or harmless `+ 0` normalization). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
+Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, co-extracting a tiny ~10-line shared helper alongside its first new consumer, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, grouping closely related property/behavior checks on a simple newly-exported utility class or a tight, clearly readable two-case pairing on newly-added checks like `#132`/`#134`—as opposed to packing 3+ distinct behaviors into one test—or an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, checking representative tuple indices and length rather than listing every element in `toEqualTypeOf`, or harmless `+ 0` normalization). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
 
 ## Empirical Comment Triggers (Weighted Lens Beyond `AGENTS.md`)
 
-1. **Test granularity & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Even otherwise rule-compliant tests draw `"Explain this test"` or `"What's the bonus here?"` threads whenever a quick cold read cannot immediately verify the math, intent, or why two adjacent tests differ (enforce `AGENTS.md §3` and `§5` strictly here).
-2. **Cold-read `"wait, why?"` terminology, type-redundancy & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), **any** runtime JS-defensive check or `as never`/`as unknown as` test for constraints TypeScript already enforces (`AGENTS.md §2` — `"Why do we need this? Shouldn't the type system protect us?"`; both `High` misses #96 and #110 hit this exact trigger), or a test/hunk that *appears* to contradict an earlier design agreement on a quick read (even when consistent on closer inspection), reliably draw clarifying threads.
+1. **Test granularity, file cohesion & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Mixing unrelated features into one `<x>-and-<y>.test.ts` file (`#133`, `#135`), packing 3+ distinct behaviors into a single test (`#138`), or over-claiming negative-scope coverage in a test title without asserting every excluded case (`#135`) reliably draw comments, as do tests whose math, intent, or difference from adjacent tests is not immediately obvious on a cold read (enforce `AGENTS.md §3` and `§5` strictly here).
+2. **Cold-read `"wait, why?"` terminology, filename ambiguity, type-redundancy & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), near-homonym sibling filenames whose ownership is unclear (`saving-throw.ts` vs. `saving-throws.ts` in `#133`), **any** runtime JS-defensive check or `as never`/`as unknown as` test for constraints TypeScript already enforces (`AGENTS.md §2` — `"Why do we need this? Shouldn't the type system protect us?"`; both `High` misses `#96` and `#110` hit this exact trigger), or a test/hunk that *appears* to contradict an earlier design agreement on a quick read (even when consistent on closer inspection), reliably draw clarifying threads.
 3. **Cross-module parity & stack hygiene:** Introducing a new testing pattern in one module, duplicating setup helpers across files (`AGENTS.md §3`), or spilling tests between stacked PRs (`AGENTS.md §4`) reliably draws `"Have we done this elsewhere?"`, `"Extract a shared helper"`, or `"Why is this test in this PR?"` threads.
 
 ## Major Decisions vs. Noise
@@ -51,25 +51,25 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 31 | 29 | 2 |
-| `Low` (incl. pre-collapse `Medium`) | 12 | 6 | 6 |
+| `High` | 38 | 36 | 2 |
+| `Low` (incl. pre-collapse `Medium`) | 18 | 8 | 10 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #106 | `High` | No-comment (`LGTM`) | Hit | Small outcome subclass private constructors + unexport `OpposedOriginFlags` PR merged cleanly. |
-| #107 | `High` | No-comment (`LGTM`) | Hit | Small lifecycle event private constructors PR merged cleanly. |
-| #108 | `High` | No-comment (`LGTM`, later dropped) | Hit | Approved on review (`LGTM`); later closed when policy shifted to drop TS-enforced runtime checks. |
-| #109 | `High` | No-comment (`LGTM`, later dropped) | Hit | Approved on review (`LGTM`); later closed when policy shifted to drop TS-enforced runtime checks. |
-| #110 | `High` | 2 substantive threads (closed) | Miss | Runtime `null` rejection tests (`as never`/`as unknown as`) drew `"Can we disallow it with the type system?"`, triggering repo-wide drop of JS defensiveness. |
-| #111 | `High` | No-comment (`LGTM`) | Hit | Tight single-concern test cleanup replacing `if (outcome.rolled)` guards merged cleanly. |
-| #112 | `Low` | No-comment (`LGTM`) | Over-cautious | Checking representative indices (`0`, `17`) and `length` on `STANDARD_SKILLS` tuple instead of full 18-element `toEqualTypeOf` did not draw a comment. |
-| #113 | `High` | No-comment (`LGTM`) | Hit | Small pure prod refactor switching `EvaluatedCheck` to a single `bigint` source of truth merged cleanly. |
-| #120 | `High` | No-comment (`LGTM`) | Hit | Minimal `abilities` cleanup dropping `assertAbility` and type-cast tests merged cleanly. |
-| #121 | `High` | No-comment (`LGTM`) | Hit | Focused `dice` cleanup dropping JS-defensive guards and type-cast tests merged cleanly. |
-| #122 | `High` | No-comment (`LGTM`) | Hit | Focused `damage` cleanup dropping JS-defensive guards and type-cast tests merged cleanly. |
-| #123 | `High` | No-comment (`LGTM`) | Hit | Focused `d20-test` cleanup dropping array guards and dead `assertArray` merged cleanly. |
-| #124 | `High` | No-comment (`LGTM`) | Hit | Focused `skills` ability-check cleanup dropping JS-defensive guards merged cleanly. |
 | #125 | `High` | No-comment (`LGTM`) | Hit | Focused `skills` core cleanup dropping enum/object guards and dead internal helpers merged cleanly. |
 | #126 | `High` | No-comment (`LGTM`) | Hit | Minimal `normalizeName` cleanup dropping `typeof` string guard and non-string cast tests merged cleanly. |
+| #129 | `High` | No-comment (`LGTM`) | Hit | Clean `AbilityScoreLookup` and `PartialAbilityScores` mirroring `AbilityScores` merged cleanly. |
+| #130 | `High` | No-comment (`LGTM`) | Hit | Surgical `D20Test.forcedOutcome` addition matching `d20-test` patterns merged cleanly. |
+| #131 | `High` | No-comment (`LGTM`) | Hit | Minimal `D20Test.evaluator` addition with clean precedence tests merged cleanly. |
+| #132 | `Low` | No-comment (`LGTM`) | Over-cautious | Tight two-case pairing on newly-added `PartialAbilityScores` / no-op checks in skeleton PR did not draw comments. |
+| #133 | `Low` | Substantive comments | Hit | Mixed-concept `all-and-voluntary.test.ts`, coverage question, and `saving-throw.ts` vs. `saving-throws.ts` ownership drew comments. |
+| #134 | `Low` | No-comment (`LGTM`) | Over-cautious | Tight constructor normalization and cross-field test pairing did not draw comments on its own. |
+| #135 | `Low` | Substantive comments | Hit | Over-claimed Gnomish Cunning negative-scope title, mixed `advantage-and-floors.test.ts`, and asymmetric sibling coverage drew comments. |
+| #136 | `High` | No-comment (`LGTM`) | Hit | Focused `SavingThrows.fromStatBlock` mirror of `Skills.fromStatBlock` merged cleanly. |
+| #137 | `Low` | Substantive comment | Hit | Truncated approved examples prompted reviewer verification snippet (now prevented structurally by persisted design records in `#145`); otherwise `LGTM`. |
+| #138 | `Low` | Substantive comments | Hit | 4 multi-behavior bundled tests (3+ behaviors each) and omitted-abilities death save rationale drew 5 inline threads plus example verification. |
+| #139 | `High` | No-comment (`LGTM`) | Hit | Small, crisp `DeathSaves` state tracker with `stabilize`/`reset` and focused tests merged cleanly. |
+| #140 | `High` | No-comment (`LGTM`) | Hit | Minimal `DeathSaves.applyDamage` slice with symmetric tests merged cleanly. |
+| #141 | `High` | No-comment (`LGTM`) | Hit | Clean `DeathSaveTransition` (private constructor + `static {}`) and `applySave` slice merged cleanly. |
