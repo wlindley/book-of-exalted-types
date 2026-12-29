@@ -160,6 +160,7 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
       immunities: [{ scope: "poison", source: "Construct" }],
       resistances: [{ scope: "fire", source: "Infernal Ward" }],
       vulnerabilities: [{ scope: "cold" }],
+      adjustments: [],
     });
     expect(new DamageDefenses(parsed)).toEqual(defenses);
   });
