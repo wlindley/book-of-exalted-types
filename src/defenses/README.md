@@ -18,6 +18,7 @@ import {
   DefenseResolver,
   DamageResolution,
   HealResolution,
+  TemporaryHpResolution,
   BeforeDefensesEvent,
   BeforeDamageEvent,
   BeforeZeroHpEvent,
@@ -25,6 +26,8 @@ import {
   DamageResolvedEvent,
   BeforeHealEvent,
   HealResolvedEvent,
+  BeforeTemporaryHpEvent,
+  TemporaryHpResolvedEvent,
   type DamageAdjustmentEntry,
   type DamageDefenseScope,
   type DamageDefenseOptions,
@@ -38,7 +41,9 @@ import {
   type DefenseSubject,
   type ResolveDamageOptions,
   type ResolveHealOptions,
+  type ResolveTemporaryHpOptions,
   type DefenseInterceptor,
+  type TemporaryHpDecision,
 } from "book-of-exalted-types/defenses";
 ```
 
@@ -84,6 +89,7 @@ Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageRe
 - `resolver.register(interceptor: DefenseInterceptor<TContext>): () => void`: Registers a priority-ordered async interceptor (higher `priority` runs first, ties by registration order; returns an idempotent unsubscribe callback).
 - `await resolver.resolveDamage(target, damage, options?)`: Runs `beforeDefenses` → `DamageDefenses` evaluation → `beforeDamage` → `beforeZeroHp` (when positive damage drops `current` from `> 0` to `0`) → HP update → `damageResolved`.
 - `await resolver.resolveHeal(target, amount, options?: ResolveHealOptions<TContext>)`: Runs `beforeHeal` → caps healing at `max` without affecting Temporary HP → `healResolved`, returning a frozen `HealResolution<TContext>` (`previous`, `next`, `amount`, `healed`, `revived`, `context`).
+- `await resolver.resolveTemporaryHp(target, amount, options?: ResolveTemporaryHpOptions<TContext>)`: Runs `beforeTemporaryHp` (defaults to keep-higher unless `replace: true` or overridden by an interceptor; never revives from `0` HP) → `temporaryHpResolved`, returning a frozen `TemporaryHpResolution<TContext>` (`previous`, `next`, `amount`, `replaced`, `context`).
 - `DamageResolution<TContext>`: Frozen library-produced record exposing `defended`, `previous`, `next`, `damage`, `temporaryAbsorbed`, `hitPointsLost`, `overflow`, `effect`, and `context`.
 
 ### Lifecycle Events & `DefenseInterceptor<TContext>`
@@ -92,7 +98,8 @@ Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageRe
 - `BeforeZeroHpEvent<TContext>` & `ZeroHpDecision`: `hitPoints`, `damage`, `overflow`, `massiveDamage`, `zeroHpRule`, `context`, with `leaveAt(hitPoints, source?)` and `knockOut(source?)`.
 - `DamageResolvedEvent<TContext>`: `outcome` (`DamageResolution<TContext>`) and `context`.
 - `BeforeHealEvent<TContext>` & `HealResolvedEvent<TContext>`: `withAmount(amount, source?)` before healing and `outcome` (`HealResolution<TContext>`) after.
-- `DefenseInterceptor<TContext>`: `{ priority?, beforeDefenses?, beforeDamage?, beforeZeroHp?, damageResolved?, beforeHeal?, healResolved? }`.
+- `BeforeTemporaryHpEvent<TContext>` & `TemporaryHpResolvedEvent<TContext>`: `decision` (`TemporaryHpDecision`: `"keep" | "replace"`), `withAmount(amount, source?)`, `replace(source?)`, `keep(source?)`, and `outcome` (`TemporaryHpResolution<TContext>`).
+- `DefenseInterceptor<TContext>`: `{ priority?, beforeDefenses?, beforeDamage?, beforeZeroHp?, damageResolved?, beforeHeal?, healResolved?, beforeTemporaryHp?, temporaryHpResolved? }`.
 
 ## Examples
 
