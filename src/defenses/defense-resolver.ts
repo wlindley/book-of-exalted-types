@@ -1,8 +1,11 @@
 import type { DamageResult } from "../damage/index.js";
+import { damageDefenses, type DamageDefenses } from "./damage-defenses.js";
+import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
 import { HitPointDamageEffect, HitPoints } from "./hit-points.js";
 
 export interface DefenseSubject {
   readonly hitPoints: HitPoints;
+  readonly damageDefenses?: DamageDefenses;
 }
 
 type ContextField<TContext> = undefined extends TContext
@@ -16,6 +19,7 @@ type OptionsArgs<TContext, TOptions> = undefined extends TContext
 export type ResolveDamageOptions<TContext = undefined> = ContextField<TContext>;
 
 let createDamageResolution!: <TContext>(
+  defended: DefendedDamage,
   previous: HitPoints,
   next: HitPoints,
   damage: number,
@@ -28,6 +32,7 @@ let createDamageResolution!: <TContext>(
 
 export class DamageResolution<TContext = undefined> {
   private constructor(
+    readonly defended: DefendedDamage,
     readonly previous: HitPoints,
     readonly next: HitPoints,
     readonly damage: number,
@@ -42,6 +47,7 @@ export class DamageResolution<TContext = undefined> {
 
   static {
     createDamageResolution = (
+      defended,
       previous,
       next,
       damage,
@@ -52,6 +58,7 @@ export class DamageResolution<TContext = undefined> {
       context,
     ) =>
       new DamageResolution(
+        defended,
         previous,
         next,
         damage,
@@ -65,12 +72,13 @@ export class DamageResolution<TContext = undefined> {
 }
 
 function applyDamageToHitPoints<TContext>(
+  defended: DefendedDamage,
   previous: HitPoints,
-  amount: number,
   context: TContext,
 ): DamageResolution<TContext> {
+  const amount = defended.total;
   if (amount === 0) {
-    return createDamageResolution(previous, previous, 0, 0, 0, 0, HitPointDamageEffect.NONE, context);
+    return createDamageResolution(defended, previous, previous, 0, 0, 0, 0, HitPointDamageEffect.NONE, context);
   }
   const temporaryAbsorbed = Math.min(previous.temporary, amount);
   const afterTemp = amount - temporaryAbsorbed;
@@ -84,7 +92,17 @@ function applyDamageToHitPoints<TContext>(
     temporary: previous.temporary - temporaryAbsorbed,
   });
   const effect = nextCurrent === 0 ? HitPointDamageEffect.DROPPED_TO_ZERO : HitPointDamageEffect.DAMAGED;
-  return createDamageResolution(previous, next, amount, temporaryAbsorbed, hitPointsLost, overflow, effect, context);
+  return createDamageResolution(
+    defended,
+    previous,
+    next,
+    amount,
+    temporaryAbsorbed,
+    hitPointsLost,
+    overflow,
+    effect,
+    context,
+  );
 }
 
 export class DefenseResolver<TContext = undefined> {
@@ -93,6 +111,7 @@ export class DefenseResolver<TContext = undefined> {
     damage: DamageResult,
     ...args: OptionsArgs<TContext, ResolveDamageOptions<TContext>>
   ): Promise<DamageResolution<TContext>> {
-    return applyDamageToHitPoints(target.hitPoints, damage.total, args[0]?.context as TContext);
+    const defended = evaluateDefenses(damage, target.damageDefenses ?? damageDefenses());
+    return applyDamageToHitPoints(defended, target.hitPoints, args[0]?.context as TContext);
   }
 }
