@@ -1,9 +1,9 @@
 import type { DamageResult } from "../damage/index.js";
 import type { PrioritizedInterceptor } from "../internal/interceptors.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertIntegerInRange, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { DamageDefenses } from "./damage-defenses.js";
 import type { DefendedDamage } from "./defended-damage.js";
-import type { HitPoints } from "./hit-points.js";
+import type { HitPoints, ZeroHpRule } from "./hit-points.js";
 import type { DamageResolution } from "./defense-resolver.js";
 
 export type MaybePromise<T> = T | Promise<T>;
@@ -64,6 +64,50 @@ export class BeforeDamageEvent<TContext = undefined> {
   }
 }
 
+let createZeroHpDecision!: (kind: "leave-at" | "knock-out", hitPoints: number, source?: string) => ZeroHpDecision;
+
+export class ZeroHpDecision {
+  readonly kind: "leave-at" | "knock-out";
+  readonly hitPoints: number;
+  readonly source?: string;
+
+  private constructor(kind: "leave-at" | "knock-out", hitPoints: number, source?: string) {
+    this.kind = kind;
+    this.hitPoints = hitPoints;
+    if (source !== undefined) this.source = source;
+    Object.freeze(this);
+  }
+
+  static {
+    createZeroHpDecision = (kind, hitPoints, source) => new ZeroHpDecision(kind, hitPoints, source);
+  }
+}
+
+export let createBeforeZeroHpEvent!: <TContext>(
+  hitPoints: HitPoints, damage: number, overflow: number, massiveDamage: boolean, zeroHpRule: ZeroHpRule, context: TContext,
+) => BeforeZeroHpEvent<TContext>;
+
+export class BeforeZeroHpEvent<TContext = undefined> {
+  private constructor(
+    readonly hitPoints: HitPoints, readonly damage: number, readonly overflow: number,
+    readonly massiveDamage: boolean, readonly zeroHpRule: ZeroHpRule, readonly context: TContext,
+  ) { Object.freeze(this); }
+
+  static {
+    createBeforeZeroHpEvent = (hitPoints, damage, overflow, massiveDamage, zeroHpRule, context) =>
+      new BeforeZeroHpEvent(hitPoints, damage, overflow, massiveDamage, zeroHpRule, context);
+  }
+
+  leaveAt(hitPoints: number, source?: string): ZeroHpDecision {
+    assertIntegerInRange(hitPoints, 1, this.hitPoints.max, "hitPoints");
+    return createZeroHpDecision("leave-at", hitPoints, source);
+  }
+
+  knockOut(source?: string): ZeroHpDecision {
+    return createZeroHpDecision("knock-out", 1, source);
+  }
+}
+
 export let createDamageResolvedEvent!: <TContext>(
   outcome: DamageResolution<TContext>, context: TContext,
 ) => DamageResolvedEvent<TContext>;
@@ -81,5 +125,6 @@ export class DamageResolvedEvent<TContext = undefined> {
 export interface DefenseInterceptor<TContext = undefined> extends PrioritizedInterceptor {
   beforeDefenses?(event: BeforeDefensesEvent<TContext>): MaybePromise<BeforeDefensesEvent<TContext> | void>;
   beforeDamage?(event: BeforeDamageEvent<TContext>): MaybePromise<BeforeDamageEvent<TContext> | void>;
+  beforeZeroHp?(event: BeforeZeroHpEvent<TContext>): MaybePromise<ZeroHpDecision | void>;
   damageResolved?(event: DamageResolvedEvent<TContext>): MaybePromise<void>;
 }

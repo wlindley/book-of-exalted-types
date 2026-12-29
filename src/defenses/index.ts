@@ -23,7 +23,9 @@ export {
 export {
   BeforeDamageEvent,
   BeforeDefensesEvent,
+  BeforeZeroHpEvent,
   DamageResolvedEvent,
+  ZeroHpDecision,
   type DefenseInterceptor,
 } from "./events.js";
 export {
