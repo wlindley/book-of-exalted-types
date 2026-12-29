@@ -9,6 +9,8 @@ export interface DefenseSubject {
 }
 
 export interface ResolveDamageOptions<TContext = undefined> {
+  readonly multiplier?: number;
+  readonly adjustment?: number;
   readonly context?: TContext;
 }
 
@@ -105,7 +107,10 @@ export class DefenseResolver<TContext = undefined> {
     damage: DamageResult,
     options?: ResolveDamageOptions<TContext>,
   ): Promise<DamageResolution<TContext>> {
-    const defended = evaluateDefenses(damage, target.damageDefenses ?? damageDefenses());
+    const evalOpts: { multiplier?: number; adjustment?: number } = {};
+    if (options?.multiplier !== undefined) evalOpts.multiplier = options.multiplier;
+    if (options?.adjustment !== undefined) evalOpts.adjustment = options.adjustment;
+    const defended = evaluateDefenses(damage, target.damageDefenses ?? damageDefenses(), evalOpts);
     return applyDamageToHitPoints(defended, target.hitPoints, options?.context as TContext);
   }
 }

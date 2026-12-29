@@ -1,5 +1,5 @@
 import { DamageType, damageTag, damageType, type DamageTag } from "../damage/index.js";
-import { assertSafeInteger } from "../internal/validation.js";
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export const ALL_DAMAGE = "all" as const;
 export type DamageDefenseScope = DamageType | typeof ALL_DAMAGE;
@@ -19,11 +19,17 @@ export interface DamageAdjustmentEntry extends DamageDefenseOptions {
   readonly value: number;
 }
 
+export interface DamageThreshold {
+  readonly value: number;
+  readonly source?: string;
+}
+
 export interface DamageDefensesInit {
   readonly immunities?: readonly DamageDefenseEntry[];
   readonly resistances?: readonly DamageDefenseEntry[];
   readonly vulnerabilities?: readonly DamageDefenseEntry[];
   readonly adjustments?: readonly DamageAdjustmentEntry[];
+  readonly damageThreshold?: DamageThreshold | undefined;
 }
 
 export function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
@@ -71,6 +77,12 @@ function freezeAdjustment(entry: DamageAdjustmentEntry): DamageAdjustmentEntry |
   return Object.freeze({ scopes, value: entry.value + 0, ...normalizeTagOptions(entry) });
 }
 
+function freezeThreshold(threshold: DamageThreshold | undefined): DamageThreshold | undefined {
+  if (threshold === undefined) return undefined;
+  assertSafeIntegerAtLeast(threshold.value, 1, "damageThreshold");
+  return Object.freeze(threshold.source !== undefined ? { value: threshold.value, source: threshold.source } : { value: threshold.value });
+}
+
 function buildEntries(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
   options?: DamageDefenseOptions,
@@ -84,12 +96,14 @@ export class DamageDefenses {
   readonly resistances: readonly DamageDefenseEntry[];
   readonly vulnerabilities: readonly DamageDefenseEntry[];
   readonly adjustments: readonly DamageAdjustmentEntry[];
+  readonly damageThreshold: DamageThreshold | undefined;
 
   constructor(init: DamageDefensesInit = {}) {
     this.immunities = Object.freeze((init.immunities ?? []).map(freezeEntry));
     this.resistances = Object.freeze((init.resistances ?? []).map(freezeEntry));
     this.vulnerabilities = Object.freeze((init.vulnerabilities ?? []).map(freezeEntry));
     this.adjustments = Object.freeze((init.adjustments ?? []).map(freezeAdjustment).filter((e): e is DamageAdjustmentEntry => e !== undefined));
+    this.damageThreshold = freezeThreshold(init.damageThreshold);
     Object.freeze(this);
   }
 
@@ -99,6 +113,7 @@ export class DamageDefenses {
       resistances: patch.resistances ?? this.resistances,
       vulnerabilities: patch.vulnerabilities ?? this.vulnerabilities,
       adjustments: patch.adjustments ?? this.adjustments,
+      damageThreshold: "damageThreshold" in patch ? patch.damageThreshold : this.damageThreshold,
     });
   }
 
@@ -128,6 +143,14 @@ export class DamageDefenses {
   minus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
     assertSafeInteger(value, "value");
     return this.plus(scope, -value, options);
+  }
+
+  withDamageThreshold(value: number, source?: string): DamageDefenses {
+    return this.#with({ damageThreshold: source !== undefined ? { value, source } : { value } });
+  }
+
+  withoutDamageThreshold(): DamageDefenses {
+    return this.damageThreshold === undefined ? this : this.#with({ damageThreshold: undefined });
   }
 }
 
