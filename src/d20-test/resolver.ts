@@ -1,4 +1,5 @@
 import type { RandomGenerator } from "../dice/index.js";
+import { InterceptorRegistry } from "../internal/interceptors.js";
 import { assertSafeInteger } from "../internal/validation.js";
 import type { D20Test } from "./d20-test.js";
 import { D20TestResult, defaultRandom } from "./d20-test-result.js";
@@ -29,7 +30,6 @@ import {
   type TargetOutcome,
   type TargetOutcomeEvaluator,
 } from "./target-outcome.js";
-import { assertValidPriority } from "./validation.js";
 
 export type Unsubscribe = () => void;
 
@@ -42,34 +42,9 @@ export interface ResolveAgainstOptions<TContext = unknown> extends ResolveOption
   readonly evaluator?: TargetOutcomeEvaluator;
 }
 
-interface RegisteredEntry<TContext> {
-  readonly interceptor: D20TestInterceptor<TContext>;
-  readonly priority: number;
-  readonly order: number;
-}
-
 type OpposedSideOutcome<TContext> =
   | { readonly rolled: true; readonly result: D20TestResult<TContext> }
   | SkippedSide<TContext>;
-
-function createEntry<TContext>(
-  interceptor: D20TestInterceptor<TContext>,
-  order: number,
-): RegisteredEntry<TContext> {
-  const priority = interceptor.priority ?? 0;
-  assertValidPriority(priority);
-  return { interceptor, priority, order };
-}
-
-function compareEntries<TContext>(
-  left: RegisteredEntry<TContext>,
-  right: RegisteredEntry<TContext>,
-): number {
-  if (right.priority !== left.priority) {
-    return right.priority - left.priority;
-  }
-  return left.order - right.order;
-}
 
 function isTargetOutcome<TContext>(
   outcome: ContestOutcome<TContext>,
@@ -85,34 +60,20 @@ function isOpposedOutcome<TContext>(
 
 export class D20TestResolver<TContext = unknown> {
   readonly #rng: RandomGenerator;
-  readonly #entries: RegisteredEntry<TContext>[] = [];
-  #nextOrder = 0;
+  readonly #registry = new InterceptorRegistry<D20TestInterceptor<TContext>>();
 
   constructor(rng: RandomGenerator = defaultRandom) {
     this.#rng = rng;
   }
 
   register(interceptor: D20TestInterceptor<TContext>): Unsubscribe {
-    const entry = createEntry(interceptor, this.#nextOrder++);
-    this.#entries.push(entry);
-    return () => {
-      const idx = this.#entries.indexOf(entry);
-      if (idx !== -1) this.#entries.splice(idx, 1);
-    };
+    return this.#registry.register(interceptor);
   }
 
   #snapshotInterceptors(
     perCall?: readonly D20TestInterceptor<TContext>[],
   ): readonly D20TestInterceptor<TContext>[] {
-    const combined: RegisteredEntry<TContext>[] = [...this.#entries];
-    if (perCall !== undefined) {
-      let order = this.#nextOrder;
-      for (const interceptor of perCall) {
-        combined.push(createEntry(interceptor, order++));
-      }
-    }
-    combined.sort(compareEntries);
-    return combined.map((entry) => entry.interceptor);
+    return this.#registry.snapshot(perCall);
   }
 
   async resolve(
