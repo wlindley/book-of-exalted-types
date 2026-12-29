@@ -2,11 +2,11 @@ import type { DamageResult } from "../damage/index.js";
 import type { PrioritizedInterceptor } from "../internal/interceptors.js";
 import { assertIntegerInRange, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { DamageDefenses } from "./damage-defenses.js";
-import type { DefendedDamage } from "./defended-damage.js";
+import { assertValidMultiplier, type DefendedDamage } from "./defended-damage.js";
 import type { HitPoints, ZeroHpRule } from "./hit-points.js";
 import type { DamageResolution, HealResolution, TemporaryHpResolution } from "./defense-resolver.js";
 
-export type MaybePromise<T> = T | Promise<T>;
+type MaybePromise<T> = T | Promise<T>;
 
 export let createBeforeDefensesEvent!: <TContext>(
   hitPoints: HitPoints, defenses: DamageDefenses, damage: DamageResult, multiplier: number, adjustment: number, context: TContext,
@@ -23,24 +23,34 @@ export class BeforeDefensesEvent<TContext = undefined> {
       new BeforeDefensesEvent(hitPoints, defenses, damage, multiplier, adjustment, context);
   }
 
+  #with(patch: {
+    defenses?: DamageDefenses; damage?: DamageResult; multiplier?: number; adjustment?: number;
+  }): BeforeDefensesEvent<TContext> {
+    return new BeforeDefensesEvent(
+      this.hitPoints,
+      patch.defenses ?? this.defenses,
+      patch.damage ?? this.damage,
+      patch.multiplier ?? this.multiplier,
+      patch.adjustment ?? this.adjustment,
+      this.context,
+    );
+  }
+
   withDefenses(defenses: DamageDefenses): BeforeDefensesEvent<TContext> {
-    return new BeforeDefensesEvent(this.hitPoints, defenses, this.damage, this.multiplier, this.adjustment, this.context);
+    return this.#with({ defenses });
   }
 
   withDamage(damage: DamageResult): BeforeDefensesEvent<TContext> {
-    return new BeforeDefensesEvent(this.hitPoints, this.defenses, damage, this.multiplier, this.adjustment, this.context);
+    return this.#with({ damage });
   }
 
   withMultiplier(multiplier: number): BeforeDefensesEvent<TContext> {
-    if (!Number.isFinite(multiplier) || multiplier < 0) {
-      throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
-    }
-    return new BeforeDefensesEvent(this.hitPoints, this.defenses, this.damage, multiplier, this.adjustment, this.context);
+    return this.#with({ multiplier: assertValidMultiplier(multiplier) });
   }
 
   withAdjustment(adjustment: number): BeforeDefensesEvent<TContext> {
     assertSafeInteger(adjustment, "adjustment");
-    return new BeforeDefensesEvent(this.hitPoints, this.defenses, this.damage, this.multiplier, adjustment + 0, this.context);
+    return this.#with({ adjustment: adjustment + 0 });
   }
 }
 

@@ -32,11 +32,11 @@ export interface DamageDefensesInit {
   readonly damageThreshold?: DamageThreshold | undefined;
 }
 
-export function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
+function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
   return scope === ALL_DAMAGE ? ALL_DAMAGE : damageType(scope);
 }
 
-export function normalizeUniqueDefenseScopes(
+function normalizeUniqueDefenseScopes(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
 ): readonly DamageDefenseScope[] {
   if (!Array.isArray(scope)) return [normalizeDefenseScope(scope as DamageDefenseScope)];
@@ -135,8 +135,9 @@ export class DamageDefenses {
   plus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
     assertSafeInteger(value, "value");
     const scopes = normalizeUniqueDefenseScopes(scope);
+    const tagOpts = normalizeTagOptions(options);
     if (scopes.length === 0 || value === 0) return this;
-    const entry = Object.freeze({ scopes: Object.freeze([...scopes]), value: value + 0, ...normalizeTagOptions(options) });
+    const entry = Object.freeze({ scopes: Object.freeze([...scopes]), value: value + 0, ...tagOpts });
     return this.#with({ adjustments: [...this.adjustments, entry] });
   }
 

@@ -19,11 +19,6 @@ export interface DefendedDamageComponent {
   readonly final: number;
 }
 
-export interface DamageEvaluationOptions {
-  readonly multiplier?: number;
-  readonly adjustment?: number;
-}
-
 interface DamageBucket {
   readonly type: DamageType;
   readonly immune: boolean;
@@ -37,28 +32,28 @@ interface DamageBucket {
 let createDefendedDamage!: (
   input: DamageResult,
   components: readonly DefendedDamageComponent[],
-  threshold: DamageThreshold | undefined,
+  damageThreshold: DamageThreshold | undefined,
 ) => DefendedDamage;
 
 export class DefendedDamage {
   readonly input: DamageResult;
   readonly components: readonly DefendedDamageComponent[];
-  readonly #threshold: DamageThreshold | undefined;
+  readonly damageThreshold: DamageThreshold | undefined;
 
   private constructor(
     input: DamageResult,
     components: readonly DefendedDamageComponent[],
-    threshold: DamageThreshold | undefined,
+    damageThreshold: DamageThreshold | undefined,
   ) {
     this.input = input;
     this.components = Object.freeze(components.map((entry) => Object.freeze({ ...entry })));
-    this.#threshold = threshold;
+    this.damageThreshold = damageThreshold;
     Object.freeze(this);
   }
 
   static {
-    createDefendedDamage = (input, components, threshold) =>
-      new DefendedDamage(input, components, threshold);
+    createDefendedDamage = (input, components, damageThreshold) =>
+      new DefendedDamage(input, components, damageThreshold);
   }
 
   get preThresholdTotal(): number {
@@ -72,7 +67,7 @@ export class DefendedDamage {
 
   get thresholdBlocked(): boolean {
     const pre = this.preThresholdTotal;
-    return this.#threshold !== undefined && pre > 0 && pre < this.#threshold.value;
+    return this.damageThreshold !== undefined && pre > 0 && pre < this.damageThreshold.value;
   }
 
   get total(): number {
@@ -125,10 +120,12 @@ function buildBuckets(damage: DamageResult, defenses: DamageDefenses): DamageBuc
     const resisted = !immune && matchesEntries(defenses.resistances, component);
     const vulnerable = !immune && matchesEntries(defenses.vulnerabilities, component);
     const adjustmentIndices = immune ? [] : matchingAdjustmentIndices(defenses.adjustments, component);
-    const key = `${component.type}|${immune ? 1 : 0}|${resisted ? 1 : 0}|${vulnerable ? 1 : 0}|${adjustmentIndices.join(",")}`;
+    const key = `${JSON.stringify(component.type)}|${immune ? 1 : 0}|${resisted ? 1 : 0}|${vulnerable ? 1 : 0}|${adjustmentIndices.join(",")}`;
     const existing = map.get(key);
     if (existing !== undefined) {
-      existing.raw += component.roll.total;
+      const nextRaw = existing.raw + component.roll.total;
+      assertSafeInteger(nextRaw, "raw damage");
+      existing.raw = nextRaw;
     } else {
       map.set(key, { type: component.type, immune, resisted, vulnerable, adjustmentIndices, raw: component.roll.total, adjusted: 0 });
     }
@@ -138,7 +135,7 @@ function buildBuckets(damage: DamageResult, defenses: DamageDefenses): DamageBuc
 
 function applyPoolDelta(buckets: readonly DamageBucket[], delta: number): void {
   if (delta === 0 || buckets.length === 0) return;
-  if (delta > 0) {
+  if (delta > 0 || buckets.length === 1) {
     const next = buckets[0]!.adjusted + delta;
     assertSafeInteger(next, "adjusted damage");
     buckets[0]!.adjusted = next;
@@ -161,18 +158,7 @@ function applyStage2And3(amount: number, resisted: boolean, vulnerable: boolean)
   return doubled;
 }
 
-export function evaluateDefenses(
-  damage: DamageResult,
-  defenses: DamageDefenses,
-  multiplier: number,
-  adjustment: number,
-): DefendedDamage {
-  if (!Number.isFinite(multiplier) || multiplier < 0) {
-    throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
-  }
-  assertSafeInteger(adjustment, "adjustment");
-  const buckets = buildBuckets(damage, defenses);
-  const nonImmune = buckets.filter((b) => !b.immune);
+function scaleNonImmuneBuckets(buckets: readonly DamageBucket[], multiplier: number): void {
   for (const bucket of buckets) {
     bucket.raw = Math.max(0, bucket.raw);
     if (!bucket.immune) {
@@ -181,6 +167,26 @@ export function evaluateDefenses(
       bucket.adjusted = scaled;
     }
   }
+}
+
+export function assertValidMultiplier(multiplier: number): number {
+  if (!Number.isFinite(multiplier) || multiplier < 0) {
+    throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
+  }
+  return multiplier + 0;
+}
+
+export function evaluateDefenses(
+  damage: DamageResult,
+  defenses: DamageDefenses,
+  multiplier: number,
+  adjustment: number,
+): DefendedDamage {
+  const normalizedMultiplier = assertValidMultiplier(multiplier);
+  assertSafeInteger(adjustment, "adjustment");
+  const buckets = buildBuckets(damage, defenses);
+  const nonImmune = buckets.filter((b) => !b.immune);
+  scaleNonImmuneBuckets(buckets, normalizedMultiplier);
   for (let i = 0; i < defenses.adjustments.length; i += 1) {
     applyPoolDelta(nonImmune.filter((b) => b.adjustmentIndices.includes(i)), defenses.adjustments[i]!.value);
   }
