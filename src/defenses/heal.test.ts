@@ -60,9 +60,9 @@ describe("DefenseResolver.resolveHeal", () => {
     });
     expect(boosted.healed).toBe(6);
 
-    await expect(resolver.resolveHeal({ hitPoints: hp }, -1)).rejects.toThrow(RangeError);
+    await expect(resolver.resolveHeal({ hitPoints: hp }, -1, { context: {} })).rejects.toThrow(RangeError);
     await expect(
-      resolver.resolveHeal({ hitPoints: hp }, 5, { interceptors: [{ beforeHeal: (e) => e.withAmount(-1) }] }),
+      resolver.resolveHeal({ hitPoints: hp }, 5, { context: {}, interceptors: [{ beforeHeal: (e) => e.withAmount(-1) }] }),
     ).rejects.toThrow(RangeError);
   });
 });
