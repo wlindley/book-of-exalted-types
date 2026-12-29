@@ -101,9 +101,13 @@ describe("DefenseResolver.resolveDamage (basic HP & Temp HP)", () => {
 
   it("serializes DamageResolution cleanly to JSON", async () => {
     const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(4));
-    expect(JSON.parse(JSON.stringify(res))).toEqual({
-      previous: { baseMax: 10, maxReduction: 0, current: 10, temporary: 0 },
-      next: { baseMax: 10, maxReduction: 0, current: 6, temporary: 0 },
+    const json = JSON.parse(JSON.stringify(res));
+    expect(json.previous).toEqual({ baseMax: 10, maxReduction: 0, current: 10, temporary: 0 });
+    expect(json.next).toEqual({ baseMax: 10, maxReduction: 0, current: 6, temporary: 0 });
+    expect(json.defended.components).toEqual([
+      { type: "slashing", raw: 4, immune: false, resisted: false, vulnerable: false, final: 4 },
+    ]);
+    expect({ damage: json.damage, temporaryAbsorbed: json.temporaryAbsorbed, hitPointsLost: json.hitPointsLost, overflow: json.overflow, effect: json.effect }).toEqual({
       damage: 4, temporaryAbsorbed: 0, hitPointsLost: 4, overflow: 0, effect: "damaged",
     });
   });
