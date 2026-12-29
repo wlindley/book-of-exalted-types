@@ -7,6 +7,7 @@ import {
   type DamageDefenseOptions,
   type DamageDefenseScope,
   type DamageDefenses,
+  type DamageThreshold,
 } from "./damage-defenses.js";
 
 export interface DefendedDamageComponent {
@@ -16,6 +17,11 @@ export interface DefendedDamageComponent {
   readonly resisted: boolean;
   readonly vulnerable: boolean;
   readonly final: number;
+}
+
+export interface DamageEvaluationOptions {
+  readonly multiplier?: number;
+  readonly adjustment?: number;
 }
 
 interface DamageBucket {
@@ -28,41 +34,62 @@ interface DamageBucket {
   adjusted: number;
 }
 
-let createDefendedDamage!: (input: DamageResult, components: readonly DefendedDamageComponent[]) => DefendedDamage;
+let createDefendedDamage!: (
+  input: DamageResult,
+  components: readonly DefendedDamageComponent[],
+  threshold: DamageThreshold | undefined,
+) => DefendedDamage;
 
 export class DefendedDamage {
   readonly input: DamageResult;
   readonly components: readonly DefendedDamageComponent[];
+  readonly #threshold: DamageThreshold | undefined;
 
-  private constructor(input: DamageResult, components: readonly DefendedDamageComponent[]) {
+  private constructor(
+    input: DamageResult,
+    components: readonly DefendedDamageComponent[],
+    threshold: DamageThreshold | undefined,
+  ) {
     this.input = input;
     this.components = Object.freeze(components.map((entry) => Object.freeze({ ...entry })));
+    this.#threshold = threshold;
     Object.freeze(this);
   }
 
   static {
-    createDefendedDamage = (input, components) => new DefendedDamage(input, components);
+    createDefendedDamage = (input, components, threshold) =>
+      new DefendedDamage(input, components, threshold);
   }
 
-  get byType(): ReadonlyMap<DamageType, number> {
-    const totals = new Map<DamageType, number>();
-    for (const component of this.components) {
-      totals.set(component.type, (totals.get(component.type) ?? 0) + component.final);
-    }
-    return totals;
-  }
-
-  totalOf(type: DamageType): number {
-    return this.byType.get(type) ?? 0;
-  }
-
-  get total(): number {
+  get preThresholdTotal(): number {
     let sum = 0;
     for (const component of this.components) {
       sum += component.final;
       assertSafeInteger(sum, "defended damage total");
     }
     return sum;
+  }
+
+  get thresholdBlocked(): boolean {
+    const pre = this.preThresholdTotal;
+    return this.#threshold !== undefined && pre > 0 && pre < this.#threshold.value;
+  }
+
+  get total(): number {
+    return this.thresholdBlocked ? 0 : this.preThresholdTotal;
+  }
+
+  get byType(): ReadonlyMap<DamageType, number> {
+    const blocked = this.thresholdBlocked;
+    const totals = new Map<DamageType, number>();
+    for (const component of this.components) {
+      totals.set(component.type, (totals.get(component.type) ?? 0) + (blocked ? 0 : component.final));
+    }
+    return totals;
+  }
+
+  totalOf(type: DamageType): number {
+    return this.byType.get(type) ?? 0;
   }
 }
 
@@ -141,17 +168,37 @@ function applyStage2And3(amount: number, resisted: boolean, vulnerable: boolean)
   return doubled;
 }
 
-export function evaluateDefenses(damage: DamageResult, defenses: DamageDefenses): DefendedDamage {
+function validateEvaluationOptions(options?: DamageEvaluationOptions): { multiplier: number; adjustment: number } {
+  const multiplier = options?.multiplier ?? 1;
+  if (!Number.isFinite(multiplier) || multiplier < 0) {
+    throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
+  }
+  const adjustment = options?.adjustment ?? 0;
+  assertSafeInteger(adjustment, "adjustment");
+  return { multiplier, adjustment };
+}
+
+export function evaluateDefenses(
+  damage: DamageResult,
+  defenses: DamageDefenses,
+  options?: DamageEvaluationOptions,
+): DefendedDamage {
+  const { multiplier, adjustment } = validateEvaluationOptions(options);
   const buckets = buildBuckets(damage, defenses);
   const nonImmune = buckets.filter((b) => !b.immune);
   for (const bucket of buckets) {
     bucket.raw = Math.max(0, bucket.raw);
-    if (!bucket.immune) bucket.adjusted = bucket.raw;
+    if (!bucket.immune) {
+      const scaled = Math.floor(bucket.raw * multiplier);
+      assertSafeInteger(scaled, "multiplied damage");
+      bucket.adjusted = scaled;
+    }
   }
   for (let i = 0; i < defenses.adjustments.length; i += 1) {
     applyPoolDelta(nonImmune.filter((b) => b.adjustmentIndices.includes(i)), defenses.adjustments[i]!.value);
   }
   applyPoolDelta(nonImmune, -damage.reductionTotal);
+  applyPoolDelta(nonImmune, adjustment);
   const evaluated: DefendedDamageComponent[] = buckets.map((b) => ({
     type: b.type,
     raw: b.raw,
@@ -160,5 +207,5 @@ export function evaluateDefenses(damage: DamageResult, defenses: DamageDefenses)
     vulnerable: b.vulnerable,
     final: b.immune ? 0 : applyStage2And3(Math.max(0, b.adjusted), b.resisted, b.vulnerable),
   }));
-  return createDefendedDamage(damage, evaluated);
+  return createDefendedDamage(damage, evaluated, defenses.damageThreshold);
 }
