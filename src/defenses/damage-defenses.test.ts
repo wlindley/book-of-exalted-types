@@ -83,7 +83,7 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     const hellfire = damageType("Hellfire");
     const defenses = new DamageDefenses({ resistances: [{ scope: hellfire, source: "Infernal Ward" }] });
     expect(JSON.parse(JSON.stringify(defenses))).toEqual({
-      immunities: [], resistances: [{ scope: "hellfire", source: "Infernal Ward" }], vulnerabilities: [],
+      immunities: [], resistances: [{ scope: "hellfire", source: "Infernal Ward" }], vulnerabilities: [], adjustments: [],
     });
     const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(20), damageDefenses: defenses }, hit(9, hellfire));
     expect(res.defended.total).toBe(4);
