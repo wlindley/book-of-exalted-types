@@ -16,7 +16,9 @@ type OptionsArgs<TContext, TOptions> = undefined extends TContext
   ? [options?: TOptions]
   : [options: TOptions];
 
-export type ResolveDamageOptions<TContext = undefined> = ContextField<TContext>;
+export type ResolveDamageOptions<TContext = undefined> = ContextField<TContext> & {
+  readonly multiplier?: number;
+};
 
 let createDamageResolution!: <TContext>(
   defended: DefendedDamage,
@@ -111,7 +113,8 @@ export class DefenseResolver<TContext = undefined> {
     damage: DamageResult,
     ...args: OptionsArgs<TContext, ResolveDamageOptions<TContext>>
   ): Promise<DamageResolution<TContext>> {
-    const defended = evaluateDefenses(damage, target.damageDefenses ?? damageDefenses());
-    return applyDamageToHitPoints(defended, target.hitPoints, args[0]?.context as TContext);
+    const options = args[0];
+    const defended = evaluateDefenses(damage, target.damageDefenses ?? damageDefenses(), options?.multiplier ?? 1);
+    return applyDamageToHitPoints(defended, target.hitPoints, options?.context as TContext);
   }
 }

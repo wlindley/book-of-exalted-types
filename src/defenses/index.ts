@@ -8,6 +8,7 @@ export {
   type DamageDefenseOptions,
   type DamageDefenseScope,
   type DamageDefensesInit,
+  type DamageThreshold,
 } from "./damage-defenses.js";
 export { DefendedDamage, type DefendedDamageComponent } from "./defended-damage.js";
 export {
