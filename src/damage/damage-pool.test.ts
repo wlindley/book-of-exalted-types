@@ -147,8 +147,18 @@ describe("DamagePool and damage()", () => {
     expect(result.total).toBe(4);
   });
 
-  it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
-    "throws RangeError when flat reduction %s is invalid",
+  it("accepts negative flat reductions that offset positive reductions", () => {
+    const result = damage(dice().plus(10), "fire")
+      .minus(5)
+      .minus(-2)
+      .roll(sequenceRng([]));
+
+    expect(result.reductionTotal).toBe(3);
+    expect(result.total).toBe(7);
+  });
+
+  it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1])(
+    "throws RangeError when flat reduction %s is not a safe integer",
     (badReduction) => {
       expect(() => damage(dice(1, D6), "fire").minus(badReduction)).toThrow(RangeError);
     },
