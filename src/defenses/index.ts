@@ -1,4 +1,15 @@
 export {
+  ALL_DAMAGE,
+  DamageDefenses,
+  damageDefenses,
+  objectDefenses,
+  type DamageDefenseEntry,
+  type DamageDefenseOptions,
+  type DamageDefenseScope,
+  type DamageDefensesInit,
+} from "./damage-defenses.js";
+export { DefendedDamage, type DefendedDamageComponent } from "./defended-damage.js";
+export {
   HitPointDamageEffect,
   HitPoints,
   hitPoints,
