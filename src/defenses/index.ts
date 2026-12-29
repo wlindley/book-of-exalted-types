@@ -24,17 +24,22 @@ export {
   BeforeDamageEvent,
   BeforeDefensesEvent,
   BeforeHealEvent,
+  BeforeTemporaryHpEvent,
   BeforeZeroHpEvent,
   DamageResolvedEvent,
   HealResolvedEvent,
+  TemporaryHpResolvedEvent,
   ZeroHpDecision,
   type DefenseInterceptor,
+  type TemporaryHpDecision,
 } from "./events.js";
 export {
   DamageResolution,
   DefenseResolver,
   HealResolution,
+  TemporaryHpResolution,
   type DefenseSubject,
   type ResolveDamageOptions,
   type ResolveHealOptions,
+  type ResolveTemporaryHpOptions,
 } from "./defense-resolver.js";
