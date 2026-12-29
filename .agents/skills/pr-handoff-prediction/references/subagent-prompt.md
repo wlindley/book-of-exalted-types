@@ -14,8 +14,8 @@ Read these files before inspecting diffs:
 2. **Check sibling consistency without stack bleed:** Inspect relevant neighboring files (such as sibling modules' `index.ts`, `README.md`, tests, and `src/internal/`) using `git show <head_sha>:<path>` when evaluating earlier PRs in a stack so edits from later PRs in the working tree do not contaminate earlier-PR assessments.
 3. **Verify claims independently:** Treat PR titles and commit messages (and PR descriptions, if ever present) as unverified claims—ground every observation in the actual diff and code.
 4. **Cold-read every test and diff hunk:** Evaluate each PR against `AGENTS.md` and [reviewer-rubric.md](./reviewer-rubric.md), applying the anchored tiers and anti-hedging rule strictly.
-5. **Compare against verbatim chat examples/decisions:** Compare the implemented API, names, parameters, defaults, and error behavior directly against the verbatim user-approved chat examples/decisions supplied in the packet.
-   - If an approved chat example/decision spans multiple PRs in the stack, list the later piece as `- *Deferred to PR #<M>:* ...` on the earlier PR (in addition to `None (...)` or any actual divergences) rather than flagging it as missing.
+5. **Compare against verbatim approved examples/decisions:** Compare the implemented API, names, parameters, defaults, and error behavior directly against the verbatim user-approved examples/decisions supplied in the packet (whether sourced from the approved design artifact, canonical GitHub issue comment, or chat).
+   - If an approved example/decision spans multiple PRs in the stack, list the later piece as `- *Deferred to PR #<M>:* ...` on the earlier PR (in addition to `None (...)` or any actual divergences) rather than flagging it as missing.
    - Distinguish zero divergences (`None (checked against <K> verbatim chat example(s)/decision(s)).`) from absent packet input (`No approved chat examples or decisions supplied in packet.`).
 
 ## Output Format (Canonical Schema)
