@@ -161,22 +161,16 @@ function applyStage2And3(amount: number, resisted: boolean, vulnerable: boolean)
   return doubled;
 }
 
-function validateEvaluationOptions(options?: DamageEvaluationOptions): { multiplier: number; adjustment: number } {
-  const multiplier = options?.multiplier ?? 1;
-  if (!Number.isFinite(multiplier) || multiplier < 0) {
-    throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
-  }
-  const adjustment = options?.adjustment ?? 0;
-  assertSafeInteger(adjustment, "adjustment");
-  return { multiplier, adjustment };
-}
-
 export function evaluateDefenses(
   damage: DamageResult,
   defenses: DamageDefenses,
-  options?: DamageEvaluationOptions,
+  multiplier: number,
+  adjustment: number,
 ): DefendedDamage {
-  const { multiplier, adjustment } = validateEvaluationOptions(options);
+  if (!Number.isFinite(multiplier) || multiplier < 0) {
+    throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
+  }
+  assertSafeInteger(adjustment, "adjustment");
   const buckets = buildBuckets(damage, defenses);
   const nonImmune = buckets.filter((b) => !b.immune);
   for (const bucket of buckets) {
