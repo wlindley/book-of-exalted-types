@@ -14,9 +14,11 @@ export { DefendedDamage, type DefendedDamageComponent } from "./defended-damage.
 export {
   HitPointDamageEffect,
   HitPoints,
+  ZeroHpRule,
   hitPoints,
   type HitPointsInit,
   type HitPointsOptions,
+  type ReduceMaxOptions,
 } from "./hit-points.js";
 export {
   DamageResolution,

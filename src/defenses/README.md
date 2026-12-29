@@ -13,6 +13,7 @@ import {
   DefendedDamage,
   HitPoints,
   hitPoints,
+  ZeroHpRule,
   HitPointDamageEffect,
   DefenseResolver,
   DamageResolution,
@@ -25,6 +26,7 @@ import {
   type DefendedDamageComponent,
   type HitPointsInit,
   type HitPointsOptions,
+  type ReduceMaxOptions,
   type DefenseSubject,
   type ResolveDamageOptions,
 } from "book-of-exalted-types/defenses";
@@ -50,19 +52,23 @@ Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefe
 
 - **Properties**: `input` (`DamageResult`), `components` (`readonly DefendedDamageComponent[]`), `damageThreshold` (`DamageThreshold | undefined`), derived `preThresholdTotal`, `thresholdBlocked`, `total`, `byType` (`ReadonlyMap<DamageType, number>`), and `totalOf(type)`.
 
-### `HitPoints`, `hitPoints()`, & `HitPointDamageEffect`
+### `HitPoints`, `hitPoints()`, `ZeroHpRule`, & `HitPointDamageEffect`
 Immutable, JSON-serializable Hit Points value object.
 
-- `HitPointDamageEffect`: Closed string enum with `NONE` (`"none"`), `DAMAGED` (`"damaged"`), and `DROPPED_TO_ZERO` (`"dropped-to-zero"`).
-- `hitPoints(max: number, options?: HitPointsOptions): HitPoints`: Constructs a frozen `HitPoints` instance (`HitPointsOptions`: `{ readonly current?: number; readonly temporary?: number }`).
-- `new HitPoints(init: HitPointsInit)`: Directly constructs a frozen `HitPoints` instance (`HitPointsInit`: `{ readonly baseMax: number; readonly maxReduction?: number; readonly current?: number; readonly temporary?: number }`). Validates `baseMax >= 1`, `maxReduction` in `0..baseMax`, `current` in `0..max`, and `temporary >= 0`.
-- **Properties**: `baseMax`, `maxReduction`, `max` (derived `baseMax - maxReduction`), `current`, `temporary`, and `bloodied` (derived `current <= Math.floor(max / 2)`).
+- `ZeroHpRule`: Closed string enum with `DEATH_SAVES` (`"death-saves"`) and `INSTANT_DEATH` (`"instant-death"`).
+- `HitPointDamageEffect`: Closed string enum with `NONE` (`"none"`), `DAMAGED` (`"damaged"`), `KNOCKED_OUT` (`"knocked-out"`), `DROPPED_TO_ZERO` (`"dropped-to-zero"`), `DAMAGED_AT_ZERO` (`"damaged-at-zero"`), and `INSTANT_DEATH` (`"instant-death"`).
+- `hitPoints(max: number, options?: HitPointsOptions): HitPoints`: Constructs a frozen `HitPoints` instance (`HitPointsOptions`: `{ readonly current?: number; readonly temporary?: number; readonly zeroHpRule?: ZeroHpRule }`).
+- `new HitPoints(init: HitPointsInit)`: Directly constructs a frozen `HitPoints` instance (`baseMax >= 1`, `maxReduction` in `0..baseMax`, `current` in `0..max`, `temporary >= 0`, `zeroHpRule` defaulting to `DEATH_SAVES`).
+- **Properties**: `baseMax`, `maxReduction`, `max` (derived `baseMax - maxReduction`), `current`, `temporary`, `zeroHpRule`, and `bloodied` (derived `current <= Math.floor(max / 2)`).
+- `hp.reduceMax(amount, options?: ReduceMaxOptions): HitPoints`: Reduces `max` (clamping `maxReduction` to `baseMax` and `current` to `max`, respecting optional `minMax` without raising `max`).
+- `hp.restoreMax(amount?: number): HitPoints`: Restores reduced HP maximum (omitting `amount` restores full `baseMax`).
+- `hp.clearTemporary(): HitPoints`: Clears Temporary Hit Points to `0`.
 
 ### `DefenseResolver<TContext>`, `DefenseSubject`, & `DamageResolution<TContext>`
 Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageResult` to a target's Hit Points.
 
 - `DefenseSubject`: `{ readonly hitPoints: HitPoints; readonly damageDefenses?: DamageDefenses }`.
-- `ResolveDamageOptions<TContext>`: `{ readonly multiplier?: number; readonly context: TContext }` (`context` is required when `TContext` excludes `undefined`, optional otherwise).
+- `ResolveDamageOptions<TContext>`: `{ readonly multiplier?: number; readonly knockOut?: boolean; readonly zeroHpRule?: ZeroHpRule; readonly context: TContext }` (`context` is required when `TContext` excludes `undefined`, optional otherwise).
 - `new DefenseResolver<TContext>()`: Creates a resolver instance.
 - `await resolver.resolveDamage(target, damage, options?)`: Evaluates `target.damageDefenses`, absorbs damage with Temporary Hit Points first, and reduces `current` Hit Points.
 - `DamageResolution<TContext>`: Frozen library-produced record exposing `defended`, `previous`, `next`, `damage`, `temporaryAbsorbed`, `hitPointsLost`, `overflow`, `effect`, and `context`.
