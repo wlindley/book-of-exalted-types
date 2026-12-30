@@ -33,7 +33,7 @@ describe("AnySkillCheck", () => {
     const test = profile.d20Test(anySkillCheck([Skill.ACROBATICS, Skill.ATHLETICS]));
     expect(test.context).toStrictEqual({
       kind: "ability-check", ability: Ability.STR, skill: Skill.ATHLETICS,
-      proficiencyTier: ProficiencyTier.PROFICIENT,
+      proficiencyTier: ProficiencyTier.PROFICIENT, tags: [],
     });
   });
 
@@ -141,8 +141,8 @@ describe("AnySkillCheck", () => {
     expect(parsed).toStrictEqual({
       kind: "any-skill",
       checks: [
-        { kind: "skill", skill: "acrobatics" },
-        { kind: "skill", skill: "athletics", ability: "dexterity", toolProficiency: { source: "Rope" } },
+        { kind: "skill", skill: "acrobatics", tags: [] },
+        { kind: "skill", skill: "athletics", ability: "dexterity", toolProficiency: { source: "Rope" }, tags: [] },
       ],
     });
     expect(

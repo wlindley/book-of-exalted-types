@@ -1,5 +1,10 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
+import {
+  mergeAbilityCheckTags,
+  normalizeAbilityCheckTags,
+  type AbilityCheckTag,
+} from "./ability-check-tag.js";
 import { skill, type Skill } from "./skill.js";
 import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
 
@@ -15,20 +20,23 @@ export class RawAbilityCheck {
   readonly kind = "ability" as const;
   readonly ability: Ability;
   readonly toolProficiency?: ToolProficiency;
+  readonly tags: readonly AbilityCheckTag[];
 
-  constructor(ability: Ability, toolProficiency?: ToolProficiency) {
+  constructor(ability: Ability, toolProficiency?: ToolProficiency, tags?: readonly AbilityCheckTag[]) {
     this.ability = ability;
-    if (toolProficiency !== undefined) {
-      this.toolProficiency = freezeToolProficiency(toolProficiency);
-    }
+    if (toolProficiency !== undefined) this.toolProficiency = freezeToolProficiency(toolProficiency);
+    this.tags = normalizeAbilityCheckTags(tags);
     Object.freeze(this);
   }
 
   withToolProficiency(source?: string): RawAbilityCheck {
-    if (this.toolProficiency !== undefined && this.toolProficiency.source === source) {
-      return this;
-    }
-    return new RawAbilityCheck(this.ability, source !== undefined ? { source } : {});
+    if (this.toolProficiency !== undefined && this.toolProficiency.source === source) return this;
+    return new RawAbilityCheck(this.ability, source !== undefined ? { source } : {}, this.tags);
+  }
+
+  withTag(tag: AbilityCheckTag | readonly AbilityCheckTag[]): RawAbilityCheck {
+    const next = mergeAbilityCheckTags(this.tags, tag);
+    return next === this.tags ? this : new RawAbilityCheck(this.ability, this.toolProficiency, next);
   }
 }
 
@@ -37,23 +45,24 @@ export class SkillCheck {
   readonly skill: Skill;
   readonly ability?: Ability;
   readonly toolProficiency?: ToolProficiency;
+  readonly tags: readonly AbilityCheckTag[];
 
-  constructor(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency) {
+  constructor(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency, tags?: readonly AbilityCheckTag[]) {
     this.skill = skill(target);
-    if (ability !== undefined) {
-      this.ability = ability;
-    }
-    if (toolProficiency !== undefined) {
-      this.toolProficiency = freezeToolProficiency(toolProficiency);
-    }
+    if (ability !== undefined) this.ability = ability;
+    if (toolProficiency !== undefined) this.toolProficiency = freezeToolProficiency(toolProficiency);
+    this.tags = normalizeAbilityCheckTags(tags);
     Object.freeze(this);
   }
 
   withToolProficiency(source?: string): SkillCheck {
-    if (this.toolProficiency !== undefined && this.toolProficiency.source === source) {
-      return this;
-    }
-    return new SkillCheck(this.skill, this.ability, source !== undefined ? { source } : {});
+    if (this.toolProficiency !== undefined && this.toolProficiency.source === source) return this;
+    return new SkillCheck(this.skill, this.ability, source !== undefined ? { source } : {}, this.tags);
+  }
+
+  withTag(tag: AbilityCheckTag | readonly AbilityCheckTag[]): SkillCheck {
+    const next = mergeAbilityCheckTags(this.tags, tag);
+    return next === this.tags ? this : new SkillCheck(this.skill, this.ability, this.toolProficiency, next);
   }
 }
 
@@ -65,7 +74,7 @@ function normalizeSkillCandidate(
 ): SkillCheck {
   if (typeof entry === "string") return new SkillCheck(entry, ability);
   return ability !== undefined && entry.ability !== ability
-    ? new SkillCheck(entry.skill, ability, entry.toolProficiency)
+    ? new SkillCheck(entry.skill, ability, entry.toolProficiency, entry.tags)
     : entry;
 }
 
@@ -83,6 +92,14 @@ export class AnySkillCheck {
 
   withToolProficiency(source?: string): AnySkillCheck {
     const next = this.checks.map((entry) => entry.withToolProficiency(source));
+    if (next.every((entry, index) => entry === this.checks[index])) {
+      return this;
+    }
+    return new AnySkillCheck(next);
+  }
+
+  withTag(tag: AbilityCheckTag | readonly AbilityCheckTag[]): AnySkillCheck {
+    const next = this.checks.map((entry) => entry.withTag(tag));
     if (next.every((entry, index) => entry === this.checks[index])) {
       return this;
     }
@@ -113,6 +130,7 @@ export interface AbilityCheckContext {
   readonly skill?: Skill;
   readonly proficiencyTier: ProficiencyTier;
   readonly toolProficiency?: ToolProficiency;
+  readonly tags: readonly AbilityCheckTag[];
 }
 
 export interface AbilityCheckSubject {
@@ -149,6 +167,7 @@ function buildCheckContext(
       ability,
       skill: check.skill,
       proficiencyTier,
+      tags: check.tags,
     };
     return Object.freeze(tool !== undefined ? { ...base, toolProficiency: tool } : base);
   }
@@ -156,11 +175,13 @@ function buildCheckContext(
     skillSet.defaultHalfProficiency === HalfProficiencyScope.ALL_CHECKS
       ? ProficiencyTier.HALF
       : ProficiencyTier.NONE;
-  return Object.freeze(
-    tool !== undefined
-      ? { kind: "ability-check", ability: check.ability, proficiencyTier, toolProficiency: tool }
-      : { kind: "ability-check", ability: check.ability, proficiencyTier },
-  );
+  const base = {
+    kind: "ability-check" as const,
+    ability: check.ability,
+    proficiencyTier,
+    tags: check.tags,
+  };
+  return Object.freeze(tool !== undefined ? { ...base, toolProficiency: tool } : base);
 }
 
 interface CheckModifier {
