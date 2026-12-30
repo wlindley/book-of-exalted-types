@@ -15,11 +15,11 @@ describe("Conditions.originsOf and ConditionSubject", () => {
 
   it("returns deduplicated case-sensitive originIds in insertion order", () => {
     const state = conditions()
-      .withCondition(Condition.FRIGHTENED, { source: "Aura", originId: "Dragon-1" })
-      .withCondition(Condition.FRIGHTENED, { source: "Spell", originId: "Dragon-1" })
-      .withCondition(Condition.FRIGHTENED, { originId: "dragon-1" })
-      .withCondition(Condition.FRIGHTENED, { source: "Anonymous" });
-    expect(state.originsOf(Condition.FRIGHTENED)).toEqual(["Dragon-1", "dragon-1"]);
+      .withCondition(Condition.GRAPPLED, { source: "Claw", originId: "Ogre-1" })
+      .withCondition(Condition.GRAPPLED, { source: "Bear Hug", originId: "Ogre-1" })
+      .withCondition(Condition.GRAPPLED, { originId: "ogre-1" })
+      .withCondition(Condition.GRAPPLED, "Vines");
+    expect(state.originsOf(Condition.GRAPPLED)).toEqual(["Ogre-1", "ogre-1"]);
   });
 
   it("returns an empty origins list when the condition is suppressed by immunity", () => {
