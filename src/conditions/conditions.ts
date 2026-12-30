@@ -23,6 +23,13 @@ export interface ConditionsInit {
   readonly exhaustion?: number;
 }
 
+export interface ConditionSubject {
+  readonly conditions: Conditions;
+  readonly id?: string;
+}
+
+const EMPTY_ORIGINS: readonly string[] = Object.freeze([]);
+
 const INCAPACITATING: readonly Condition[] = Object.freeze([
   Condition.PARALYZED, Condition.PETRIFIED, Condition.STUNNED, Condition.UNCONSCIOUS,
 ]);
@@ -144,6 +151,16 @@ export class Conditions {
     if (normalized === Condition.EXHAUSTION) return this.exhaustion > 0;
     if (this.entries.some((entry) => entry.condition === normalized)) return true;
     return normalized === Condition.INCAPACITATED && INCAPACITATING.some((cond) => this.has(cond));
+  }
+
+  originsOf(target: Condition): readonly string[] {
+    const normalized = condition(target);
+    if (this.isImmuneTo(normalized) || normalized === Condition.EXHAUSTION) return EMPTY_ORIGINS;
+    const seen = new Set<string>();
+    for (const entry of this.entries) {
+      if (entry.condition === normalized && entry.originId !== undefined) seen.add(entry.originId);
+    }
+    return seen.size === 0 ? EMPTY_ORIGINS : Object.freeze([...seen]);
   }
 
   get effectiveConditions(): readonly Condition[] {

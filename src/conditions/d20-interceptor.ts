@@ -3,21 +3,16 @@ import type { D20Test, D20TestInterceptor } from "../d20-test/index.js";
 import type { SavingThrowContext } from "../saving-throws/index.js";
 import { AbilityCheckTag, type AbilityCheckContext } from "../skills/index.js";
 import { Condition } from "./condition.js";
-import type { Conditions } from "./conditions.js";
+import type { ConditionSubject, Conditions } from "./conditions.js";
 
 export interface ConditionAttackContext {
   readonly kind: "attack-roll";
 }
 
-export interface ConditionParticipant {
-  readonly conditions: Conditions;
-  readonly id?: string;
-}
-
 export interface ConditionD20Snapshot {
   readonly test: AbilityCheckContext | SavingThrowContext | ConditionAttackContext;
-  readonly actor?: ConditionParticipant;
-  readonly target?: ConditionParticipant;
+  readonly actor?: ConditionSubject;
+  readonly target?: ConditionSubject;
   readonly within5Ft?: boolean;
   readonly actorCanSeeTarget?: boolean;
   readonly targetCanSeeActor?: boolean;
@@ -40,24 +35,14 @@ const AUTO_FAIL_SAVE_CONDITIONS: readonly (readonly [Condition, string])[] = Obj
   [Condition.UNCONSCIOUS, "Unconscious"],
 ]);
 
-function hasVisibleOrigin(
-  state: Conditions,
-  target: Condition,
-  visibleOriginIds?: readonly string[],
-): boolean {
-  if (!state.has(target) || visibleOriginIds === undefined || visibleOriginIds.length === 0) {
-    return false;
-  }
+function hasVisibleOrigin(state: Conditions, target: Condition, visibleOriginIds?: readonly string[]): boolean {
+  if (visibleOriginIds === undefined || visibleOriginIds.length === 0) return false;
   const visible = new Set(visibleOriginIds);
-  return state.entries.some((entry) => entry.condition === target && entry.originId !== undefined && visible.has(entry.originId));
+  return state.originsOf(target).some((id) => visible.has(id));
 }
 
 function isCharmedBy(target: Conditions, actorId?: string): boolean {
-  return (
-    actorId !== undefined &&
-    target.has(Condition.CHARMED) &&
-    target.entries.some((entry) => entry.condition === Condition.CHARMED && entry.originId === actorId)
-  );
+  return actorId !== undefined && target.originsOf(Condition.CHARMED).includes(actorId);
 }
 
 function autoFailReason(snapshot: ConditionD20Snapshot): string | undefined {
@@ -125,13 +110,7 @@ const ATTACK_ADVANTAGE_TARGET_CONDITIONS: readonly (readonly [Condition, string]
 ]);
 
 function isGrappledByNonTarget(actor: Conditions, targetId?: string): boolean {
-  return (
-    targetId !== undefined &&
-    actor.has(Condition.GRAPPLED) &&
-    actor.entries.some(
-      (entry) => entry.condition === Condition.GRAPPLED && entry.originId !== undefined && entry.originId !== targetId,
-    )
-  );
+  return targetId !== undefined && actor.originsOf(Condition.GRAPPLED).some((id) => id !== targetId);
 }
 
 function applyActorAttackConditions<TContext>(

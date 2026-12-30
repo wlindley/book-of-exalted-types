@@ -14,6 +14,7 @@ export {
   type ConditionEntry,
   type ConditionEntryOptions,
   type ConditionImmunityEntry,
+  type ConditionSubject,
   type ConditionsInit,
 } from "./conditions.js";
 export {
@@ -21,7 +22,6 @@ export {
   type ConditionAttackContext,
   type ConditionD20Snapshot,
   type ConditionInterceptorOptions,
-  type ConditionParticipant,
 } from "./d20-interceptor.js";
 export {
   abilityCheckWithConditions,
