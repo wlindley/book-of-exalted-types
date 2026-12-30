@@ -15,6 +15,10 @@ import {
   HalfProficiencyScope,
   Skills,
   skills,
+  AbilityCheckTag,
+  STANDARD_ABILITY_CHECK_TAGS,
+  abilityCheckTag,
+  isStandardAbilityCheckTag,
   RawAbilityCheck,
   SkillCheck,
   AnySkillCheck,
@@ -24,6 +28,8 @@ import {
   AbilityCheckProfile,
   type StandardSkill,
   type CustomSkill,
+  type StandardAbilityCheckTag,
+  type CustomAbilityCheckTag,
   type CustomSkillEntry,
   type SkillAbilityBonus,
   type SkillAbilityBonusOptions,
@@ -54,6 +60,14 @@ Branded string union covering all 18 SRD 5.2.1 standard skills (space-separated 
 - `skill(name: string): Skill`: Trims, lowercases, and collapses internal whitespace to a single space in `name`, returning it as a `Skill`. Throws `RangeError` if empty after trimming.
 - `isStandardSkill(value: Skill): value is StandardSkill`: Type guard checking whether `value` is one of the 18 SRD 5.2.1 skills.
 - `defaultAbilityOf(value: StandardSkill): Ability`: Returns the SRD default `Ability` for a standard skill.
+
+### `AbilityCheckTag`, `STANDARD_ABILITY_CHECK_TAGS`, & `abilityCheckTag()`
+Branded string union tagging ability checks with sense or category metadata for downstream rules (such as conditions).
+
+- `AbilityCheckTag`: Frozen constants `SIGHT` (`"sight"`), `HEARING` (`"hearing"`), `INITIATIVE` (`"initiative"`), and `SOCIAL` (`"social"`). Also exported as the `AbilityCheckTag` union type (`StandardAbilityCheckTag | CustomAbilityCheckTag`).
+- `STANDARD_ABILITY_CHECK_TAGS`: Frozen tuple of all 4 `StandardAbilityCheckTag` literals.
+- `abilityCheckTag(name: string): AbilityCheckTag`: Trims, lowercases, and collapses internal whitespace to a single space in `name`. Throws `RangeError` if empty after trimming.
+- `isStandardAbilityCheckTag(value: AbilityCheckTag): value is StandardAbilityCheckTag`: Type guard checking whether `value` is one of the 4 standard ability check tags.
 
 ### `ProficiencyTier`, `HalfProficiencyScope`, & `Skills`
 Immutable, JSON-serializable proficiency and custom-skill configuration usable for both player characters and monsters.
@@ -90,12 +104,12 @@ Reusable, serializable check prompts evaluated against an `AbilityCheckSubject` 
 
 - `ToolProficiency`: `{ readonly source?: string }` representing proficiency with a relevant tool on an ability check.
 - `AnySkillCheckCandidate`: `Skill | SkillCheck`.
-- `new RawAbilityCheck(ability: Ability, toolProficiency?: ToolProficiency)` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`, optional `toolProficiency`) with `.withToolProficiency(source?: string): RawAbilityCheck`.
-- `new SkillCheck(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency)` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override, optional `toolProficiency`) with `.withToolProficiency(source?: string): SkillCheck`. Throws `RangeError` for an empty skill name.
-- `new AnySkillCheck(checks: readonly AnySkillCheckCandidate[], ability?: Ability)` / `anySkillCheck(checks: readonly AnySkillCheckCandidate[], ability?: Ability)`: Frozen multi-skill check (`kind: "any-skill"`, `checks: readonly SkillCheck[]`) normalizing `Skill` entries to `SkillCheck` and overwriting child `ability` when a shared `ability` is provided (preserving child `toolProficiency`), with `.withToolProficiency(source?: string): AnySkillCheck` applying/overwriting `toolProficiency` on every candidate while preserving per-candidate `ability` overrides (or returning the same frozen instance if unchanged). Throws `RangeError` for an empty `checks` array or empty skill name.
+- `new RawAbilityCheck(ability: Ability, toolProficiency?: ToolProficiency, tags?: readonly AbilityCheckTag[])` / `abilityCheck(ability: Ability)`: Frozen raw ability check (`kind: "ability"`, `ability`, optional `toolProficiency`, frozen `tags`) with `.withToolProficiency(source?: string): RawAbilityCheck` and `.withTag(tag: AbilityCheckTag | readonly AbilityCheckTag[]): RawAbilityCheck`.
+- `new SkillCheck(target: Skill, ability?: Ability, toolProficiency?: ToolProficiency, tags?: readonly AbilityCheckTag[])` / `skillCheck(target: Skill, ability?: Ability)`: Frozen skill check (`kind: "skill"`, `skill`, optional `ability` override, optional `toolProficiency`, frozen `tags`) with `.withToolProficiency(source?: string): SkillCheck` and `.withTag(tag: AbilityCheckTag | readonly AbilityCheckTag[]): SkillCheck`. Throws `RangeError` for an empty skill name.
+- `new AnySkillCheck(checks: readonly AnySkillCheckCandidate[], ability?: Ability)` / `anySkillCheck(checks: readonly AnySkillCheckCandidate[], ability?: Ability)`: Frozen multi-skill check (`kind: "any-skill"`, `checks: readonly SkillCheck[]`) normalizing `Skill` entries to `SkillCheck` and overwriting child `ability` when a shared `ability` is provided (preserving child `toolProficiency` and `tags`), with `.withToolProficiency(source?: string): AnySkillCheck` and `.withTag(tag: AbilityCheckTag | readonly AbilityCheckTag[]): AnySkillCheck` (returning the same frozen instance if unchanged). Throws `RangeError` for an empty `checks` array or empty skill name.
 - `AbilityCheck`: Discriminated union `RawAbilityCheck | SkillCheck | AnySkillCheck`.
 - `AbilityCheckSubject`: Interface `{ readonly abilities: AbilityScores; readonly proficiencyBonus: ProficiencyBonus; readonly skills: Skills }`.
-- `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier; readonly toolProficiency?: ToolProficiency }` (`proficiencyTier` preserves the underlying check/skill tier even when `toolProficiency` is present).
+- `AbilityCheckContext`: Frozen, serializable `D20Test` context `{ readonly kind: "ability-check"; readonly ability: Ability; readonly skill?: Skill; readonly proficiencyTier: ProficiencyTier; readonly toolProficiency?: ToolProficiency; readonly tags: readonly AbilityCheckTag[] }` (`proficiencyTier` preserves the underlying check/skill tier even when `toolProficiency` is present).
 - `new AbilityCheckProfile(subject: AbilityCheckSubject)`: Immutable holder implementing `AbilityCheckSubject`.
 - `profile.d20Test(check: AbilityCheck): D20Test<AbilityCheckContext>`: Builds a `D20Test` with ability modifier, half/full/expertise/tool proficiency bonus (SRD 5.2.1 tool+skill synergy adds Proficiency Bonus at most once, replaces half proficiency, grants Advantage when proficient or expert in the skill, and activates `proficientFloors`), matching skill ability/flat bonuses, skill advantage/disadvantage sources, per-skill and proficient d20 floors, and frozen structured context. For `AnySkillCheck`, evaluates all candidates eagerly, ranks by exact expected value (including advantage/disadvantage, d20 floors, flat/ability modifiers, and per-candidate tool+skill synergy), and breaks exact ties by candidate declaration order. Uses the skill's registered default ability unless overridden, throwing `RangeError` if an unregistered custom skill is checked without an explicit `ability`.
 - `profile.passiveScore(check: AbilityCheck): number`: Computes the deterministic passive score `Math.max(floor, 10 + advAdj) + flatBonus` (or `10 + advAdj + flatBonus` when no floor applies), where `advAdj` is `+5` for net Advantage, `-5` for net Disadvantage, or `0` otherwise, `floor` is the highest active d20 floor's `minValue` (clamping the passive base even with Disadvantage), and `flatBonus` is the sum of ability, proficiency/tool, and skill modifiers. For `AnySkillCheck`, evaluates all candidates eagerly and returns the highest passive score across candidates.
@@ -107,11 +121,13 @@ import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/
 import { D20TestResolver } from "book-of-exalted-types/d20-test";
 import {
   AbilityCheckProfile,
+  AbilityCheckTag,
   HalfProficiencyScope,
   ProficiencyTier,
   Skill,
   Skills,
   abilityCheck,
+  abilityCheckTag,
   anySkillCheck,
   skill,
   skillCheck,
@@ -142,7 +158,11 @@ const stealth = profile.d20Test(skillCheck(Skill.STEALTH)); // DEX +4, Expertise
 const primalStealth = profile.d20Test(skillCheck(Skill.STEALTH, Ability.STR));
 const athletics = profile.d20Test(skillCheck(Skill.ATHLETICS)); // receives half PB (+1)
 const arcana = profile.d20Test(skillCheck(Skill.ARCANA)); // INT +1, half PB +1, WIS +2
-const initiative = profile.d20Test(abilityCheck(Ability.DEX));
+const initiative = profile.d20Test(abilityCheck(Ability.DEX).withTag(AbilityCheckTag.INITIATIVE));
+const spotAndListen = profile.d20Test(
+  skillCheck(Skill.PERCEPTION).withTag([AbilityCheckTag.SIGHT, AbilityCheckTag.HEARING]),
+);
+const scentTrack = profile.d20Test(skillCheck(Skill.SURVIVAL).withTag(abilityCheckTag("Smell")));
 const lockpick = profile.d20Test(abilityCheck(Ability.DEX).withToolProficiency("Thieves' Tools")); // DEX +4, PB +3, Floor 10
 const sailTest = profile.d20Test(skillCheck(sailing).withToolProficiency("Navigator's Tools")); // WIS +2, PB +3, Advantage, Floor 10
 const escapeGrapple = profile.d20Test(anySkillCheck([Skill.ACROBATICS, Skill.ATHLETICS])); // DEX Acrobatics (+5) beats STR Athletics (+4)

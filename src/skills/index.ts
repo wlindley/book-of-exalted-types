@@ -26,6 +26,14 @@ export {
   type StatBlockSkillsMap,
 } from "./skills.js";
 export {
+  AbilityCheckTag,
+  STANDARD_ABILITY_CHECK_TAGS,
+  abilityCheckTag,
+  isStandardAbilityCheckTag,
+  type CustomAbilityCheckTag,
+  type StandardAbilityCheckTag,
+} from "./ability-check-tag.js";
+export {
   AbilityCheckProfile,
   AnySkillCheck,
   RawAbilityCheck,

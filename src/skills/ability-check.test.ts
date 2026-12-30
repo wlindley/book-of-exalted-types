@@ -119,6 +119,7 @@ describe("AbilityCheck prompts", () => {
     expect(JSON.parse(JSON.stringify(abilityCheck(Ability.INT)))).toEqual({
       kind: "ability",
       ability: "intelligence",
+      tags: [],
     });
   });
 
@@ -134,6 +135,7 @@ describe("AbilityCheck prompts", () => {
       kind: "ability",
       ability: "dexterity",
       toolProficiency: { source: "Thieves' Tools" },
+      tags: [],
     });
     expect(new RawAbilityCheck(parsed.ability, parsed.toolProficiency)).toEqual(original);
   });
@@ -150,6 +152,7 @@ describe("AbilityCheck prompts", () => {
       kind: "ability",
       ability: "dexterity",
       toolProficiency: {},
+      tags: [],
     });
     expect(new RawAbilityCheck(parsed.ability, parsed.toolProficiency)).toEqual(original);
   });
@@ -158,11 +161,13 @@ describe("AbilityCheck prompts", () => {
     expect(JSON.parse(JSON.stringify(skillCheck(Skill.STEALTH)))).toEqual({
       kind: "skill",
       skill: "stealth",
+      tags: [],
     });
     expect(JSON.parse(JSON.stringify(skillCheck(Skill.STEALTH, Ability.STR)))).toEqual({
       kind: "skill",
       skill: "stealth",
       ability: "strength",
+      tags: [],
     });
   });
 
@@ -182,6 +187,7 @@ describe("AbilityCheck prompts", () => {
       skill: "investigation",
       ability: "strength",
       toolProficiency: { source: "Thieves' Tools" },
+      tags: [],
     });
     expect(new SkillCheck(parsed.skill, parsed.ability, parsed.toolProficiency)).toEqual(original);
   });
@@ -198,6 +204,7 @@ describe("AbilityCheck prompts", () => {
       kind: "skill",
       skill: "investigation",
       toolProficiency: {},
+      tags: [],
     });
     expect(new SkillCheck(parsed.skill, undefined, parsed.toolProficiency)).toEqual(original);
   });
@@ -219,6 +226,7 @@ describe("AbilityCheckProfile", () => {
       kind: "ability-check",
       ability: Ability.DEX,
       proficiencyTier: ProficiencyTier.NONE,
+      tags: [],
     });
   });
 
@@ -232,6 +240,7 @@ describe("AbilityCheckProfile", () => {
       ability: Ability.WIS,
       skill: Skill.PERCEPTION,
       proficiencyTier: ProficiencyTier.NONE,
+      tags: [],
     });
   });
 
@@ -819,6 +828,7 @@ describe("AbilityCheckProfile", () => {
       ability: "dexterity",
       proficiencyTier: "none",
       toolProficiency: { source: "Thieves' Tools" },
+      tags: [],
     });
   });
 
@@ -1033,6 +1043,7 @@ describe("AbilityCheckProfile", () => {
       ability: "dexterity",
       skill: "stealth",
       proficiencyTier: "proficient",
+      tags: [],
     });
     expect(JSON.parse(JSON.stringify(profile))).toEqual({
       abilities: {
