@@ -36,6 +36,10 @@
     "./defenses": {
       "types": "./dist/defenses/index.d.ts",
       "import": "./dist/defenses/index.js"
+    },
+    "./conditions": {
+      "types": "./dist/conditions/index.d.ts",
+      "import": "./dist/conditions/index.js"
     }
   },
   "engines": {
