@@ -11,6 +11,7 @@ import {
   condition,
   isStandardCondition,
   Conditions,
+  MAX_EXHAUSTION,
   conditions,
   type StandardCondition,
   type CustomCondition,
@@ -33,20 +34,31 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 - `condition(name: string): Condition`: Trims, lowercases, and collapses internal whitespace to a single space in `name`. Throws `RangeError` if empty after trimming.
 - `isStandardCondition(value: Condition): value is StandardCondition`: Type guard checking whether `value` is one of the 15 SRD 5.2.1 conditions.
 
-### `Conditions` & `conditions()`
-Immutable, JSON-serializable condition and immunity state for a creature.
+### `Conditions`, `MAX_EXHAUSTION`, & `conditions()`
+Immutable, JSON-serializable condition, immunity, and Exhaustion state for a creature.
 
+- `MAX_EXHAUSTION`: `6` (lethal Exhaustion threshold in SRD 5.2.1).
 - `conditions()`: Returns the shared empty frozen `Conditions` instance.
-- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`), deduplicating entries, validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
+- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`, `exhaustion` in `0..6`), deduplicating entries, validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
 - `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, source?, originId? }` entries.
 - `state.immunities: readonly ConditionImmunityEntry[]`: Frozen list of `{ condition, source? }` immunity entries.
-- `state.effectiveConditions: readonly Condition[]`: Derived frozen list of active, non-suppressed conditions including implied `Incapacitated` (from `Paralyzed`, `Petrified`, `Stunned`, or `Unconscious`).
+- `state.exhaustion: number`: Current Exhaustion level (`0..6`).
+- `state.effectiveConditions: readonly Condition[]`: Derived frozen list of active, non-suppressed conditions including implied `Incapacitated` and `Exhaustion`.
+- `state.exhaustionPenalty: number`: Derived D20 Test penalty (`-2 * exhaustion`, or `0` when inactive/immune).
+- `state.speedReduction: number`: Derived Speed reduction in feet (`5 * exhaustion`, or `0` when inactive/immune).
+- `state.isSpeedZero: boolean`: Derived `true` when `Grappled`, `Paralyzed`, `Petrified`, `Restrained`, or `Unconscious` is active (`Stunned` does not set Speed to 0).
+- `state.isDeadFromExhaustion: boolean`: Derived `true` when Exhaustion is active and at `MAX_EXHAUSTION` (`6`).
+- `state.autoCriticalWithin5Ft: boolean`: Derived `true` when `Paralyzed` or `Unconscious` is active.
+- `state.effectiveSpeed(baseSpeed: number): number`: Returns `0` if `isSpeedZero`, else `Math.max(0, baseSpeed - speedReduction)`.
 - `state.isImmuneTo(target: Condition): boolean`: Returns `true` for explicit immunities and dynamically for `Condition.POISONED` while `Condition.PETRIFIED` is active.
-- `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated`) and not suppressed by immunity.
+- `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated` and `Exhaustion`) and not suppressed by immunity.
 - `state.withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Appends a condition entry (no-op returning the same frozen instance if immune or an identical entry already exists).
 - `state.withoutCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Removes entries matching `target` (and optional `source` / `originId` filters), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
 - `state.withImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Adds immunity to one or more conditions without stripping existing entries.
 - `state.withoutImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Removes matching immunities (automatically applying `Prone` if `Prone` immunity ends while `Unconscious`).
+- `state.withExhaustion(level: number): Conditions`: Sets absolute Exhaustion level (`0..6`; no-op if unchanged or increasing while immune to `Exhaustion`).
+- `state.increaseExhaustionBy(levels?: number): Conditions`: Increases Exhaustion by `levels` (default `1`, clamped at `6`; no-op if `0`, at cap, or immune).
+- `state.reduceExhaustionBy(levels?: number): Conditions`: Reduces Exhaustion by `levels` (default `1`, clamped at `0`; no-op if `0` or already `0`).
 
 ## Examples
 
