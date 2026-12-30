@@ -73,35 +73,111 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 ### `conditionD20Interceptor()`
 Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/d20-test`) applying SRD 5.2.1 condition rules to ability checks, saving throws, attack rolls, and Exhaustion.
 
-- `conditionD20Interceptor(options?)` / `conditionD20Interceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionD20Snapshot` (`{ test, actor?, target?, within5Ft?, actorCanSeeTarget?, targetCanSeeActor?, visibleOriginIds? }`, where `test` is `AbilityCheckContext | SavingThrowContext | ConditionAttackContext`).
-- Applies Exhaustion (`-2 * level` to all D20 Tests including Death Saves), `Blinded`/`Deafened` sight/hearing auto-fail (guarded by `event.canShortCircuit`), `Poisoned`/`Frightened` (`visibleOriginIds`) check Disadvantage, `Incapacitated`/`Invisible` Initiative Disadvantage/Advantage, `Charmed` charmer social check Advantage, `Paralyzed`/`Petrified`/`Stunned`/`Unconscious` STR/DEX save auto-fail (never Death Saves), and `Restrained` DEX save Disadvantage.
-- Applies attack-roll Advantage/Disadvantage for `Blinded` and `Invisible` (respecting `actorCanSeeTarget` / `targetCanSeeActor` Blindsight overrides), `Poisoned`, `Frightened`, `Grappled` (against non-grappler targets), `Prone` (`within5Ft`), `Restrained`, `Paralyzed`, `Petrified`, `Stunned`, and `Unconscious`.
+- `ConditionAttackContext`: `{ readonly kind: "attack-roll" }` structural context for attack rolls.
+- `ConditionParticipant`: `{ readonly conditions: Conditions; readonly id?: string }`.
+- `ConditionInterceptorOptions`: `{ readonly priority?: number }`.
+- `conditionD20Interceptor(options?)` / `conditionD20Interceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionD20Snapshot` (`{ test, actor?, target?, within5Ft?, actorCanSeeTarget?, targetCanSeeActor?, visibleOriginIds? }`, where `test` is `AbilityCheckContext` from `book-of-exalted-types/skills`, `SavingThrowContext` from `book-of-exalted-types/saving-throws`, or `ConditionAttackContext`).
+- Applies Exhaustion (`-2 * level` to all D20 Tests including Death Saves), `Blinded`/`Deafened` sight/hearing auto-fail (guarded by `event.canShortCircuit`), `Poisoned`/`Frightened` (`visibleOriginIds` matched against `originId`) check Disadvantage, `Incapacitated`/`Invisible` Initiative Disadvantage/Advantage, `Charmed` charmer social check Advantage, `Paralyzed`/`Petrified`/`Stunned`/`Unconscious` STR/DEX save auto-fail (never Death Saves), and `Restrained` DEX save Disadvantage.
+- Applies attack-roll Advantage/Disadvantage for `Blinded` and `Invisible` (respecting `actorCanSeeTarget` / `targetCanSeeActor` Blindsight overrides), `Poisoned`, `Frightened`, `Grappled` (against non-grappler targets when `target.id` and `originId` are present), `Prone` (`within5Ft`), `Restrained`, `Paralyzed`, `Petrified`, `Stunned`, and `Unconscious`.
 
 ### `abilityCheckWithConditions()` & `passiveScoreWithConditions()`
-Condition-aware ability check selection and passive score computation composing on top of `AbilityCheckSubject` (from `book-of-exalted-types/skills`).
+Condition-aware ability check selection and passive score computation composing on top of `AbilityCheckSubject`, `AbilityCheck`, `AnySkillCheck`, and `AbilityCheckContext` (from `book-of-exalted-types/skills`) and returning `D20Test` (from `book-of-exalted-types/d20-test`).
 
-- `abilityCheckWithConditions(subject, check, snapshot: ConditionAbilityCheckSnapshot): D20Test<AbilityCheckContext>`: Applies runtime conditions (`Exhaustion`, Adv/Disadv, and `forcedOutcome` on auto-fail), and for `AnySkillCheck` skips auto-failed candidates in favor of viable candidates ranked by post-condition expected value.
-- `passiveScoreWithConditions(subject, check, snapshot: ConditionAbilityCheckSnapshot): number | undefined`: Computes passive score after applying conditions (`±5` for net Adv/Disadv, `-2 * level` for Exhaustion, respecting d20 floors), returning `undefined` when all candidates auto-fail (`Blinded` sight / `Deafened` hearing).
+- `ConditionAbilityCheckSnapshot`: `{ readonly actor?: ConditionParticipant; readonly target?: ConditionParticipant; readonly visibleOriginIds?: readonly string[] }`.
+- `abilityCheckWithConditions(subject, check, snapshot)`: Applies runtime conditions (`Exhaustion`, Adv/Disadv, and `forcedOutcome` on auto-fail), and for `AnySkillCheck` skips auto-failed candidates in favor of viable candidates ranked by post-condition expected value.
+- `passiveScoreWithConditions(subject, check, snapshot): number | undefined`: Computes passive score after applying conditions (`±5` for net Adv/Disadv, `-2 * level` for Exhaustion, respecting d20 floors), returning `undefined` when all candidates auto-fail (`Blinded` sight / `Deafened` hearing).
 
 ### `conditionDefenseInterceptor()`
-Factory returning a `DefenseInterceptor<TContext>` (from `book-of-exalted-types/defenses`) applying `Petrified`'s Resistance to all damage.
+Factory returning a `DefenseInterceptor<TContext>` (from `book-of-exalted-types/defenses`) applying `Petrified`'s Resistance to all damage (`ALL_DAMAGE` from `book-of-exalted-types/defenses`).
 
 - `conditionDefenseInterceptor(options?)` / `conditionDefenseInterceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionDefenseContext` (`{ readonly conditions?: Conditions }`). Adds `ALL_DAMAGE` Resistance in `beforeDefenses` when `Condition.PETRIFIED` is active.
 
 ## Examples
 
 ```ts
-import { Condition, Conditions, conditions } from "book-of-exalted-types/conditions";
+import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/abilities";
+import { D20TestResolver, d20Test } from "book-of-exalted-types/d20-test";
+import { D6, dice } from "book-of-exalted-types/dice";
+import { DamageType, damage } from "book-of-exalted-types/damage";
+import { DefenseResolver, hitPoints } from "book-of-exalted-types/defenses";
+import {
+  AbilityCheckProfile,
+  AbilityCheckTag,
+  Skill,
+  anySkillCheck,
+  skillCheck,
+  skills,
+} from "book-of-exalted-types/skills";
+import {
+  Condition,
+  Conditions,
+  type ConditionD20Snapshot,
+  type ConditionDefenseContext,
+  abilityCheckWithConditions,
+  conditionD20Interceptor,
+  conditionDefenseInterceptor,
+  conditions,
+  passiveScoreWithConditions,
+} from "book-of-exalted-types/conditions";
 
 let hero = conditions()
   .withCondition(Condition.FRIGHTENED, { source: "Frightful Presence", originId: "dragon-1" })
-  .withCondition(Condition.UNCONSCIOUS, { source: "Sleep" });
+  .withCondition(Condition.UNCONSCIOUS, { source: "Sleep" })
+  .increaseExhaustionBy(2)
+  .reduceExhaustionBy(1);
 
 hero.has(Condition.INCAPACITATED); // true
 hero.has(Condition.PRONE); // true
+hero.autoCriticalWithin5Ft; // true
+hero.effectiveSpeed(30); // 0
 
 hero = hero.withoutCondition(Condition.UNCONSCIOUS);
 hero.has(Condition.PRONE); // true (remains Prone after Unconscious ends)
+hero.effectiveSpeed(30); // 25 (-5 ft from Exhaustion 1)
+
+const statue = conditions()
+  .withCondition(Condition.POISONED, { source: "Viper" })
+  .withCondition(Condition.PETRIFIED, { source: "Medusa" });
+statue.isImmuneTo(Condition.POISONED); // true
+statue.has(Condition.POISONED); // false (suppressed while Petrified)
 
 const restored = new Conditions(JSON.parse(JSON.stringify(hero)));
+
+const d20Resolver = new D20TestResolver<ConditionD20Snapshot>();
+d20Resolver.register(conditionD20Interceptor());
+await d20Resolver.resolveAgainst(
+  d20Test<ConditionD20Snapshot>({
+    test: { kind: "attack-roll" },
+    actor: { id: "fighter-1", conditions: conditions().withCondition(Condition.GRAPPLED, { originId: "ogre-1" }) },
+    target: { id: "goblin-1", conditions: conditions().withCondition(Condition.PRONE) },
+    within5Ft: true,
+  }).plus(7, "Longsword"),
+  15,
+);
+
+const profile = new AbilityCheckProfile({
+  abilities: new AbilityScores({
+    [Ability.STR]: 10, [Ability.DEX]: 14, [Ability.CON]: 12,
+    [Ability.INT]: 12, [Ability.WIS]: 16, [Ability.CHA]: 10,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromLevel(5),
+  skills: skills().withProficiency([Skill.PERCEPTION, Skill.INVESTIGATION]),
+});
+const blind = conditions().withCondition(Condition.BLINDED);
+passiveScoreWithConditions(profile, skillCheck(Skill.PERCEPTION).withTag(AbilityCheckTag.SIGHT), {
+  actor: { conditions: blind },
+}); // undefined
+abilityCheckWithConditions(
+  profile,
+  anySkillCheck([skillCheck(Skill.PERCEPTION).withTag(AbilityCheckTag.SIGHT), skillCheck(Skill.INVESTIGATION)]),
+  { actor: { conditions: blind } },
+); // selects Skill.INVESTIGATION
+
+const defenseResolver = new DefenseResolver<ConditionDefenseContext>();
+defenseResolver.register(conditionDefenseInterceptor());
+await defenseResolver.resolveDamage(
+  { hitPoints: hitPoints(40) },
+  damage(dice(4, D6), DamageType.FIRE).roll(),
+  { context: { conditions: statue } },
+);
 ```
