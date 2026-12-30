@@ -19,7 +19,7 @@ describe("Condition immunities", () => {
 
   it("restores a suppressed condition when its immunity is removed", () => {
     const immune = conditions()
-      .withCondition(Condition.POISONED, { source: "Viper" })
+      .withCondition(Condition.POISONED, "Viper")
       .withImmunity(Condition.POISONED, "Heroes' Feast");
     expect(immune.withoutImmunity(Condition.POISONED, "Heroes' Feast").has(Condition.POISONED)).toBe(true);
   });
