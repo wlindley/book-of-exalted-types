@@ -77,9 +77,13 @@ export class HitPoints {
     return this.current <= Math.floor(this.max / 2);
   }
 
-  reduceMax(amount: number, options?: ReduceMaxOptions): HitPoints {
+  reduceMaxBy(amount: number, options?: ReduceMaxOptions): HitPoints {
     assertSafeIntegerAtLeast(amount, 0, "amount");
-    const floor = options?.minMax !== undefined ? (assertSafeIntegerAtLeast(options.minMax, 0, "minMax"), Math.min(this.max, options.minMax)) : 0;
+    let floor = 0;
+    if (options?.minMax !== undefined) {
+      assertSafeIntegerAtLeast(options.minMax, 0, "minMax");
+      floor = Math.min(this.max, options.minMax);
+    }
     if (amount === 0) return this;
     const nextMax = Math.max(floor, this.max - amount);
     const nextReduction = this.baseMax - nextMax;
@@ -87,11 +91,14 @@ export class HitPoints {
     return this.#with({ maxReduction: nextReduction, current: Math.min(this.current, nextMax) });
   }
 
-  restoreMax(amount?: number): HitPoints {
-    if (amount !== undefined) assertSafeIntegerAtLeast(amount, 0, "amount");
+  restoreMaxBy(amount: number): HitPoints {
+    assertSafeIntegerAtLeast(amount, 0, "amount");
     if (this.maxReduction === 0 || amount === 0) return this;
-    const nextReduction = amount === undefined ? 0 : Math.max(0, this.maxReduction - amount);
-    return this.#with({ maxReduction: nextReduction });
+    return this.#with({ maxReduction: Math.max(0, this.maxReduction - amount) });
+  }
+
+  restoreFullMax(): HitPoints {
+    return this.maxReduction === 0 ? this : this.#with({ maxReduction: 0 });
   }
 
   clearTemporary(): HitPoints {
