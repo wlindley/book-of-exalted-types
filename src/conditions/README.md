@@ -67,7 +67,7 @@ Polymorphic, JSON-serializable condition durations.
 - `new TimeDuration(remainingSeconds: number)` / `TimeDuration.from(spec: TimeDurationSpec)`: Frozen time-based duration (`kind: "time"`, `remainingSeconds >= 1`), normalizing `TimeDurationSpec` (`{ rounds?, seconds?, minutes?, hours?, days? }`, 1 round = 6s, 1 min = 60s, 1 hr = 3600s, 1 day = 86400s).
 - `new TurnDuration(actorId: string, phase: TurnPhase, turnsRemaining?: number)`: Frozen turn-boundary duration (`kind: "until-turn"`, `TurnPhase = "start" | "end"`, `turnsRemaining` defaulting to `1`).
 - `new RestDuration(rest: RestExpiry)`: Frozen rest-expiry duration (`kind: "rest"`, `RestExpiry = "short" | "long" | "any"`).
-- `new ConcentrationDuration(casterId: string, options?: ConcentrationDurationOptions)`: Frozen concentration duration (`kind: "concentration"`, optional `effectId` and optional `remainingSeconds` / `duration` time cap ticked by `advanceTime`).
+- `new ConcentrationDuration(casterId: string, options?: ConcentrationDurationOptions)`: Frozen concentration duration (`kind: "concentration"`, optional `effectId` and optional `remainingSeconds` time cap ticked by `advanceTime`).
 - `ConditionDurationInput`: Accepts a `ConditionDuration` instance, a `SerializedConditionDuration` JSON object, or a `TimeDurationSpec` shorthand (such as `{ minutes: 1 }`).
 
 ### `Conditions`, `MAX_EXHAUSTION`, `ConditionSubject`, & `conditions()`

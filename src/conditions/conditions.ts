@@ -75,10 +75,7 @@ function freezeEntry(target: NonExhaustionCondition, options?: ConditionEntryOpt
     originId?: string;
   } = { condition: normalized, duration: normalizeDuration(options?.duration) };
   if (options?.source !== undefined) result.source = options.source;
-  if (options?.originId !== undefined) {
-    if (options.originId.trim().length === 0) throw new RangeError("originId must be a non-empty string");
-    result.originId = options.originId;
-  }
+  if (options?.originId !== undefined) result.originId = assertNonEmptyId(options.originId, "originId");
   return Object.freeze(result);
 }
 
