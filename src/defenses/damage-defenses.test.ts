@@ -84,6 +84,24 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     expect(res.next.current).toBe(28);
   });
 
+  it("applies Stage 1 multiplier per bucket before flat reductions and Stage 2 Resistance", async () => {
+    const defenses = damageDefenses()
+      .minus(DamageType.FIRE, 3)
+      .withResistance(DamageType.FIRE);
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(40), damageDefenses: defenses },
+      flatDamage(27, DamageType.FIRE),
+      { multiplier: 0.5 },
+    );
+    expect(res.defended.total).toBe(5);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("rejects invalid Stage 1 multiplier %s", async (bad) => {
+    await expect(
+      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(5, DamageType.FIRE), { multiplier: bad }),
+    ).rejects.toThrow(RangeError);
+  });
+
   it("deducts untyped DamageResult reductions across non-immune types in insertion order before Resistance", async () => {
     const defenses = damageDefenses().withImmunity(DamageType.POISON).withResistance(DamageType.FIRE);
     const pool = damage(dice().plus(10), DamageType.POISON).plus(dice().plus(15), DamageType.FIRE).minus(4).roll(sequenceRng([]));
