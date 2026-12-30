@@ -1,5 +1,7 @@
 import type { DamageResult } from "../damage/index.js";
-import { InterceptorRegistry, runObservers, runTransform } from "../internal/interceptors.js";
+import {
+  InterceptorRegistry, runObservers, runTransform, type ContextField, type OptionsArgs,
+} from "../internal/interceptors.js";
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { damageDefenses, type DamageDefenses } from "./damage-defenses.js";
 import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
@@ -25,14 +27,6 @@ export interface DefenseSubject {
   readonly hitPoints: HitPoints;
   readonly damageDefenses?: DamageDefenses;
 }
-
-type ContextField<TContext> = undefined extends TContext
-  ? { readonly context?: TContext }
-  : { readonly context: TContext };
-
-type OptionsArgs<TContext, TOptions> = undefined extends TContext
-  ? [options?: TOptions]
-  : [options: TOptions];
 
 export type ResolveDamageOptions<TContext = undefined> = ContextField<TContext> & {
   readonly multiplier?: number;

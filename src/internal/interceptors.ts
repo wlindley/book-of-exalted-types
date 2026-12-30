@@ -1,3 +1,7 @@
+export type MaybePromise<T> = T | Promise<T>;
+export type ContextField<TContext> = undefined extends TContext ? { readonly context?: TContext } : { readonly context: TContext };
+export type OptionsArgs<TContext, TOptions> = undefined extends TContext ? [options?: TOptions] : [options: TOptions];
+
 export interface PrioritizedInterceptor {
   readonly priority?: number;
 }
