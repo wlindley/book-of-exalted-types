@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dice } from "../dice/index.js";
-import { DamageType, damage } from "../damage/index.js";
-import { sequenceRng } from "../testing/sequence-rng.js";
+import { DamageType } from "../damage/index.js";
+import { flatDamage } from "../testing/damage-helpers.js";
 import {
   BeforeZeroHpEvent,
   DefenseResolver,
@@ -10,70 +9,118 @@ import {
   hitPoints,
 } from "./index.js";
 
-function hit(amount: number) {
-  return damage(dice().plus(amount), DamageType.SLASHING).roll(sequenceRng([]));
-}
-
 describe("DefenseResolver beforeZeroHp interceptor", () => {
-  it("supports leaveAt (Relentless Endurance / Death Ward) and knockOut decisions", async () => {
-    const resolver = new DefenseResolver<{ readonly orc?: boolean; readonly melee?: boolean }>();
-    resolver.register({
-      beforeZeroHp: async (event) => {
-        expect(event).toBeInstanceOf(BeforeZeroHpEvent);
-        if (event.context.orc && !event.massiveDamage) {
-          const decision = event.leaveAt(1, "Relentless Endurance");
-          expect(decision).toBeInstanceOf(ZeroHpDecision);
-          expect(decision.source).toBe("Relentless Endurance");
-          return decision;
-        }
-        if (event.context.melee) return event.knockOut("Nonlethal strike");
-      },
-    });
-
-    const orc = await resolver.resolveDamage({ hitPoints: hitPoints(12, { current: 5 }) }, hit(10), {
-      context: { orc: true },
-    });
-    expect(orc.next.current).toBe(1);
-    expect(orc.hitPointsLost).toBe(4);
-    expect(orc.overflow).toBe(0);
-    expect(orc.effect).toBe(HitPointDamageEffect.DAMAGED);
-
-    const knocked = await resolver.resolveDamage({ hitPoints: hitPoints(12, { current: 5 }) }, hit(20), {
-      context: { melee: true },
-    });
-    expect(knocked.next.current).toBe(1);
-    expect(knocked.overflow).toBe(0);
-    expect(knocked.effect).toBe(HitPointDamageEffect.KNOCKED_OUT);
-
-    const massiveOrc = await resolver.resolveDamage({ hitPoints: hitPoints(12, { current: 5 }) }, hit(20), {
-      context: { orc: true },
-    });
-    expect(massiveOrc.effect).toBe(HitPointDamageEffect.INSTANT_DEATH);
-  });
-
-  it("skips beforeZeroHp when damage is zeroed in beforeDamage or target is already at 0 HP", async () => {
+  it("applies leaveAt decision to prevent dropping to 0 HP", async () => {
     const resolver = new DefenseResolver();
-    let called = false;
-    await resolver.resolveDamage({ hitPoints: hitPoints(10) }, hit(15), {
+    const res = await resolver.resolveDamage({ hitPoints: hitPoints(12, { current: 5 }) }, flatDamage(10, DamageType.SLASHING), {
       interceptors: [
-        { beforeDamage: (e) => e.withAmount(0), beforeZeroHp: () => { called = true; } },
+        {
+          beforeZeroHp: async (event) => {
+            expect(event).toBeInstanceOf(BeforeZeroHpEvent);
+            const decision = event.leaveAt(1, "Relentless Endurance");
+            expect(decision).toBeInstanceOf(ZeroHpDecision);
+            expect(decision.source).toBe("Relentless Endurance");
+            return decision;
+          },
+        },
       ],
     });
-    await resolver.resolveDamage({ hitPoints: hitPoints(10, { current: 0 }) }, hit(5), {
+    expect(res.next.current).toBe(1);
+    expect(res.hitPointsLost).toBe(4);
+    expect(res.overflow).toBe(0);
+    expect(res.effect).toBe(HitPointDamageEffect.DAMAGED);
+  });
+
+  it("applies knockOut decision to leave target at 1 HP with KNOCKED_OUT effect", async () => {
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(12, { current: 5 }) },
+      flatDamage(20, DamageType.SLASHING),
+      { interceptors: [{ beforeZeroHp: (event) => event.knockOut("Nonlethal strike") }] },
+    );
+    expect(res.next.current).toBe(1);
+    expect(res.overflow).toBe(0);
+    expect(res.effect).toBe(HitPointDamageEffect.KNOCKED_OUT);
+  });
+
+  it("exposes massiveDamage and falls through to INSTANT_DEATH when interceptor declines", async () => {
+    let sawMassive = false;
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(12, { current: 5 }) },
+      flatDamage(20, DamageType.SLASHING),
+      {
+        interceptors: [
+          {
+            beforeZeroHp: (event) => {
+              sawMassive = event.massiveDamage;
+              return undefined;
+            },
+          },
+        ],
+      },
+    );
+    expect(sawMassive).toBe(true);
+    expect(res.effect).toBe(HitPointDamageEffect.INSTANT_DEATH);
+  });
+
+  it("short-circuits beforeZeroHp on the first returned ZeroHpDecision", async () => {
+    let secondCalled = false;
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(12, { current: 5 }) },
+      flatDamage(10, DamageType.SLASHING),
+      {
+        interceptors: [
+          { beforeZeroHp: (event) => event.leaveAt(2) },
+          { beforeZeroHp: () => { secondCalled = true; } },
+        ],
+      },
+    );
+    expect(secondCalled).toBe(false);
+    expect(res.next.current).toBe(2);
+  });
+
+  it("skips beforeZeroHp when damage is zeroed in beforeDamage", async () => {
+    let called = false;
+    await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
+      interceptors: [{ beforeDamage: (e) => e.withAmount(0), beforeZeroHp: () => { called = true; } }],
+    });
+    expect(called).toBe(false);
+  });
+
+  it("skips beforeZeroHp when target is already at 0 HP", async () => {
+    let called = false;
+    await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10, { current: 0 }) }, flatDamage(5, DamageType.SLASHING), {
       interceptors: [{ beforeZeroHp: () => { called = true; } }],
     });
     expect(called).toBe(false);
   });
 
-  it("validates leaveAt hitPoints range and ignores interceptors without beforeZeroHp", async () => {
-    const resolver = new DefenseResolver();
+  it("skips beforeZeroHp when knockOut option is true", async () => {
+    let called = false;
+    await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
+      knockOut: true,
+      interceptors: [{ beforeZeroHp: () => { called = true; } }],
+    });
+    expect(called).toBe(false);
+  });
+
+  it("ignores interceptors that do not define beforeZeroHp", async () => {
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
+      interceptors: [{ beforeDamage: (e) => e }, { beforeZeroHp: (e) => e.leaveAt(1) }],
+    });
+    expect(res.next.current).toBe(1);
+  });
+
+  it("rejects leaveAt(0) below minimum of 1 HP", async () => {
     await expect(
-      resolver.resolveDamage({ hitPoints: hitPoints(10) }, hit(15), {
-        interceptors: [{ beforeDamage: (e) => e }, { beforeZeroHp: (e) => e.leaveAt(0) }],
+      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
+        interceptors: [{ beforeZeroHp: (e) => e.leaveAt(0) }],
       }),
     ).rejects.toThrow(RangeError);
+  });
+
+  it("rejects leaveAt exceeding target max HP", async () => {
     await expect(
-      resolver.resolveDamage({ hitPoints: hitPoints(10) }, hit(15), {
+      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
         interceptors: [{ beforeZeroHp: (e) => e.leaveAt(11) }],
       }),
     ).rejects.toThrow(RangeError);
