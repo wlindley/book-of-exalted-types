@@ -4,17 +4,23 @@ import {
 } from "../internal/interceptors.js";
 import type { NonExhaustionCondition } from "./condition.js";
 import {
-  sameEntry, type ConditionEntry, type ConditionEntryOptions, type ConditionRemovalFilter,
-  type ConditionSubject, type Conditions,
+  Conditions, sameEntry, type ConditionEntry, type ConditionEntryOptions, type ConditionRemovalFilter,
+  type ConditionSubject,
 } from "./conditions.js";
-import { normalizeDuration, type ConditionDuration } from "./duration.js";
+import { normalizeDuration, type ConditionDuration, type RestType, type TimeDurationSpec, type TurnPhase } from "./duration.js";
 
 export interface ApplyConditionChange { readonly kind: "apply-condition"; readonly condition: NonExhaustionCondition; readonly options?: ConditionEntryOptions }
 export interface RemoveConditionChange { readonly kind: "remove-condition"; readonly condition: NonExhaustionCondition; readonly filter?: ConditionRemovalFilter }
 export interface IncreaseExhaustionChange { readonly kind: "increase-exhaustion"; readonly levels: number }
 export interface ReduceExhaustionChange { readonly kind: "reduce-exhaustion"; readonly levels: number }
+export interface AdvanceTimeChange { readonly kind: "advance-time"; readonly spec: TimeDurationSpec }
+export interface AdvanceTurnChange { readonly kind: "advance-turn"; readonly actorId: string; readonly phase: TurnPhase }
+export interface FinishRestChange { readonly kind: "finish-rest"; readonly rest: RestType }
+export interface EndConcentrationChange { readonly kind: "end-concentration"; readonly casterId: string; readonly effectId?: string }
 
-export type ConditionChange = ApplyConditionChange | RemoveConditionChange | IncreaseExhaustionChange | ReduceExhaustionChange;
+export type ConditionChange =
+  | ApplyConditionChange | RemoveConditionChange | IncreaseExhaustionChange | ReduceExhaustionChange
+  | AdvanceTimeChange | AdvanceTurnChange | FinishRestChange | EndConcentrationChange;
 export type ConditionChangeKind = ConditionChange["kind"];
 export type ConditionChangeOf<K extends ConditionChangeKind> = Extract<ConditionChange, { readonly kind: K }>;
 
@@ -33,6 +39,17 @@ function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
   return Object.freeze(result);
 }
 
+const TIME_UNITS: readonly (keyof Omit<TimeDurationSpec, "kind">)[] = ["seconds", "rounds", "minutes", "hours", "days"];
+
+function freezeTimeSpec(spec: TimeDurationSpec): TimeDurationSpec {
+  const result: Record<string, number> = {};
+  for (const unit of TIME_UNITS) {
+    const value = spec[unit];
+    if (value !== undefined) result[unit] = value + 0;
+  }
+  return Object.freeze(result) as TimeDurationSpec;
+}
+
 export function applyCondition(condition: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): ApplyConditionChange {
   const options = typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
   return Object.freeze(options !== undefined ? { kind: "apply-condition", condition, options: freezeOptions(options) } : { kind: "apply-condition", condition });
@@ -43,6 +60,12 @@ export function removeCondition(condition: NonExhaustionCondition, sourceOrFilte
 }
 export function increaseExhaustionBy(levels: number): IncreaseExhaustionChange { return Object.freeze({ kind: "increase-exhaustion", levels: levels + 0 }); }
 export function reduceExhaustionBy(levels: number): ReduceExhaustionChange { return Object.freeze({ kind: "reduce-exhaustion", levels: levels + 0 }); }
+export function advanceTime(spec: TimeDurationSpec): AdvanceTimeChange { return Object.freeze({ kind: "advance-time", spec: freezeTimeSpec(spec) }); }
+export function advanceTurn(actorId: string, phase: TurnPhase): AdvanceTurnChange { return Object.freeze({ kind: "advance-turn", actorId, phase }); }
+export function finishRest(rest: RestType): FinishRestChange { return Object.freeze({ kind: "finish-rest", rest }); }
+export function endConcentration(casterId: string, effectId?: string): EndConcentrationChange {
+  return Object.freeze(effectId !== undefined ? { kind: "end-concentration", casterId, effectId } : { kind: "end-concentration", casterId });
+}
 
 let createBeforeChangeEvent!: <TContext, TChange extends ConditionChange>(
   previous: Conditions, proposed: Conditions, change: TChange, prevented: boolean, context: TContext, preventedReason?: string,
@@ -60,6 +83,16 @@ export class BeforeConditionChangeEvent<TContext = undefined, TChange extends Co
   static { createBeforeChangeEvent = (p, n, c, pr, ctx, r) => new BeforeConditionChangeEvent(p, n, c, pr, ctx, r); }
   prevent(reason?: string): BeforeConditionChangeEvent<TContext, TChange> {
     return new BeforeConditionChangeEvent(this.previous, this.previous, this.change, true, this.context, reason ?? this.preventedReason);
+  }
+  retain(entry: ConditionEntry): BeforeConditionChangeEvent<TContext, TChange> {
+    if (!this.previous.entries.some((e) => sameEntry(e, entry))) return this;
+    if (this.proposed.entries.some((e) => sameEntry(e, entry))) return this;
+    const proposed = new Conditions({
+      entries: [...this.proposed.entries, entry],
+      immunities: this.proposed.immunities,
+      exhaustion: this.proposed.exhaustion,
+    });
+    return new BeforeConditionChangeEvent(this.previous, proposed, this.change, this.prevented, this.context, this.preventedReason);
   }
   withExhaustionLevel(level: number): BeforeConditionChangeEvent<TContext, TChange> {
     if (this.prevented) return this;
@@ -113,6 +146,10 @@ function applyChange(previous: Conditions, change: ConditionChange): Conditions 
     case "remove-condition": return previous.withoutCondition(change.condition, change.filter);
     case "increase-exhaustion": return previous.increaseExhaustionBy(change.levels);
     case "reduce-exhaustion": return previous.reduceExhaustionBy(change.levels);
+    case "advance-time": return previous.advanceTime(change.spec);
+    case "advance-turn": return previous.advanceTurn(change.actorId, change.phase);
+    case "finish-rest": return previous.finishRest(change.rest);
+    case "end-concentration": return previous.endConcentration(change.casterId, change.effectId);
   }
 }
 
