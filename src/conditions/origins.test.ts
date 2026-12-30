@@ -22,7 +22,7 @@ describe("Conditions.originsOf and ConditionSubject", () => {
     expect(state.originsOf(Condition.FRIGHTENED)).toEqual(["Dragon-1", "dragon-1"]);
   });
 
-  it("returns an empty array when the condition is suppressed by immunity", () => {
+  it("returns an empty origins list when the condition is suppressed by immunity", () => {
     const state = conditions()
       .withCondition(Condition.CHARMED, { originId: "vampire-1" })
       .withImmunity(Condition.CHARMED, "Calm Emotions");
