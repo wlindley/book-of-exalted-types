@@ -12,6 +12,7 @@ import {
   ALL_WEAPON_RANGE_KINDS,
   Armor,
   ArmorCategory,
+  EquipmentProficiencies,
   STANDARD_TOOLS,
   STANDARD_WEAPON_MASTERIES,
   Shield,
@@ -21,7 +22,9 @@ import {
   WeaponMastery,
   WeaponProperty,
   WeaponRangeKind,
+  applyToolProficiency,
   calculateArmorClass,
+  equipmentProficiencies,
   isStandardTool,
   isStandardWeaponMastery,
   tool,
@@ -35,15 +38,17 @@ import {
   type ArmorClassResult,
   type CustomTool,
   type CustomWeaponMastery,
+  type EquipmentProficienciesInit,
   type StandardTool,
   type StandardWeaponMastery,
   type TwoHandedMode,
   type WeaponInit,
   type WeaponRange,
+  type WeaponTarget,
 } from "book-of-exalted-types/equipment";
 ```
 
-(`Ability` and `AbilityScores` are imported from `book-of-exalted-types/abilities`; `DamagePool` is imported from `book-of-exalted-types/damage`.)
+(`Ability` and `AbilityScores` are imported from `book-of-exalted-types/abilities`; `DamagePool` is imported from `book-of-exalted-types/damage`; `AbilityCheck` is imported from `book-of-exalted-types/skills`.)
 
 ## Public Interface
 
@@ -59,7 +64,7 @@ import {
 - Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP).
 
 ### `calculateArmorClass(options: ArmorClassOptions): ArmorClassResult`
-Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `hasShieldTraining` (defaults to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDex?, requiresUnarmored?, allowsShield? }`, choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `{ base, shieldBonus, flatBonus, total, source }` result.
+Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `proficiencies` / `hasShieldTraining` (`hasShieldTraining` takes precedence over `proficiencies.shields`, defaulting to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDex?, requiresUnarmored?, allowsShield? }`, choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `{ base, shieldBonus, flatBonus, total, source }` result.
 
 ### `WeaponMastery`, `STANDARD_WEAPON_MASTERIES`, & `weaponMastery()`
 - Branded string union (`StandardWeaponMastery | CustomWeaponMastery`) with frozen SRD 5.2.1 constants: `CLEAVE`, `GRAZE`, `NICK`, `PUSH`, `SAP`, `SLOW`, `TOPPLE`, `VEX`.
@@ -77,6 +82,13 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - `tool(name: string): Tool`: Normalizes whitespace and casing; rejects empty strings.
 - `isStandardTool(value: Tool): value is StandardTool`: Type guard for SRD 5.2.1 standard tools.
 - `toolAbilityOf(value: Tool): Ability | undefined`: Returns the SRD 5.2.1 default `Ability` for standard tools (narrowed to `Ability` when passed a `StandardTool`), or `undefined` for custom tools.
+
+### `EquipmentProficiencies`, `equipmentProficiencies()`, & `applyToolProficiency()`
+- `WeaponTarget`: `Weapon | string` (matched by normalized `baseId`).
+- `equipmentProficiencies(init?: EquipmentProficienciesInit)` / `new EquipmentProficiencies(init?)`: Immutable, JSON-serializable builder tracking `armorCategories`, `shields`, `weaponCategories`, `weapons` (normalized `baseId`s), `weaponMasteries` (normalized `baseId`s), and `tools`.
+- Builder methods (accepting `T | readonly T[]`, returning the same frozen instance on no-op): `withArmorTraining`, `withShieldTraining(trained = true)`, `withWeaponCategory`, `withWeapon`, `withWeaponMastery`, `withTool`.
+- Query methods: `hasArmorTraining(target: Armor | ArmorCategory)`, `isProficientWithWeapon(target: WeaponTarget)` (checks `weaponCategories` + `weapons` for `Weapon`, or `weapons` for a `string` ID), `hasWeaponMastery(target: WeaponTarget)`, `hasToolProficiency(target: Tool)`.
+- `applyToolProficiency(check, targetTool, proficiencies)`: Calls `check.withToolProficiency(tool(targetTool))` (passing the normalized tool name as provenance `source`) when proficient to trigger SRD 5.2.1 Tool + Skill Synergy, or returns `check` unchanged.
 
 ## Usage Example
 

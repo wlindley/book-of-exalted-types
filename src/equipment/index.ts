@@ -41,3 +41,10 @@ export {
   type CustomTool,
   type StandardTool,
 } from "./tool.js";
+export {
+  EquipmentProficiencies,
+  applyToolProficiency,
+  equipmentProficiencies,
+  type EquipmentProficienciesInit,
+  type WeaponTarget,
+} from "./proficiencies.js";
