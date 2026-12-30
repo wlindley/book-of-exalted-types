@@ -16,3 +16,10 @@ export {
   type ConditionImmunityEntry,
   type ConditionsInit,
 } from "./conditions.js";
+export {
+  conditionD20Interceptor,
+  type ConditionAttackContext,
+  type ConditionD20Snapshot,
+  type ConditionInterceptorOptions,
+  type ConditionParticipant,
+} from "./d20-interceptor.js";
