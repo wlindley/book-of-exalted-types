@@ -85,6 +85,7 @@ describe("calculateArmorClass formulas and bonuses", () => {
 
   it("caps Dexterity modifier using formula maxDex", () => {
     const naturalArmor: ArmorClassFormula = {
+      label: "Natural Armor",
       base: 13,
       abilities: [Ability.DEX],
       maxDex: 2,
@@ -94,6 +95,13 @@ describe("calculateArmorClass formulas and bonuses", () => {
       formulas: [naturalArmor],
     });
     expect(result.base).toBe(15);
+  });
+
+  it("defaults unlabeled formula source to Custom Formula", () => {
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 14 }),
+      formulas: [{ base: 13, abilities: [Ability.DEX] }],
+    });
     expect(result.source).toBe("Custom Formula");
   });
 
