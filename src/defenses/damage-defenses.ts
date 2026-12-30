@@ -112,8 +112,9 @@ export class DamageDefenses {
   plus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
     assertSafeInteger(value, "value");
     const scopes = normalizeUniqueDefenseScopes(scope);
+    const tagOpts = normalizeTagOptions(options);
     if (scopes.length === 0 || value === 0) return this;
-    const entry = Object.freeze({ scopes: Object.freeze([...scopes]), value: value + 0, ...normalizeTagOptions(options) });
+    const entry = Object.freeze({ scopes: Object.freeze([...scopes]), value: value + 0, ...tagOpts });
     return this.#with({ adjustments: [...this.adjustments, entry] });
   }
 

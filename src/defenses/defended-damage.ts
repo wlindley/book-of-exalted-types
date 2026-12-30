@@ -98,10 +98,12 @@ function buildBuckets(damage: DamageResult, defenses: DamageDefenses): DamageBuc
     const resisted = !immune && matchesEntries(defenses.resistances, component);
     const vulnerable = !immune && matchesEntries(defenses.vulnerabilities, component);
     const adjustmentIndices = immune ? [] : matchingAdjustmentIndices(defenses.adjustments, component);
-    const key = `${component.type}|${immune ? 1 : 0}|${resisted ? 1 : 0}|${vulnerable ? 1 : 0}|${adjustmentIndices.join(",")}`;
+    const key = `${JSON.stringify(component.type)}|${immune ? 1 : 0}|${resisted ? 1 : 0}|${vulnerable ? 1 : 0}|${adjustmentIndices.join(",")}`;
     const existing = map.get(key);
     if (existing !== undefined) {
-      existing.raw += component.roll.total;
+      const nextRaw = existing.raw + component.roll.total;
+      assertSafeInteger(nextRaw, "raw damage");
+      existing.raw = nextRaw;
     } else {
       map.set(key, { type: component.type, immune, resisted, vulnerable, adjustmentIndices, raw: component.roll.total, adjusted: 0 });
     }
@@ -119,10 +121,15 @@ function applyPoolDelta(buckets: readonly DamageBucket[], delta: number): void {
   }
   let remaining = -delta;
   for (const bucket of buckets) {
-    if (remaining === 0) break;
+    if (remaining === 0) return;
     const deduction = Math.min(Math.max(0, bucket.adjusted), remaining);
     bucket.adjusted -= deduction;
     remaining -= deduction;
+  }
+  if (remaining > 0) {
+    const next = buckets[0]!.adjusted - remaining;
+    assertSafeInteger(next, "adjusted damage");
+    buckets[0]!.adjusted = next;
   }
 }
 
