@@ -147,10 +147,11 @@ describe("conditionD20Interceptor (ability checks, saves, and Exhaustion)", () =
   it("honors the priority option relative to other interceptors", async () => {
     const order: string[] = [];
     const resolver = new D20TestResolver<ConditionD20Snapshot>(sequenceRng([17, 4]));
+    resolver.register({ priority: 15, beforeRoll: (e) => { order.push(`high:${e.test.hasDisadvantage}`); } });
     resolver.register({ priority: 5, beforeRoll: (e) => { order.push(`low:${e.test.hasDisadvantage}`); } });
     resolver.register(conditionD20Interceptor({ priority: 10 }));
     const check = abilityCheckProfile().d20Test(skillCheck(Skill.ATHLETICS));
     await resolver.resolve(check.withContext({ test: check.context, actor: { conditions: conditions().withCondition(Condition.POISONED) } }));
-    expect(order).toEqual(["low:true"]);
+    expect(order).toEqual(["high:false", "low:true"]);
   });
 });
