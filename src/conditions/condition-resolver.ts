@@ -33,14 +33,16 @@ function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
   return Object.freeze(result);
 }
 
-export function applyCondition(condition: NonExhaustionCondition, options?: ConditionEntryOptions): ApplyConditionChange {
+export function applyCondition(condition: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): ApplyConditionChange {
+  const options = typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
   return Object.freeze(options !== undefined ? { kind: "apply-condition", condition, options: freezeOptions(options) } : { kind: "apply-condition", condition });
 }
-export function removeCondition(condition: NonExhaustionCondition, filter?: ConditionRemovalFilter): RemoveConditionChange {
+export function removeCondition(condition: NonExhaustionCondition, sourceOrFilter?: string | ConditionRemovalFilter): RemoveConditionChange {
+  const filter = typeof sourceOrFilter === "string" ? { source: sourceOrFilter } : sourceOrFilter;
   return Object.freeze(filter !== undefined ? { kind: "remove-condition", condition, filter: freezeFilter(filter) } : { kind: "remove-condition", condition });
 }
-export function increaseExhaustionBy(levels = 1): IncreaseExhaustionChange { return Object.freeze({ kind: "increase-exhaustion", levels: levels + 0 }); }
-export function reduceExhaustionBy(levels = 1): ReduceExhaustionChange { return Object.freeze({ kind: "reduce-exhaustion", levels: levels + 0 }); }
+export function increaseExhaustionBy(levels: number): IncreaseExhaustionChange { return Object.freeze({ kind: "increase-exhaustion", levels: levels + 0 }); }
+export function reduceExhaustionBy(levels: number): ReduceExhaustionChange { return Object.freeze({ kind: "reduce-exhaustion", levels: levels + 0 }); }
 
 let createBeforeChangeEvent!: <TContext, TChange extends ConditionChange>(
   previous: Conditions, proposed: Conditions, change: TChange, prevented: boolean, context: TContext, preventedReason?: string,
