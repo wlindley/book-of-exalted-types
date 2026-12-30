@@ -10,7 +10,9 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.POISONED, { duration: { rounds: 1 } })
       .withCondition(Condition.BLINDED, { duration: { minutes: 1 } });
     const transition = await new ConditionResolver().resolve({ conditions: start }, advanceTime({ rounds: 1 }));
-    expect([transition.next.has(Condition.POISONED), transition.next.has(Condition.BLINDED), transition.next.entries.length]).toEqual([false, true, 1]);
+    expect(transition.next.has(Condition.POISONED)).toBe(false);
+    expect(transition.next.has(Condition.BLINDED)).toBe(true);
+    expect(transition.next.entries).toHaveLength(1);
   });
 
   it("normalizes -0 in advanceTime command specs", () => {
@@ -22,7 +24,9 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.STUNNED, { duration: new TurnDuration("monk-1", "end") })
       .withCondition(Condition.PRONE, { duration: new TurnDuration("other-1", "end") });
     const transition = await new ConditionResolver().resolve({ conditions: start }, advanceTurn("monk-1", "end"));
-    expect([transition.next.has(Condition.STUNNED), transition.next.has(Condition.PRONE), transition.removed.length]).toEqual([false, true, 1]);
+    expect(transition.next.has(Condition.STUNNED)).toBe(false);
+    expect(transition.next.has(Condition.PRONE)).toBe(true);
+    expect(transition.removed).toHaveLength(1);
   });
 
   it("resolves finishRest for short rest without reducing Exhaustion or expiring long-only entries", async () => {
@@ -31,7 +35,9 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.DEAFENED, { duration: new RestDuration("long") })
       .withExhaustion(2);
     const transition = await new ConditionResolver().resolve({ conditions: start }, finishRest("short"));
-    expect([transition.next.has(Condition.BLINDED), transition.next.has(Condition.DEAFENED), transition.exhaustionDelta]).toEqual([false, true, 0]);
+    expect(transition.next.has(Condition.BLINDED)).toBe(false);
+    expect(transition.next.has(Condition.DEAFENED)).toBe(true);
+    expect(transition.exhaustionDelta).toBe(0);
   });
 
   it("resolves finishRest for long rest atomically expiring matching rest entries and reducing Exhaustion", async () => {
@@ -40,15 +46,22 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.DEAFENED, { duration: new RestDuration("short") })
       .withExhaustion(2);
     const transition = await new ConditionResolver().resolve({ conditions: start }, finishRest("long"));
-    expect([transition.next.has(Condition.BLINDED), transition.next.has(Condition.DEAFENED), transition.next.exhaustion, transition.exhaustionDelta]).toEqual([false, true, 1, -1]);
+    expect(transition.next.has(Condition.BLINDED)).toBe(false);
+    expect(transition.next.has(Condition.DEAFENED)).toBe(true);
+    expect(transition.next.exhaustion).toBe(1);
+    expect(transition.exhaustionDelta).toBe(-1);
   });
 
   it("resolves endConcentration for all effects of matching casterId while keeping other casters", async () => {
     const start = conditions()
-      .withCondition(Condition.FRIGHTENED, { duration: new ConcentrationDuration("wizard-1") })
+      .withCondition(Condition.FRIGHTENED, { duration: new ConcentrationDuration("wizard-1", { effectId: "fear" }) })
+      .withCondition(Condition.RESTRAINED, { duration: new ConcentrationDuration("wizard-1", { effectId: "web" }) })
       .withCondition(Condition.CHARMED, { duration: new ConcentrationDuration("bard-1") });
     const transition = await new ConditionResolver().resolve({ conditions: start }, endConcentration("wizard-1"));
-    expect([transition.next.has(Condition.FRIGHTENED), transition.next.has(Condition.CHARMED), transition.removed.length]).toEqual([false, true, 1]);
+    expect(transition.next.has(Condition.FRIGHTENED)).toBe(false);
+    expect(transition.next.has(Condition.RESTRAINED)).toBe(false);
+    expect(transition.next.has(Condition.CHARMED)).toBe(true);
+    expect(transition.removed).toHaveLength(2);
   });
 
   it("resolves endConcentration scoped to a specific effectId", async () => {
@@ -56,17 +69,21 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.FRIGHTENED, { duration: new ConcentrationDuration("wizard-1", { effectId: "fear" }) })
       .withCondition(Condition.BLINDED, { duration: new ConcentrationDuration("wizard-1", { effectId: "blind" }) });
     const transition = await new ConditionResolver().resolve({ conditions: start }, endConcentration("wizard-1", "fear"));
-    expect([transition.next.has(Condition.FRIGHTENED), transition.next.has(Condition.BLINDED)]).toEqual([false, true]);
+    expect(transition.next.has(Condition.FRIGHTENED)).toBe(false);
+    expect(transition.next.has(Condition.BLINDED)).toBe(true);
   });
 
   it("reports full entry diff when finite Prone expires while Unconscious stays active", async () => {
     const start = conditions()
       .withCondition(Condition.PRONE, { source: "Trip", duration: { rounds: 1 } })
-      .withCondition(Condition.UNCONSCIOUS, { source: "Sleep" });
+      .withCondition(Condition.UNCONSCIOUS, "Sleep");
     const transition = await new ConditionResolver().resolve({ conditions: start }, advanceTime({ rounds: 1 }));
     expect(transition.next.has(Condition.PRONE)).toBe(true);
-    expect([transition.removed.length, transition.removed[0]!.source]).toEqual([1, "Trip"]);
-    expect([transition.added.length, transition.added[0]!.condition, transition.added[0]!.duration.kind]).toEqual([1, Condition.PRONE, "indefinite"]);
+    expect(transition.removed).toHaveLength(1);
+    expect(transition.removed[0]!.source).toBe("Trip");
+    expect(transition.added).toHaveLength(1);
+    expect(transition.added[0]!.condition).toBe(Condition.PRONE);
+    expect(transition.added[0]!.duration.kind).toBe("indefinite");
   });
 
   it("allows scoped finish-rest interceptor to retain a cursed entry", async () => {
@@ -81,7 +98,8 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration("any") })
       .withCondition(Condition.DEAFENED, { source: "Spell", duration: new RestDuration("any") });
     const transition = await resolver.resolve({ conditions: start }, finishRest("long"));
-    expect([transition.next.has(Condition.BLINDED), transition.next.has(Condition.DEAFENED)]).toEqual([true, false]);
+    expect(transition.next.has(Condition.BLINDED)).toBe(true);
+    expect(transition.next.has(Condition.DEAFENED)).toBe(false);
   });
 
   it("composes retain across multiple interceptors", async () => {
@@ -92,35 +110,42 @@ describe("ConditionResolver expiry commands", () => {
       .withCondition(Condition.BLINDED, { duration: new RestDuration("long") })
       .withCondition(Condition.DEAFENED, { duration: new RestDuration("long") });
     const transition = await resolver.resolve({ conditions: start }, finishRest("long"));
-    expect([transition.next.has(Condition.BLINDED), transition.next.has(Condition.DEAFENED)]).toEqual([true, true]);
+    expect(transition.next.has(Condition.BLINDED)).toBe(true);
+    expect(transition.next.has(Condition.DEAFENED)).toBe(true);
   });
 
   it("returns the same frozen event when retain targets an entry absent from previous", async () => {
     const resolver = new ConditionResolver();
     const foreign: ConditionEntry = conditions().withCondition(Condition.PRONE).entries[0]!;
-    let result: readonly [boolean, boolean] = [false, false];
+    let sameRef = false;
+    let frozen = false;
     resolver.register("finish-rest", {
       beforeChange(event) {
         const next = event.retain(foreign);
-        result = [next === event, Object.isFrozen(next)];
+        sameRef = next === event;
+        frozen = Object.isFrozen(next);
       },
     });
     await resolver.resolve({ conditions: conditions() }, finishRest("long"));
-    expect(result).toEqual([true, true]);
+    expect(sameRef).toBe(true);
+    expect(frozen).toBe(true);
   });
 
   it("returns the same frozen event when retain targets an entry still present in proposed", async () => {
     const resolver = new ConditionResolver();
     const start = conditions().withCondition(Condition.PRONE);
-    let result: readonly [boolean, boolean] = [false, false];
+    let sameRef = false;
+    let frozen = false;
     resolver.register("finish-rest", {
       beforeChange(event) {
         const next = event.retain(event.previous.entries[0]!);
-        result = [next === event, Object.isFrozen(next)];
+        sameRef = next === event;
+        frozen = Object.isFrozen(next);
       },
     });
     await resolver.resolve({ conditions: start }, finishRest("long"));
-    expect(result).toEqual([true, true]);
+    expect(sameRef).toBe(true);
+    expect(frozen).toBe(true);
   });
 
   it("allows scoped finish-rest interceptor to adjust Exhaustion via withExhaustionLevel", async () => {
@@ -129,7 +154,8 @@ describe("ConditionResolver expiry commands", () => {
       beforeChange: (event) => (event.change.rest === "long" ? event.withExhaustionLevel(event.previous.exhaustion) : undefined),
     });
     const transition = await resolver.resolve({ conditions: conditions().withExhaustion(3) }, finishRest("long"));
-    expect([transition.next.exhaustion, transition.exhaustionDelta]).toEqual([3, 0]);
+    expect(transition.next.exhaustion).toBe(3);
+    expect(transition.exhaustionDelta).toBe(0);
   });
 
   it("invokes scoped expiry interceptor only for its registered expiry kind", async () => {
