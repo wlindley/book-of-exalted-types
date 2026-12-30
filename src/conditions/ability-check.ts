@@ -8,15 +8,15 @@ import {
   type RawAbilityCheck,
   type SkillCheck,
 } from "../skills/index.js";
+import type { ConditionSubject } from "./conditions.js";
 import {
   applyConditionsToD20Test,
   type AppliedD20Conditions,
-  type ConditionParticipant,
 } from "./d20-interceptor.js";
 
 export interface ConditionAbilityCheckSnapshot {
-  readonly actor?: ConditionParticipant;
-  readonly target?: ConditionParticipant;
+  readonly actor?: ConditionSubject;
+  readonly target?: ConditionSubject;
   readonly visibleOriginIds?: readonly string[];
 }
 

@@ -23,9 +23,9 @@ import {
   type ConditionEntryOptions,
   type ConditionEntry,
   type ConditionImmunityEntry,
+  type ConditionSubject,
   type ConditionsInit,
   type ConditionAttackContext,
-  type ConditionParticipant,
   type ConditionD20Snapshot,
   type ConditionInterceptorOptions,
   type ConditionAbilityCheckSnapshot,
@@ -44,10 +44,11 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 - `condition(name: string): Condition`: Trims, lowercases, and collapses internal whitespace to a single space in `name`. Throws `RangeError` if empty after trimming.
 - `isStandardCondition(value: Condition): value is StandardCondition`: Type guard checking whether `value` is one of the 15 SRD 5.2.1 conditions.
 
-### `Conditions`, `MAX_EXHAUSTION`, & `conditions()`
+### `Conditions`, `MAX_EXHAUSTION`, `ConditionSubject`, & `conditions()`
 Immutable, JSON-serializable condition, immunity, and Exhaustion state for a creature.
 
 - `MAX_EXHAUSTION`: `6` (lethal Exhaustion threshold in SRD 5.2.1).
+- `ConditionSubject`: Narrow structural interface `{ readonly conditions: Conditions; readonly id?: string }` implemented by higher-level entities (such as `Creature`).
 - `conditions()`: Returns the shared empty frozen `Conditions` instance.
 - `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`, `exhaustion` in `0..6`), deduplicating entries, validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
 - `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, source?, originId? }` entries.
@@ -62,6 +63,7 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.effectiveSpeed(baseSpeed: number): number`: Returns `0` if `isSpeedZero`, else `Math.max(0, baseSpeed - speedReduction)`.
 - `state.isImmuneTo(target: Condition): boolean`: Returns `true` for explicit immunities and dynamically for `Condition.POISONED` while `Condition.PETRIFIED` is active.
 - `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated` and `Exhaustion`) and not suppressed by immunity.
+- `state.originsOf(target: Condition): readonly string[]`: Returns frozen, deduplicated, case-sensitive `originId`s of active non-suppressed entries for `target` (returns `[]` when immune or for `Exhaustion`).
 - `state.withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Appends a condition entry (no-op returning the same frozen instance if immune or an identical entry already exists).
 - `state.withoutCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Removes entries matching `target` (and optional `source` / `originId` filters), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
 - `state.withImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Adds immunity to one or more conditions without stripping existing entries.
@@ -74,7 +76,6 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/d20-test`) applying SRD 5.2.1 condition rules to ability checks, saving throws, attack rolls, and Exhaustion.
 
 - `ConditionAttackContext`: `{ readonly kind: "attack-roll" }` structural context for attack rolls.
-- `ConditionParticipant`: `{ readonly conditions: Conditions; readonly id?: string }`.
 - `ConditionInterceptorOptions`: `{ readonly priority?: number }`.
 - `conditionD20Interceptor(options?)` / `conditionD20Interceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionD20Snapshot` (`{ test, actor?, target?, within5Ft?, actorCanSeeTarget?, targetCanSeeActor?, visibleOriginIds? }`, where `test` is `AbilityCheckContext` from `book-of-exalted-types/skills`, `SavingThrowContext` from `book-of-exalted-types/saving-throws`, or `ConditionAttackContext`).
 - Applies Exhaustion (`-2 * level` to all D20 Tests including Death Saves), `Blinded`/`Deafened` sight/hearing auto-fail (guarded by `event.canShortCircuit`), `Poisoned`/`Frightened` (`visibleOriginIds` matched against `originId`) check Disadvantage, `Incapacitated`/`Invisible` Initiative Disadvantage/Advantage, `Charmed` charmer social check Advantage, `Paralyzed`/`Petrified`/`Stunned`/`Unconscious` STR/DEX save auto-fail (never Death Saves), and `Restrained` DEX save Disadvantage.
@@ -83,7 +84,7 @@ Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/
 ### `abilityCheckWithConditions()` & `passiveScoreWithConditions()`
 Condition-aware ability check selection and passive score computation composing on top of `AbilityCheckSubject`, `AbilityCheck`, `AnySkillCheck`, and `AbilityCheckContext` (from `book-of-exalted-types/skills`) and returning `D20Test` (from `book-of-exalted-types/d20-test`).
 
-- `ConditionAbilityCheckSnapshot`: `{ readonly actor?: ConditionParticipant; readonly target?: ConditionParticipant; readonly visibleOriginIds?: readonly string[] }`.
+- `ConditionAbilityCheckSnapshot`: `{ readonly actor?: ConditionSubject; readonly target?: ConditionSubject; readonly visibleOriginIds?: readonly string[] }`.
 - `abilityCheckWithConditions(subject, check, snapshot)`: Applies runtime conditions (`Exhaustion`, Adv/Disadv, and `forcedOutcome` on auto-fail), and for `AnySkillCheck` skips auto-failed candidates in favor of viable candidates ranked by post-condition expected value.
 - `passiveScoreWithConditions(subject, check, snapshot): number | undefined`: Computes passive score after applying conditions (`±5` for net Adv/Disadv, `-2 * level` for Exhaustion, respecting d20 floors), returning `undefined` when all candidates auto-fail (`Blinded` sight / `Deafened` hearing).
 
