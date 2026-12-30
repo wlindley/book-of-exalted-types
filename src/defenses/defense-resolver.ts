@@ -82,8 +82,7 @@ async function runBeforeZeroHp<TContext>(
 ): Promise<ZeroHpDecision | undefined> {
   const event = createBeforeZeroHpEvent(previous, amount, overflow, overflow >= previous.max, zeroHpRule, context);
   for (const interceptor of interceptors) {
-    if (interceptor.beforeZeroHp === undefined) continue;
-    const decision = await interceptor.beforeZeroHp(event);
+    const decision = await interceptor.beforeZeroHp?.(event);
     if (decision instanceof ZeroHpDecision) return decision;
   }
   return undefined;
