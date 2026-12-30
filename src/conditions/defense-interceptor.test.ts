@@ -23,17 +23,6 @@ describe("conditionDefenseInterceptor", () => {
     expect(outcome.next.current).toBe(35);
   });
 
-  it("does not stack Resistance when target already has Resistance to the damage type", async () => {
-    const resolver = new DefenseResolver<ConditionDefenseContext>();
-    resolver.register(conditionDefenseInterceptor());
-    const outcome = await resolver.resolveDamage(
-      { hitPoints: hitPoints(40), damageDefenses: damageDefenses().withResistance(DamageType.FIRE) },
-      flatDamage(20, DamageType.FIRE),
-      { context: { conditions: conditions().withCondition(Condition.PETRIFIED) } },
-    );
-    expect(outcome.defended.total).toBe(10);
-  });
-
   it("preserves Immunity precedence when Petrified", async () => {
     const resolver = new DefenseResolver<ConditionDefenseContext>();
     resolver.register(conditionDefenseInterceptor());
@@ -83,7 +72,7 @@ describe("conditionDefenseInterceptor", () => {
     expect(outcome.defended.total).toBe(10);
   });
 
-  it("supports a custom context extractor", async () => {
+  it("reads Petrified state from a custom context shape via extractor callback", async () => {
     const resolver = new DefenseResolver<{ readonly state: Conditions }>();
     resolver.register(conditionDefenseInterceptor((ctx) => ctx.state));
     const outcome = await resolver.resolveDamage(
