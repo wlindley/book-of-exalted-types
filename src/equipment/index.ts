@@ -12,3 +12,23 @@ export {
   type ArmorClassOptions,
   type ArmorClassResult,
 } from "./armor-class.js";
+export {
+  STANDARD_WEAPON_MASTERIES,
+  WeaponMastery,
+  isStandardWeaponMastery,
+  weaponMastery,
+  type CustomWeaponMastery,
+  type StandardWeaponMastery,
+} from "./weapon-mastery.js";
+export {
+  ALL_WEAPON_CATEGORIES,
+  ALL_WEAPON_PROPERTIES,
+  ALL_WEAPON_RANGE_KINDS,
+  Weapon,
+  WeaponCategory,
+  WeaponProperty,
+  WeaponRangeKind,
+  type TwoHandedMode,
+  type WeaponInit,
+  type WeaponRange,
+} from "./weapon.js";
