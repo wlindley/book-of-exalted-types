@@ -86,7 +86,7 @@ function freezeImmunity(entry: ConditionImmunityEntry): ConditionImmunityEntry {
   );
 }
 
-function sameEntry(a: ConditionEntry, b: ConditionEntry): boolean {
+export function sameEntry(a: ConditionEntry, b: ConditionEntry): boolean {
   return (
     a.condition === b.condition &&
     a.source === b.source &&

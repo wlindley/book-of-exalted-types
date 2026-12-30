@@ -23,6 +23,14 @@ import {
   abilityCheckWithConditions,
   passiveScoreWithConditions,
   conditionDefenseInterceptor,
+  BeforeConditionChangeEvent,
+  ConditionResolvedEvent,
+  ConditionResolver,
+  ConditionTransition,
+  applyCondition,
+  removeCondition,
+  increaseExhaustionBy,
+  reduceExhaustionBy,
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
@@ -46,6 +54,15 @@ import {
   type ConditionInterceptorOptions,
   type ConditionAbilityCheckSnapshot,
   type ConditionDefenseContext,
+  type ApplyConditionChange,
+  type RemoveConditionChange,
+  type IncreaseExhaustionChange,
+  type ReduceExhaustionChange,
+  type ConditionChange,
+  type ConditionChangeKind,
+  type ConditionChangeOf,
+  type ConditionInterceptor,
+  type ResolveConditionOptions,
 } from "book-of-exalted-types/conditions";
 ```
 
@@ -122,6 +139,14 @@ Condition-aware ability check selection and passive score computation composing 
 Factory returning a `DefenseInterceptor<TContext>` (from `book-of-exalted-types/defenses`) applying `Petrified`'s Resistance to all damage (`ALL_DAMAGE` from `book-of-exalted-types/defenses`).
 
 - `conditionDefenseInterceptor(options?)` / `conditionDefenseInterceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionDefenseContext` (`{ readonly conditions?: Conditions }`). Adds `ALL_DAMAGE` Resistance in `beforeDefenses` when `Condition.PETRIFIED` is active.
+
+### `ConditionResolver<TContext>`, Commands, & Lifecycle Events
+Async priority-ordered resolution pipeline for condition state changes returning frozen `{ previous, next, ... }` transition records.
+
+- **Commands**: `applyCondition(condition, options?)`, `removeCondition(condition, filter?)`, `increaseExhaustionBy(levels?)`, and `reduceExhaustionBy(levels?)` produce serializable `ConditionChange` objects (`ConditionChangeKind`, `ConditionChangeOf<K>`).
+- `new ConditionResolver<TContext>()`: Creates a resolver instance.
+- `resolver.register(interceptor)` / `resolver.register(kind, interceptor)`: Registers a catch-all or change-kind-scoped `ConditionInterceptor<TContext>` (`{ priority?, beforeChange?, resolved? }`), returning an idempotent unsubscribe callback.
+- `await resolver.resolve(subject, change, options?)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `withExhaustionLevel(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent`) observers.
 
 ## Examples
 
