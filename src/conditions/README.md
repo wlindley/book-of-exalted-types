@@ -16,6 +16,7 @@ import {
   conditionD20Interceptor,
   abilityCheckWithConditions,
   passiveScoreWithConditions,
+  conditionDefenseInterceptor,
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
@@ -28,6 +29,7 @@ import {
   type ConditionD20Snapshot,
   type ConditionInterceptorOptions,
   type ConditionAbilityCheckSnapshot,
+  type ConditionDefenseContext,
 } from "book-of-exalted-types/conditions";
 ```
 
@@ -80,6 +82,11 @@ Condition-aware ability check selection and passive score computation composing 
 
 - `abilityCheckWithConditions(subject, check, snapshot: ConditionAbilityCheckSnapshot): D20Test<AbilityCheckContext>`: Applies runtime conditions (`Exhaustion`, Adv/Disadv, and `forcedOutcome` on auto-fail), and for `AnySkillCheck` skips auto-failed candidates in favor of viable candidates ranked by post-condition expected value.
 - `passiveScoreWithConditions(subject, check, snapshot: ConditionAbilityCheckSnapshot): number | undefined`: Computes passive score after applying conditions (`±5` for net Adv/Disadv, `-2 * level` for Exhaustion, respecting d20 floors), returning `undefined` when all candidates auto-fail (`Blinded` sight / `Deafened` hearing).
+
+### `conditionDefenseInterceptor()`
+Factory returning a `DefenseInterceptor<TContext>` (from `book-of-exalted-types/defenses`) applying `Petrified`'s Resistance to all damage.
+
+- `conditionDefenseInterceptor(options?)` / `conditionDefenseInterceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionDefenseContext` (`{ readonly conditions?: Conditions }`). Adds `ALL_DAMAGE` Resistance in `beforeDefenses` when `Condition.PETRIFIED` is active.
 
 ## Examples
 
