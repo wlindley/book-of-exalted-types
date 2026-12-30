@@ -147,7 +147,7 @@ export class RestDuration extends ConditionDurationBase {
 
 export interface ConcentrationDurationOptions {
   readonly effectId?: string;
-  readonly remainingSeconds?: number;
+  readonly duration?: TimeDurationSpec | number;
 }
 
 export class ConcentrationDuration extends ConditionDurationBase {
@@ -160,9 +160,11 @@ export class ConcentrationDuration extends ConditionDurationBase {
     super();
     this.casterId = assertNonEmptyId(casterId, "casterId");
     if (options?.effectId !== undefined) this.effectId = assertNonEmptyId(options.effectId, "effectId");
-    if (options?.remainingSeconds !== undefined) {
-      assertSafeIntegerAtLeast(options.remainingSeconds, 1, "remainingSeconds");
-      this.remainingSeconds = options.remainingSeconds + 0;
+    if (options?.duration !== undefined) {
+      this.remainingSeconds =
+        typeof options.duration === "number"
+          ? (assertSafeIntegerAtLeast(options.duration, 1, "duration"), options.duration + 0)
+          : resolveTimeSeconds(options.duration, 1);
     }
     Object.freeze(this);
   }
@@ -173,8 +175,8 @@ export class ConcentrationDuration extends ConditionDurationBase {
     if (seconds >= this.remainingSeconds) return undefined;
     const opts: ConcentrationDurationOptions =
       this.effectId !== undefined
-        ? { effectId: this.effectId, remainingSeconds: this.remainingSeconds - seconds }
-        : { remainingSeconds: this.remainingSeconds - seconds };
+        ? { effectId: this.effectId, duration: this.remainingSeconds - seconds }
+        : { duration: this.remainingSeconds - seconds };
     return new ConcentrationDuration(this.casterId, opts);
   }
 
@@ -210,9 +212,9 @@ export function normalizeDuration(input?: ConditionDurationInput): ConditionDura
       case "until-turn": return new TurnDuration(input.actorId, input.phase, input.turnsRemaining);
       case "rest": return new RestDuration(input.rest);
       case "concentration": {
-        const opts: { effectId?: string; remainingSeconds?: number } = {};
+        const opts: { effectId?: string; duration?: number } = {};
         if (input.effectId !== undefined) opts.effectId = input.effectId;
-        if (input.remainingSeconds !== undefined) opts.remainingSeconds = input.remainingSeconds;
+        if (input.remainingSeconds !== undefined) opts.duration = input.remainingSeconds;
         return new ConcentrationDuration(input.casterId, opts);
       }
     }
