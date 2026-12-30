@@ -7,7 +7,7 @@ import {
   sameEntry, type ConditionEntry, type ConditionEntryOptions, type ConditionRemovalFilter,
   type ConditionSubject, type Conditions,
 } from "./conditions.js";
-import { normalizeDuration } from "./duration.js";
+import { normalizeDuration, type ConditionDuration } from "./duration.js";
 
 export interface ApplyConditionChange { readonly kind: "apply-condition"; readonly condition: NonExhaustionCondition; readonly options?: ConditionEntryOptions }
 export interface RemoveConditionChange { readonly kind: "remove-condition"; readonly condition: NonExhaustionCondition; readonly filter?: ConditionRemovalFilter }
@@ -26,7 +26,7 @@ function freezeFilter(filter: ConditionRemovalFilter): ConditionRemovalFilter {
 }
 
 function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
-  const result: { source?: string; originId?: string; duration?: ConditionEntryOptions["duration"] } = {};
+  const result: { source?: string; originId?: string; duration?: ConditionDuration } = {};
   if (options.source !== undefined) result.source = options.source;
   if (options.originId !== undefined) result.originId = options.originId;
   if (options.duration !== undefined) result.duration = normalizeDuration(options.duration);
