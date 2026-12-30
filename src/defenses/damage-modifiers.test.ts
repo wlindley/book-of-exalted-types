@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dice } from "../dice/index.js";
-import { DamageTag, DamageType, damage } from "../damage/index.js";
+import { DamageTag, DamageType, damage, damageTag } from "../damage/index.js";
+import { flatDamage } from "../testing/damage-helpers.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   ALL_DAMAGE,
@@ -11,14 +12,14 @@ import {
 } from "./index.js";
 
 describe("DamageDefenses tag-scoping and flat adjustments", () => {
-  it("applies SRD 5.2.1 order: aura -5, Resistance to all, Vulnerability to Fire (28 -> 22)", async () => {
+  it("applies Stage 1 flat minus before Stage 2 Resistance and Stage 3 Vulnerability", async () => {
     const defenses = damageDefenses()
       .minus(ALL_DAMAGE, 5, { source: "Protective Aura" })
       .withResistance(ALL_DAMAGE)
       .withVulnerability(DamageType.FIRE);
     const res = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(50), damageDefenses: defenses },
-      damage(dice().plus(28), DamageType.FIRE).roll(sequenceRng([])),
+      flatDamage(28, DamageType.FIRE),
     );
     expect(res.defended.total).toBe(22);
     expect(res.next.current).toBe(28);
@@ -37,7 +38,19 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     expect(res.defended.total).toBe(6);
   });
 
-  it("sums same-type components with matching defenses before halving (weapon + sneak attack)", async () => {
+  it("keeps same-type components separate when tag-scoped Resistance matches only one component", async () => {
+    const resistance = damageDefenses().withResistance(DamageType.SLASHING, {
+      requireTags: [DamageTag.WEAPON],
+      excludeTags: [DamageTag.SILVERED],
+    });
+    const mixed = damage(dice().plus(7), DamageType.SLASHING, { tags: [DamageTag.WEAPON] })
+      .plus(dice().plus(5), DamageType.SLASHING, { tags: [DamageTag.WEAPON, DamageTag.SILVERED] })
+      .roll(sequenceRng([]));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(40), damageDefenses: resistance }, mixed);
+    expect(res.defended.totalOf(DamageType.SLASHING)).toBe(8);
+  });
+
+  it("sums same-type components with identical matching defenses before halving", async () => {
     const resistant = damageDefenses().withResistance(DamageType.SLASHING);
     const attack = damage(dice().plus(7), DamageType.SLASHING, { tags: [DamageTag.WEAPON] })
       .plus(dice().plus(5), DamageType.SLASHING, { tags: [DamageTag.SNEAK_ATTACK] })
@@ -46,7 +59,7 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     expect(res.defended.total).toBe(6);
   });
 
-  it("caps multi-scope flat minus as a single pool across matching non-immune buckets (Heavy Armor Master)", async () => {
+  it("caps multi-scope flat minus as a single pool across matching non-immune buckets", async () => {
     const ham = damageDefenses().minus(
       [DamageType.BLUDGEONING, DamageType.PIERCING, DamageType.SLASHING],
       3,
@@ -60,28 +73,82 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     expect(res.defended.totalOf(DamageType.PIERCING)).toBe(3);
   });
 
-  it("supports signed plus/minus adjustments, omits zero/empty entries, and rejects tag overlap", async () => {
-    const base = damageDefenses().plus(DamageType.FIRE, 3).minus(DamageType.FIRE, -2);
-    expect(base.plus(DamageType.FIRE, 0)).toBe(base);
-    expect(base.minus(DamageType.FIRE, 0)).toBe(base);
-    expect(base.plus([], 3)).toBe(base);
-    expect(new DamageDefenses({ adjustments: [{ scopes: [DamageType.FIRE], value: 0 }, { scopes: [], value: 5 }] }).adjustments).toEqual([]);
-    expect(() => damageDefenses().withResistance(DamageType.FIRE, { requireTags: ["magical"], excludeTags: ["magical"] })).toThrow(RangeError);
+  it("defers Stage 1 clamping until all flat adjustments finish on single-bucket damage", async () => {
+    const defenses = damageDefenses().minus(DamageType.FIRE, 2).plus(DamageType.FIRE, 5);
     const res = await new DefenseResolver().resolveDamage(
-      { hitPoints: hitPoints(30), damageDefenses: base },
-      damage(dice().plus(10), DamageType.FIRE).roll(sequenceRng([])),
+      { hitPoints: hitPoints(20), damageDefenses: defenses },
+      flatDamage(1, DamageType.FIRE),
+    );
+    expect(res.defended.total).toBe(4);
+  });
+
+  it("defers Stage 1 clamping until all flat adjustments finish on multi-bucket damage", async () => {
+    const defenses = damageDefenses().minus(ALL_DAMAGE, 2).plus(ALL_DAMAGE, 5);
+    const mixed = damage(dice().plus(1), DamageType.FIRE).plus(dice().plus(0), DamageType.COLD).roll(sequenceRng([]));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(20), damageDefenses: defenses }, mixed);
+    expect(res.defended.total).toBe(4);
+  });
+
+  it("supports signed plus and minus adjustments", async () => {
+    const defenses = damageDefenses().plus(DamageType.FIRE, 3).minus(DamageType.FIRE, -2);
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(30), damageDefenses: defenses },
+      flatDamage(10, DamageType.FIRE),
     );
     expect(res.defended.total).toBe(15);
   });
 
-  it("skips defenses when required tags are absent and stops deducting once a reduction pool is exhausted", async () => {
-    const defenses = damageDefenses()
-      .withResistance(DamageType.SLASHING, { requireTags: [DamageTag.WEAPON] })
-      .minus(ALL_DAMAGE, 3);
-    const hit = damage(dice().plus(5), DamageType.SLASHING, { tags: [DamageTag.SPELL] })
-      .plus(dice().plus(4), DamageType.FIRE)
-      .roll(sequenceRng([]));
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(30), damageDefenses: defenses }, hit);
+  it("treats zero value or empty scopes in plus/minus as no-ops returning the same frozen instance", () => {
+    const base = damageDefenses().plus(DamageType.FIRE, 3);
+    expect(base.plus(DamageType.FIRE, 0)).toBe(base);
+    expect(base.minus(DamageType.FIRE, 0)).toBe(base);
+    expect(base.plus([], 3)).toBe(base);
+  });
+
+  it("omits zero-value and empty-scope adjustment entries in constructor", () => {
+    const defenses = new DamageDefenses({
+      adjustments: [{ scopes: [DamageType.FIRE], value: 0 }, { scopes: [], value: 5 }],
+    });
+    expect(defenses.adjustments).toEqual([]);
+  });
+
+  it("deduplicates, normalizes, and omits empty requireTags and excludeTags arrays", () => {
+    const defenses = damageDefenses().withResistance(DamageType.FIRE, {
+      requireTags: [damageTag("  Magical "), DamageTag.MAGICAL],
+      excludeTags: [],
+    });
+    expect(defenses.resistances[0]).toEqual({ scope: DamageType.FIRE, requireTags: [DamageTag.MAGICAL] });
+  });
+
+  it("rejects overlapping requireTags and excludeTags on defenses", () => {
+    expect(() =>
+      damageDefenses().withResistance(DamageType.FIRE, { requireTags: [DamageTag.MAGICAL], excludeTags: [DamageTag.MAGICAL] }),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects overlapping tags in plus even when value is 0", () => {
+    expect(() =>
+      damageDefenses().plus(DamageType.FIRE, 0, { requireTags: [DamageTag.MAGICAL], excludeTags: [DamageTag.MAGICAL] }),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects overlapping tags in plus even when scopes are empty", () => {
+    expect(() =>
+      damageDefenses().plus([], 3, { requireTags: [DamageTag.MAGICAL], excludeTags: [DamageTag.MAGICAL] }),
+    ).toThrow(RangeError);
+  });
+
+  it("skips a defense when its required tags are absent", async () => {
+    const defenses = damageDefenses().withResistance(DamageType.SLASHING, { requireTags: [DamageTag.WEAPON] });
+    const spellHit = damage(dice().plus(8), DamageType.SLASHING, { tags: [DamageTag.SPELL] }).roll(sequenceRng([]));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(30), damageDefenses: defenses }, spellHit);
+    expect(res.defended.totalOf(DamageType.SLASHING)).toBe(8);
+  });
+
+  it("stops deducting across remaining buckets once a reduction pool is exhausted", async () => {
+    const defenses = damageDefenses().minus(ALL_DAMAGE, 3);
+    const mixed = damage(dice().plus(5), DamageType.SLASHING).plus(dice().plus(4), DamageType.FIRE).roll(sequenceRng([]));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(30), damageDefenses: defenses }, mixed);
     expect(res.defended.totalOf(DamageType.SLASHING)).toBe(2);
     expect(res.defended.totalOf(DamageType.FIRE)).toBe(4);
   });
