@@ -78,13 +78,15 @@ export class Conditions {
     return Object.freeze([...seen]);
   }
 
-  withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions {
+  withCondition(target: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): Conditions {
+    const options = typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
     const entry = freezeEntry(target, options);
     if (this.entries.some((existing) => sameEntry(existing, entry))) return this;
     return new Conditions({ entries: [...this.entries, entry] });
   }
 
-  withoutCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions {
+  withoutCondition(target: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): Conditions {
+    const options = typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
     const normalized = normalizeNonExhaustion(target);
     const next = this.entries.filter((entry) => !matchesFilter(entry, normalized, options));
     if (next.length === this.entries.length) return this;
