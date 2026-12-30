@@ -8,12 +8,23 @@ export {
   type StandardCondition,
 } from "./condition.js";
 export {
+  INDEFINITE_DURATION,
+  IndefiniteDuration,
+  TimeDuration,
+  type ConditionDuration,
+  type ConditionDurationInput,
+  type SerializedConditionDuration,
+  type TimeDurationSpec,
+} from "./duration.js";
+export {
   Conditions,
   MAX_EXHAUSTION,
   conditions,
   type ConditionEntry,
+  type ConditionEntryInit,
   type ConditionEntryOptions,
   type ConditionImmunityEntry,
+  type ConditionRemovalFilter,
   type ConditionSubject,
   type ConditionsInit,
 } from "./conditions.js";

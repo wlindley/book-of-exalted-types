@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+<<<<<<< HEAD
 import { Condition, Conditions, condition, conditions, isStandardCondition, type CustomCondition } from "./index.js";
+=======
+import { Condition, Conditions, INDEFINITE_DURATION, condition, conditions } from "./index.js";
+>>>>>>> e02ba1a (feat(conditions): add polymorphic IndefiniteDuration, TimeDuration, and advanceTime)
 
 describe("Conditions", () => {
   it("returns a shared empty frozen instance from conditions()", () => {
@@ -13,7 +17,9 @@ describe("Conditions", () => {
   it("applies a condition with source and originId", () => {
     const state = conditions().withCondition(Condition.FRIGHTENED, { source: "Frightful Presence", originId: "Dragon-1" });
     expect(state.has(Condition.FRIGHTENED)).toBe(true);
-    expect(state.entries).toEqual([{ condition: Condition.FRIGHTENED, source: "Frightful Presence", originId: "Dragon-1" }]);
+    expect(state.entries).toEqual([
+      { condition: Condition.FRIGHTENED, duration: INDEFINITE_DURATION, source: "Frightful Presence", originId: "Dragon-1" },
+    ]);
   });
 
   it("accepts a source string shorthand on withCondition and withoutCondition", () => {
@@ -31,7 +37,7 @@ describe("Conditions", () => {
       .withCondition(Condition.FRIGHTENED, { originId: "dragon-1" });
     expect(state.entries).toHaveLength(2);
     expect(state.withoutCondition(Condition.FRIGHTENED, { originId: "Dragon-1" }).entries).toEqual([
-      { condition: Condition.FRIGHTENED, originId: "dragon-1" },
+      { condition: Condition.FRIGHTENED, duration: INDEFINITE_DURATION, originId: "dragon-1" },
     ]);
   });
 
@@ -66,7 +72,7 @@ describe("Conditions", () => {
       .withCondition(Condition.RESTRAINED, { source: "Web" })
       .withCondition(Condition.RESTRAINED, { source: "Entangle" });
     expect(state.withoutCondition(Condition.RESTRAINED, { source: "Web" }).entries).toEqual([
-      { condition: Condition.RESTRAINED, source: "Entangle" },
+      { condition: Condition.RESTRAINED, duration: INDEFINITE_DURATION, source: "Entangle" },
     ]);
   });
 

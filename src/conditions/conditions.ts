@@ -1,15 +1,32 @@
 import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { Condition, condition, type NonExhaustionCondition } from "./condition.js";
+import {
+  INDEFINITE_DURATION,
+  normalizeDuration,
+  resolveTimeSeconds,
+  type ConditionDuration,
+  type ConditionDurationInput,
+  type TimeDurationSpec,
+} from "./duration.js";
 
 export const MAX_EXHAUSTION = 6;
 
-export interface ConditionEntryOptions {
+export interface ConditionRemovalFilter {
   readonly source?: string;
   readonly originId?: string;
 }
 
-export interface ConditionEntry extends ConditionEntryOptions {
+export interface ConditionEntryOptions extends ConditionRemovalFilter {
+  readonly duration?: ConditionDurationInput;
+}
+
+export interface ConditionEntryInit extends ConditionEntryOptions {
   readonly condition: NonExhaustionCondition;
+}
+
+export interface ConditionEntry extends ConditionRemovalFilter {
+  readonly condition: NonExhaustionCondition;
+  readonly duration: ConditionDuration;
 }
 
 export interface ConditionImmunityEntry {
@@ -18,7 +35,7 @@ export interface ConditionImmunityEntry {
 }
 
 export interface ConditionsInit {
-  readonly entries?: readonly ConditionEntry[];
+  readonly entries?: readonly ConditionEntryInit[];
   readonly immunities?: readonly ConditionImmunityEntry[];
   readonly exhaustion?: number;
 }
@@ -48,7 +65,12 @@ function normalizeNonExhaustion(value: NonExhaustionCondition): NonExhaustionCon
 
 function freezeEntry(target: NonExhaustionCondition, options?: ConditionEntryOptions): ConditionEntry {
   const normalized = normalizeNonExhaustion(target);
-  const result: { condition: NonExhaustionCondition; source?: string; originId?: string } = { condition: normalized };
+  const result: {
+    condition: NonExhaustionCondition;
+    duration: ConditionDuration;
+    source?: string;
+    originId?: string;
+  } = { condition: normalized, duration: normalizeDuration(options?.duration) };
   if (options?.source !== undefined) result.source = options.source;
   if (options?.originId !== undefined) {
     if (options.originId.trim().length === 0) throw new RangeError("originId must be a non-empty string");
@@ -65,7 +87,12 @@ function freezeImmunity(entry: ConditionImmunityEntry): ConditionImmunityEntry {
 }
 
 function sameEntry(a: ConditionEntry, b: ConditionEntry): boolean {
-  return a.condition === b.condition && a.source === b.source && a.originId === b.originId;
+  return (
+    a.condition === b.condition &&
+    a.source === b.source &&
+    a.originId === b.originId &&
+    a.duration.equals(b.duration)
+  );
 }
 
 function sameImmunity(a: ConditionImmunityEntry, b: ConditionImmunityEntry): boolean {
@@ -86,7 +113,7 @@ function dedupeImmunities(entries?: readonly ConditionImmunityEntry[]): readonly
 }
 
 function buildEntries(
-  entries: readonly ConditionEntry[] | undefined,
+  entries: readonly ConditionEntryInit[] | undefined,
   immunities: readonly ConditionImmunityEntry[],
 ): readonly ConditionEntry[] {
   const result: ConditionEntry[] = [];
@@ -102,12 +129,12 @@ function buildEntries(
     !hasExplicitImmunity(immunities, Condition.PRONE) &&
     !result.some((e) => e.condition === Condition.PRONE)
   ) {
-    result.push(Object.freeze({ condition: Condition.PRONE }));
+    result.push(Object.freeze({ condition: Condition.PRONE, duration: INDEFINITE_DURATION }));
   }
   return Object.freeze(result);
 }
 
-function matchesFilter(entry: ConditionEntry, target: NonExhaustionCondition, options?: ConditionEntryOptions): boolean {
+function matchesFilter(entry: ConditionEntry, target: NonExhaustionCondition, options?: ConditionRemovalFilter): boolean {
   if (entry.condition !== target) return false;
   if (options?.source !== undefined && entry.source !== options.source) return false;
   return options?.originId === undefined || entry.originId === options.originId;
@@ -206,8 +233,8 @@ export class Conditions {
     return this.#with({ entries: [...this.entries, entry] });
   }
 
-  withoutCondition(target: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): Conditions {
-    const options = typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
+  withoutCondition(target: NonExhaustionCondition, sourceOrFilter?: string | ConditionRemovalFilter): Conditions {
+    const options = typeof sourceOrFilter === "string" ? { source: sourceOrFilter } : sourceOrFilter;
     const normalized = normalizeNonExhaustion(target);
     const next = this.entries.filter((entry) => !matchesFilter(entry, normalized, options));
     if (next.length === this.entries.length) return this;
@@ -258,6 +285,29 @@ export class Conditions {
     if (levels === 0) return this;
     const next = Math.max(0, this.exhaustion - levels);
     return next === this.exhaustion ? this : this.#with({ exhaustion: next });
+  }
+
+  #tickEntries(tick: (duration: ConditionDuration) => ConditionDuration | undefined): Conditions {
+    let changed = false;
+    const next: ConditionEntry[] = [];
+    for (const entry of this.entries) {
+      const updated = tick(entry.duration);
+      if (updated === undefined) {
+        changed = true;
+      } else if (updated === entry.duration) {
+        next.push(entry);
+      } else {
+        changed = true;
+        next.push(freezeEntry(entry.condition, { ...entry, duration: updated }));
+      }
+    }
+    return changed ? this.#with({ entries: next }) : this;
+  }
+
+  advanceTime(spec: TimeDurationSpec): Conditions {
+    const seconds = resolveTimeSeconds(spec, 0);
+    if (seconds === 0) return this;
+    return this.#tickEntries((duration) => duration.advanceTime(seconds));
   }
 }
 
