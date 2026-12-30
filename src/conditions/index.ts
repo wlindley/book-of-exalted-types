@@ -23,3 +23,8 @@ export {
   type ConditionInterceptorOptions,
   type ConditionParticipant,
 } from "./d20-interceptor.js";
+export {
+  abilityCheckWithConditions,
+  passiveScoreWithConditions,
+  type ConditionAbilityCheckSnapshot,
+} from "./ability-check.js";
