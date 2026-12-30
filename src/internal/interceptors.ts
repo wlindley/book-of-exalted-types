@@ -58,3 +58,27 @@ export class InterceptorRegistry<TInterceptor extends PrioritizedInterceptor> {
     return combined.map((entry) => entry.interceptor);
   }
 }
+
+export async function runTransform<TEvent, TInterceptor>(
+  initial: TEvent,
+  interceptors: readonly TInterceptor[],
+  hook: (interceptor: TInterceptor, event: TEvent) => TEvent | void | Promise<TEvent | void>,
+  isEvent: (value: unknown) => value is TEvent,
+): Promise<TEvent> {
+  let current = initial;
+  for (const interceptor of interceptors) {
+    const next = await hook(interceptor, current);
+    if (isEvent(next)) current = next;
+  }
+  return current;
+}
+
+export async function runObservers<TEvent, TInterceptor>(
+  event: TEvent,
+  interceptors: readonly TInterceptor[],
+  hook: (interceptor: TInterceptor, event: TEvent) => void | Promise<void>,
+): Promise<void> {
+  for (const interceptor of interceptors) {
+    await hook(interceptor, event);
+  }
+}

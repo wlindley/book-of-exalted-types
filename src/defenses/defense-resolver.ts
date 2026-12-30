@@ -1,5 +1,5 @@
 import type { DamageResult } from "../damage/index.js";
-import { InterceptorRegistry } from "../internal/interceptors.js";
+import { InterceptorRegistry, runObservers, runTransform } from "../internal/interceptors.js";
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { damageDefenses, type DamageDefenses } from "./damage-defenses.js";
 import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
@@ -56,30 +56,6 @@ export class DamageResolution<TContext = undefined> {
   static {
     createDamageResolution = (defended, previous, next, damage, temporaryAbsorbed, hitPointsLost, overflow, effect, context) =>
       new DamageResolution(defended, previous, next, damage, temporaryAbsorbed, hitPointsLost, overflow, effect, context);
-  }
-}
-
-async function runTransform<TEvent, TInterceptor>(
-  initial: TEvent,
-  interceptors: readonly TInterceptor[],
-  hook: (interceptor: TInterceptor, event: TEvent) => TEvent | void | Promise<TEvent | void>,
-  isEvent: (value: unknown) => value is TEvent,
-): Promise<TEvent> {
-  let current = initial;
-  for (const interceptor of interceptors) {
-    const next = await hook(interceptor, current);
-    if (isEvent(next)) current = next;
-  }
-  return current;
-}
-
-async function runObservers<TEvent, TInterceptor>(
-  event: TEvent,
-  interceptors: readonly TInterceptor[],
-  hook: (interceptor: TInterceptor, event: TEvent) => void | Promise<void>,
-): Promise<void> {
-  for (const interceptor of interceptors) {
-    await hook(interceptor, event);
   }
 }
 
