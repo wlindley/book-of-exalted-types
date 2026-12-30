@@ -27,7 +27,7 @@ export class IndefiniteDuration implements ConditionDuration {
   }
 
   equals(other: ConditionDuration): boolean {
-    return other.kind === "indefinite";
+    return other instanceof IndefiniteDuration;
   }
 }
 
@@ -71,6 +71,8 @@ export class TimeDuration implements ConditionDuration {
   }
 
   advanceTime(seconds: number): TimeDuration | undefined {
+    assertSafeIntegerAtLeast(seconds, 0, "seconds");
+    if (seconds === 0) return this;
     return seconds >= this.remainingSeconds ? undefined : new TimeDuration(this.remainingSeconds - seconds);
   }
 
