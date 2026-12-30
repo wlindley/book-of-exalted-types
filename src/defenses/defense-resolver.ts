@@ -157,9 +157,9 @@ export type ResolveHealOptions<TContext = undefined> = ContextField<TContext> & 
   readonly interceptors?: readonly DefenseInterceptor<TContext>[];
 };
 
-export interface ResolveTemporaryHpOptions<TContext = undefined> extends ResolveHealOptions<TContext> {
+export type ResolveTemporaryHpOptions<TContext = undefined> = ResolveHealOptions<TContext> & {
   readonly replace?: boolean;
-}
+};
 
 let createHealResolution!: <TContext>(
   previous: HitPoints, next: HitPoints, amount: number, healed: number, revived: boolean, context: TContext,
@@ -252,26 +252,22 @@ export class DefenseResolver<TContext = undefined> {
   async resolveTemporaryHp(
     target: DefenseSubject,
     amount: number,
-    options?: ResolveTemporaryHpOptions<TContext>,
+    ...args: OptionsArgs<TContext, ResolveTemporaryHpOptions<TContext>>
   ): Promise<TemporaryHpResolution<TContext>> {
     assertSafeIntegerAtLeast(amount, 0, "amount");
+    const options = args[0];
     const interceptors = this.#registry.snapshot(options?.interceptors);
     const context = options?.context as TContext;
     const previous = target.hitPoints;
     const initialDecision = amount === 0 ? "keep" : (options?.replace || amount > previous.temporary) ? "replace" : "keep";
-    let event = createBeforeTemporaryHpEvent(previous, amount + 0, initialDecision, context);
-    for (const interceptor of interceptors) {
-      if (interceptor.beforeTemporaryHp === undefined) continue;
-      const next = await interceptor.beforeTemporaryHp(event);
-      if (next instanceof BeforeTemporaryHpEvent) event = next;
-    }
+    const event = await runTransform(
+      createBeforeTemporaryHpEvent(previous, amount + 0, initialDecision, context),
+      interceptors, (i, e) => i.beforeTemporaryHp?.(e), (v): v is BeforeTemporaryHpEvent<TContext> => v instanceof BeforeTemporaryHpEvent,
+    );
     const replaced = event.decision === "replace" && event.amount > 0;
     const next = replaced && event.amount !== previous.temporary ? buildNextHitPoints(previous, previous.current, event.amount) : previous;
     const resolution = createTemporaryHpResolution(previous, next, event.amount, replaced, context);
-    const resolvedEvent = createTemporaryHpResolvedEvent(resolution, context);
-    for (const interceptor of interceptors) {
-      if (interceptor.temporaryHpResolved !== undefined) await interceptor.temporaryHpResolved(resolvedEvent);
-    }
+    await runObservers(createTemporaryHpResolvedEvent(resolution, context), interceptors, (i, e) => i.temporaryHpResolved?.(e));
     return resolution;
   }
 }

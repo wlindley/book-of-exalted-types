@@ -185,14 +185,8 @@ export class BeforeTemporaryHpEvent<TContext = undefined> {
       new BeforeTemporaryHpEvent(hitPoints, amount, decision, context, source);
   }
 
-  #with(patch: { amount?: number; decision: TemporaryHpDecision; source?: string }): BeforeTemporaryHpEvent<TContext> {
-    return new BeforeTemporaryHpEvent(
-      this.hitPoints,
-      patch.amount ?? this.amount,
-      patch.decision,
-      this.context,
-      patch.source ?? this.source,
-    );
+  #with(amount: number, decision: TemporaryHpDecision, source: string | undefined): BeforeTemporaryHpEvent<TContext> {
+    return new BeforeTemporaryHpEvent(this.hitPoints, amount, decision, this.context, source ?? this.source);
   }
 
   withAmount(amount: number, source?: string): BeforeTemporaryHpEvent<TContext> {
@@ -200,15 +194,15 @@ export class BeforeTemporaryHpEvent<TContext = undefined> {
     const normalized = amount + 0;
     const decision: TemporaryHpDecision =
       normalized === 0 ? "keep" : normalized > this.hitPoints.temporary ? "replace" : "keep";
-    return this.#with(source !== undefined ? { amount: normalized, decision, source } : { amount: normalized, decision });
+    return this.#with(normalized, decision, source);
   }
 
   replace(source?: string): BeforeTemporaryHpEvent<TContext> {
-    return this.#with(source !== undefined ? { decision: "replace", source } : { decision: "replace" });
+    return this.#with(this.amount, "replace", source);
   }
 
   keep(source?: string): BeforeTemporaryHpEvent<TContext> {
-    return this.#with(source !== undefined ? { decision: "keep", source } : { decision: "keep" });
+    return this.#with(this.amount, "keep", source);
   }
 }
 
