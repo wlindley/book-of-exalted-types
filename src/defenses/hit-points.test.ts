@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dice } from "../dice/index.js";
-import { DamageType, damage } from "../damage/index.js";
-import { sequenceRng } from "../testing/sequence-rng.js";
+import { DamageType } from "../damage/index.js";
+import { flatDamage } from "../testing/damage-helpers.js";
 import {
   DamageResolution,
   DefenseResolver,
@@ -9,10 +8,6 @@ import {
   HitPoints,
   hitPoints,
 } from "./index.js";
-
-function flatDamage(amount: number) {
-  return damage(dice().plus(amount), DamageType.SLASHING).roll(sequenceRng([]));
-}
 
 describe("HitPoints and hitPoints()", () => {
   it("constructs a frozen HitPoints instance with defaults", () => {
@@ -39,14 +34,18 @@ describe("HitPoints and hitPoints()", () => {
     expect(hitPoints(1, { current: 1 }).bloodied).toBe(false);
   });
 
-  it("normalizes -0 fields and serializes cleanly to JSON", () => {
+  it("normalizes -0 numeric fields to positive 0", () => {
     const hp = new HitPoints({ baseMax: 10, maxReduction: -0, current: -0, temporary: -0 });
     expect(Object.is(hp.maxReduction, 0)).toBe(true);
     expect(Object.is(hp.current, 0)).toBe(true);
     expect(Object.is(hp.temporary, 0)).toBe(true);
-    expect(JSON.parse(JSON.stringify(hp))).toEqual({
-      baseMax: 10, maxReduction: 0, current: 0, temporary: 0,
-    });
+  });
+
+  it("round-trips HitPoints cleanly through JSON and its constructor", () => {
+    const hp = new HitPoints({ baseMax: 24, maxReduction: 4, current: 15, temporary: 6 });
+    const parsed = JSON.parse(JSON.stringify(hp));
+    expect(parsed).toEqual({ baseMax: 24, maxReduction: 4, current: 15, temporary: 6 });
+    expect(new HitPoints(parsed)).toEqual(hp);
   });
 
   it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])("rejects invalid baseMax %s", (bad) => {
@@ -69,7 +68,7 @@ describe("HitPoints and hitPoints()", () => {
 describe("DefenseResolver.resolveDamage (basic HP & Temp HP)", () => {
   it("treats zero damage as a no-op with effect NONE", async () => {
     const hp = hitPoints(20, { temporary: 5 });
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hp }, flatDamage(0));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hp }, flatDamage(0, DamageType.SLASHING));
     expect(res).toBeInstanceOf(DamageResolution);
     expect(Object.isFrozen(res)).toBe(true);
     expect(res.previous).toBe(hp);
@@ -79,7 +78,7 @@ describe("DefenseResolver.resolveDamage (basic HP & Temp HP)", () => {
 
   it("absorbs damage with Temporary HP before reducing current HP", async () => {
     const resolver = new DefenseResolver<{ readonly actorId: string }>();
-    const res = await resolver.resolveDamage({ hitPoints: hitPoints(40, { temporary: 6 }) }, flatDamage(27), {
+    const res = await resolver.resolveDamage({ hitPoints: hitPoints(40, { temporary: 6 }) }, flatDamage(27, DamageType.SLASHING), {
       context: { actorId: "fighter" },
     });
     expect(res.temporaryAbsorbed).toBe(6);
@@ -92,7 +91,7 @@ describe("DefenseResolver.resolveDamage (basic HP & Temp HP)", () => {
   });
 
   it("reports DROPPED_TO_ZERO and tracks overflow when damage reaches 0 HP", async () => {
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(12, { current: 6 }) }, flatDamage(10));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(12, { current: 6 }) }, flatDamage(10, DamageType.SLASHING));
     expect(res.hitPointsLost).toBe(6);
     expect(res.overflow).toBe(4);
     expect(res.next.current).toBe(0);
@@ -100,7 +99,7 @@ describe("DefenseResolver.resolveDamage (basic HP & Temp HP)", () => {
   });
 
   it("serializes DamageResolution cleanly to JSON", async () => {
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(4));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(4, DamageType.SLASHING));
     expect(JSON.parse(JSON.stringify(res))).toEqual({
       previous: { baseMax: 10, maxReduction: 0, current: 10, temporary: 0 },
       next: { baseMax: 10, maxReduction: 0, current: 6, temporary: 0 },
