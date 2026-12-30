@@ -34,6 +34,8 @@ function mergeUnique<T>(existing: readonly T[], incoming: readonly T[]): readonl
   return next !== undefined ? Object.freeze(next) : existing;
 }
 
+const EMPTY_ARRAY: readonly never[] = Object.freeze([]);
+
 export class EquipmentProficiencies {
   readonly armorCategories: readonly ArmorCategory[];
   readonly shields: boolean;
@@ -43,12 +45,15 @@ export class EquipmentProficiencies {
   readonly tools: readonly Tool[];
 
   constructor(init: EquipmentProficienciesInit = {}) {
-    this.armorCategories = mergeUnique([], init.armorCategories ?? []);
+    this.armorCategories = mergeUnique(EMPTY_ARRAY, init.armorCategories ?? EMPTY_ARRAY);
     this.shields = init.shields ?? false;
-    this.weaponCategories = mergeUnique([], init.weaponCategories ?? []);
-    this.weapons = mergeUnique([], (init.weapons ?? []).map(normalizeWeaponId));
-    this.weaponMasteries = mergeUnique([], (init.weaponMasteries ?? []).map(normalizeWeaponId));
-    this.tools = mergeUnique([], (init.tools ?? []).map(tool));
+    this.weaponCategories = mergeUnique(EMPTY_ARRAY, init.weaponCategories ?? EMPTY_ARRAY);
+    this.weapons = mergeUnique(EMPTY_ARRAY, (init.weapons ?? EMPTY_ARRAY).map(normalizeWeaponId));
+    this.weaponMasteries = mergeUnique(
+      EMPTY_ARRAY,
+      (init.weaponMasteries ?? EMPTY_ARRAY).map(normalizeWeaponId),
+    );
+    this.tools = mergeUnique(EMPTY_ARRAY, (init.tools ?? EMPTY_ARRAY).map(tool));
     Object.freeze(this);
   }
 
