@@ -116,6 +116,57 @@ function applySavingThrowConditions<TContext>(
   return test;
 }
 
+const ATTACK_ADVANTAGE_TARGET_CONDITIONS: readonly (readonly [Condition, string])[] = Object.freeze([
+  [Condition.PARALYZED, "Paralyzed"],
+  [Condition.PETRIFIED, "Petrified"],
+  [Condition.RESTRAINED, "Restrained"],
+  [Condition.STUNNED, "Stunned"],
+  [Condition.UNCONSCIOUS, "Unconscious"],
+]);
+
+function isGrappledByNonTarget(actor: Conditions, targetId?: string): boolean {
+  return (
+    targetId !== undefined &&
+    actor.has(Condition.GRAPPLED) &&
+    actor.entries.some(
+      (entry) => entry.condition === Condition.GRAPPLED && entry.originId !== undefined && entry.originId !== targetId,
+    )
+  );
+}
+
+function applyActorAttackConditions<TContext>(
+  test: D20Test<TContext>,
+  actor: Conditions,
+  snapshot: ConditionD20Snapshot,
+): D20Test<TContext> {
+  let next = test;
+  if (actor.has(Condition.BLINDED) && snapshot.actorCanSeeTarget !== true) next = next.withDisadvantage("Blinded");
+  if (actor.has(Condition.INVISIBLE) && snapshot.targetCanSeeActor !== true) next = next.withAdvantage("Invisible");
+  if (actor.has(Condition.POISONED)) next = next.withDisadvantage("Poisoned");
+  if (hasVisibleOrigin(actor, Condition.FRIGHTENED, snapshot.visibleOriginIds)) next = next.withDisadvantage("Frightened");
+  if (actor.has(Condition.PRONE)) next = next.withDisadvantage("Prone");
+  if (actor.has(Condition.RESTRAINED)) next = next.withDisadvantage("Restrained");
+  if (isGrappledByNonTarget(actor, snapshot.target?.id)) next = next.withDisadvantage("Grappled");
+  return next;
+}
+
+function applyTargetAttackConditions<TContext>(
+  test: D20Test<TContext>,
+  target: Conditions,
+  snapshot: ConditionD20Snapshot,
+): D20Test<TContext> {
+  let next = test;
+  if (target.has(Condition.BLINDED) && snapshot.targetCanSeeActor !== true) next = next.withAdvantage("Blinded");
+  if (target.has(Condition.INVISIBLE) && snapshot.actorCanSeeTarget !== true) next = next.withDisadvantage("Invisible");
+  for (const [cond, label] of ATTACK_ADVANTAGE_TARGET_CONDITIONS) {
+    if (target.has(cond)) next = next.withAdvantage(label);
+  }
+  if (target.has(Condition.PRONE) && snapshot.within5Ft !== undefined) {
+    next = snapshot.within5Ft ? next.withAdvantage("Prone") : next.withDisadvantage("Prone");
+  }
+  return next;
+}
+
 export function applyConditionsToD20Test<TContext>(
   test: D20Test<TContext>,
   snapshot: ConditionD20Snapshot,
@@ -130,6 +181,11 @@ export function applyConditionsToD20Test<TContext>(
     next = applyAbilityCheckConditions(next, snapshot.test, snapshot);
   } else if (snapshot.test.kind === "saving-throw") {
     next = applySavingThrowConditions(next, snapshot.test, snapshot);
+  } else {
+    if (actor !== undefined) next = applyActorAttackConditions(next, actor, snapshot);
+    if (snapshot.target?.conditions !== undefined) {
+      next = applyTargetAttackConditions(next, snapshot.target.conditions, snapshot);
+    }
   }
   return autoFailSource !== undefined ? { test: next, autoFailSource } : { test: next };
 }
