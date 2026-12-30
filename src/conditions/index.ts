@@ -12,5 +12,6 @@ export {
   conditions,
   type ConditionEntry,
   type ConditionEntryOptions,
+  type ConditionImmunityEntry,
   type ConditionsInit,
 } from "./conditions.js";

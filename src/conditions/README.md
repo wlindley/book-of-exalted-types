@@ -17,6 +17,7 @@ import {
   type NonExhaustionCondition,
   type ConditionEntryOptions,
   type ConditionEntry,
+  type ConditionImmunityEntry,
   type ConditionsInit,
 } from "book-of-exalted-types/conditions";
 ```
@@ -33,15 +34,19 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 - `isStandardCondition(value: Condition): value is StandardCondition`: Type guard checking whether `value` is one of the 15 SRD 5.2.1 conditions.
 
 ### `Conditions` & `conditions()`
-Immutable, JSON-serializable condition state for a creature.
+Immutable, JSON-serializable condition and immunity state for a creature.
 
 - `conditions()`: Returns the shared empty frozen `Conditions` instance.
-- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`), deduplicating entries, validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring `Prone` is present whenever `Unconscious` is active).
+- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`), deduplicating entries, validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
 - `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, source?, originId? }` entries.
-- `state.effectiveConditions: readonly Condition[]`: Derived frozen list of active conditions including implied `Incapacitated` (from `Paralyzed`, `Petrified`, `Stunned`, or `Unconscious`).
-- `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated`).
-- `state.withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Appends a condition entry (no-op returning the same frozen instance if an identical entry already exists).
-- `state.withoutCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Removes entries matching `target` (and optional `source` / `originId` filters), keeping `Prone` intact while `Unconscious`.
+- `state.immunities: readonly ConditionImmunityEntry[]`: Frozen list of `{ condition, source? }` immunity entries.
+- `state.effectiveConditions: readonly Condition[]`: Derived frozen list of active, non-suppressed conditions including implied `Incapacitated` (from `Paralyzed`, `Petrified`, `Stunned`, or `Unconscious`).
+- `state.isImmuneTo(target: Condition): boolean`: Returns `true` for explicit immunities and dynamically for `Condition.POISONED` while `Condition.PETRIFIED` is active.
+- `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated`) and not suppressed by immunity.
+- `state.withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Appends a condition entry (no-op returning the same frozen instance if immune or an identical entry already exists).
+- `state.withoutCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Removes entries matching `target` (and optional `source` / `originId` filters), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
+- `state.withImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Adds immunity to one or more conditions without stripping existing entries.
+- `state.withoutImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Removes matching immunities (automatically applying `Prone` if `Prone` immunity ends while `Unconscious`).
 
 ## Examples
 
