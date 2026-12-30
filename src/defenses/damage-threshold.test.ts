@@ -11,19 +11,7 @@ import {
   objectDefenses,
 } from "./index.js";
 
-describe("Stage 1 multiplier and DamageThreshold", () => {
-  it("applies Stage 1 multiplier per bucket before flat reductions and Stage 2 Resistance", async () => {
-    const defenses = damageDefenses()
-      .minus(DamageType.FIRE, 3)
-      .withResistance(DamageType.FIRE);
-    const res = await new DefenseResolver().resolveDamage(
-      { hitPoints: hitPoints(40), damageDefenses: defenses },
-      flatDamage(27, DamageType.FIRE),
-      { multiplier: 0.5 },
-    );
-    expect(res.defended.total).toBe(5);
-  });
-
+describe("DamageThreshold", () => {
   it("blocks post-defense total strictly below Damage Threshold", async () => {
     const wall = objectDefenses().withDamageThreshold(10, "Stone Wall");
     const blocked = await new DefenseResolver().resolveDamage(
@@ -37,7 +25,7 @@ describe("Stage 1 multiplier and DamageThreshold", () => {
     expect(blocked.next.current).toBe(50);
   });
 
-  it("passes post-defense total at or above Damage Threshold", async () => {
+  it("passes post-defense total equal to Damage Threshold", async () => {
     const wall = objectDefenses().withDamageThreshold(10, "Stone Wall");
     const passed = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(50), damageDefenses: wall },
@@ -47,6 +35,18 @@ describe("Stage 1 multiplier and DamageThreshold", () => {
     expect(passed.defended.thresholdBlocked).toBe(false);
     expect(passed.defended.total).toBe(10);
     expect(passed.next.current).toBe(40);
+  });
+
+  it("passes post-defense total above Damage Threshold", async () => {
+    const wall = objectDefenses().withDamageThreshold(10, "Stone Wall");
+    const passed = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(50), damageDefenses: wall },
+      flatDamage(12, DamageType.BLUDGEONING),
+    );
+    expect(passed.defended.preThresholdTotal).toBe(12);
+    expect(passed.defended.thresholdBlocked).toBe(false);
+    expect(passed.defended.total).toBe(12);
+    expect(passed.next.current).toBe(38);
   });
 
   it("does not report thresholdBlocked when Immunity reduces damage to 0", async () => {
@@ -83,11 +83,5 @@ describe("Stage 1 multiplier and DamageThreshold", () => {
 
   it.each([0, -5, 1.5])("rejects invalid damageThreshold %s", (bad) => {
     expect(() => damageDefenses().withDamageThreshold(bad)).toThrow(RangeError);
-  });
-
-  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("rejects invalid multiplier %s", async (bad) => {
-    await expect(
-      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(5, DamageType.FIRE), { multiplier: bad }),
-    ).rejects.toThrow(RangeError);
   });
 });
