@@ -38,7 +38,7 @@ Immutable, JSON-serializable damage defense configuration (using `DamageType` fr
 - `damageDefenses()`: Returns the shared empty frozen `DamageDefenses` instance.
 - `objectDefenses()`: Returns the shared frozen `DamageDefenses` instance with Immunity to Poison and Psychic damage.
 - `new DamageDefenses(init?: DamageDefensesInit)`: Constructs a deeply frozen `DamageDefenses` (`DamageDefensesInit`: `{ readonly immunities?: readonly DamageDefenseEntry[]; readonly resistances?: readonly DamageDefenseEntry[]; readonly vulnerabilities?: readonly DamageDefenseEntry[] }`).
-- `defenses.withImmunity(scope, options?)` / `withResistance(scope, options?)` / `withVulnerability(scope, options?)`: Appends entries for a single `DamageDefenseScope` or an array of unique scopes (`DamageDefenseOptions`: `{ readonly source?: string }`). Empty arrays return the same frozen instance; duplicate scopes in an array throw `RangeError`.
+- `defenses.withImmunity(scope, options?)` / `withResistance(scope, options?)` / `withVulnerability(scope, options?)`: Appends entries for a single `DamageDefenseScope` or an array of scopes (`DamageDefenseOptions`: `{ readonly source?: string }`; duplicate scopes are deduplicated and empty arrays return the same frozen instance).
 
 ### `DefendedDamage`
 Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefenses` in strict SRD 5.2.1 order (Immunity forces `0`; untyped reductions apply across non-immune types in insertion order before Resistance `Math.floor(n / 2)`, then Vulnerability `n * 2`).

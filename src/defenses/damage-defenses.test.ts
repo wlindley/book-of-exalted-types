@@ -87,15 +87,30 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     expect(base.withVulnerability([])).toBe(base);
   });
 
-  it("preserves existing defense entries across builder methods", () => {
-    const defenses = damageDefenses().withImmunity(DamageType.POISON).withResistance(DamageType.FIRE).withVulnerability(DamageType.COLD);
-    expect(defenses.immunities.map((entry) => entry.scope)).toEqual([DamageType.POISON]);
+  it("preserves existing defense entries across subsequent builder methods", () => {
+    const defenses = damageDefenses()
+      .withImmunity(DamageType.POISON)
+      .withResistance(DamageType.FIRE)
+      .withVulnerability(DamageType.COLD)
+      .withImmunity(DamageType.ACID);
+    expect(defenses.immunities.map((entry) => entry.scope)).toEqual([DamageType.POISON, DamageType.ACID]);
     expect(defenses.resistances.map((entry) => entry.scope)).toEqual([DamageType.FIRE]);
     expect(defenses.vulnerabilities.map((entry) => entry.scope)).toEqual([DamageType.COLD]);
   });
 
-  it("rejects duplicate scopes in a scope array", () => {
-    expect(() => damageDefenses().withResistance([DamageType.FIRE, DamageType.FIRE])).toThrow(RangeError);
+  it("deduplicates repeated scopes in withImmunity", () => {
+    const defenses = damageDefenses().withImmunity([DamageType.FIRE, DamageType.FIRE]);
+    expect(defenses.immunities.map((entry) => entry.scope)).toEqual([DamageType.FIRE]);
+  });
+
+  it("deduplicates repeated scopes in withResistance", () => {
+    const defenses = damageDefenses().withResistance([DamageType.FIRE, DamageType.FIRE]);
+    expect(defenses.resistances.map((entry) => entry.scope)).toEqual([DamageType.FIRE]);
+  });
+
+  it("deduplicates repeated scopes in withVulnerability", () => {
+    const defenses = damageDefenses().withVulnerability([DamageType.FIRE, DamageType.FIRE]);
+    expect(defenses.vulnerabilities.map((entry) => entry.scope)).toEqual([DamageType.FIRE]);
   });
 
   it("rejects safe-integer overflow when Vulnerability doubles damage", async () => {
@@ -108,24 +123,31 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     ).rejects.toThrow(RangeError);
   });
 
-  it("supports custom damage types for Immunity, Resistance, and Vulnerability", async () => {
+  it("supports custom damage types for Immunity", async () => {
     const hellfire = damageType("Hellfire");
-    const resolver = new DefenseResolver();
-    const immune = await resolver.resolveDamage(
+    const res = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(20), damageDefenses: damageDefenses().withImmunity(hellfire) },
       flatDamage(9, hellfire),
     );
-    const resisted = await resolver.resolveDamage(
+    expect(res.defended.total).toBe(0);
+  });
+
+  it("supports custom damage types for Resistance", async () => {
+    const hellfire = damageType("Hellfire");
+    const res = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(20), damageDefenses: damageDefenses().withResistance(hellfire) },
       flatDamage(9, hellfire),
     );
-    const vulnerable = await resolver.resolveDamage(
+    expect(res.defended.total).toBe(4);
+  });
+
+  it("supports custom damage types for Vulnerability", async () => {
+    const hellfire = damageType("Hellfire");
+    const res = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(20), damageDefenses: damageDefenses().withVulnerability(hellfire) },
       flatDamage(9, hellfire),
     );
-    expect(immune.defended.total).toBe(0);
-    expect(resisted.defended.total).toBe(4);
-    expect(vulnerable.defended.total).toBe(18);
+    expect(res.defended.total).toBe(18);
   });
 
   it("round-trips DamageDefenses cleanly through JSON and its constructor", () => {
