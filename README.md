@@ -1,9 +1,18 @@
 # book-of-exalted-types
 
-A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1).
+A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed as a headless, strongly typed rules engine for VTTs, dungeon crawlers, CLIs, and simulation tools.
+
+## Product Decisions & Architecture
+
+- **Immutable, JSON-Serializable Game State**: All domain specs, entities, roll records, and outcomes are frozen value objects with enumerable data properties so callers can snapshot, save/load, undo, or diff state at any step.
+- **Strict One-Way Module DAG & Narrow Subject Interfaces**: Lower-level modules define narrow structural `*Subject` interfaces (`AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`) that higher-level aggregates (`Creature`) implement—lower modules never depend on higher layers.
+- **Async Interceptor-Driven Resolvers**: Resolution pipelines (`D20TestResolver`, `DefenseResolver`, and higher-level `CombatResolver` / `TrapResolver`) use priority-ordered async interceptors so reactions, spells, conditions, and class features plug in cleanly without hardcoded `switch` chains, and return frozen `{ previous, next, ... }` transition records for logging and animation.
+- **Effects & Conditions as Composable Interceptors**: Conditions (e.g., `Prone`, `Poisoned`, `Paralyzed`, `Exhaustion`), Weapon Masteries (`Sap`, `Vex`), and temporary buffs express their rules via composable interceptor factories and serializable duration/expiry triggers.
+- **Optional Spatial Seam**: Rules that depend on distance, reach, cover, or visibility (e.g., Opportunity Attacks, 5-ft melee auto-crits, ranged attacks in close combat) query a narrow, optional spatial interface so both grid-based engines and theater-of-the-mind callers are supported without hardcoding a map representation.
 
 ## Modules
 
+### Implemented
 - [`book-of-exalted-types/dice`](./src/dice/README.md) — Polyhedral dice, fluent dice pools, roll results, and random number generation.
 - [`book-of-exalted-types/damage`](./src/damage/README.md) — Branded damage types/tags, multi-type damage pools, roll-level reductions, and filtered damage results.
 - [`book-of-exalted-types/d20-test`](./src/d20-test/README.md) — Serializable D20 Test specifications, results, target/opposed outcomes, and async interceptor-driven resolution.
@@ -11,6 +20,149 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1).
 - [`book-of-exalted-types/skills`](./src/skills/README.md) — Branded standard and custom skills, proficiency tiers, and ability check builders producing `D20Test` specifications.
 - [`book-of-exalted-types/saving-throws`](./src/saving-throws/README.md) — Saving throw proficiencies, prompts, and `D20Test` builders with auto-fail support.
 - [`book-of-exalted-types/defenses`](./src/defenses/README.md) — Hit Points, damage defenses, and async defense resolution.
+
+### Planned Roadmap (DAG Order)
+1. **`conditions`** — The 15 SRD 5.2.1 conditions + Exhaustion, serializable durations, and composable `D20TestResolver` / `DefenseResolver` interceptors.
+2. **`equipment`** — Weapons (properties + SRD 5.2.1 Weapon Masteries), armor/shields and base AC calculation, and tools (integrating with `skills` tool+skill synergy).
+3. **`creatures`** — Immutable `Creature` snapshots (PCs & monsters) implementing `AbilityCheckSubject`, `SavingThrowSubject`, and `DefenseSubject`.
+4. **`combat`** — Initiative/Surprise, turn/round order, action economy (Action, Bonus Action, Reaction, Movement), attacks, and `Encounter` + `CombatResolver`.
+5. **`exploration`** — Reusable `Trap` and `Hazard` specs, `TrapResolver`, and Short/Long Rest orchestration.
+6. **`spells` & `srd`** — Spell specs, spell slots, Concentration, casting rules, and typed SRD 5.2.1 catalog presets (weapons, armor, spells, monsters).
+
+## Directional API Vision
+
+The snippets below illustrate the target caller ergonomics once the higher-level modules are built (names and exact shapes remain flexible as each module is designed).
+
+### Simple Combat
+
+```ts
+import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/abilities";
+import { CombatResolver, encounter, weaponAttack } from "book-of-exalted-types/combat";
+import { creature } from "book-of-exalted-types/creatures";
+import { hitPoints, ZeroHpRule } from "book-of-exalted-types/defenses";
+import { cryptoRng } from "book-of-exalted-types/dice";
+import { Armor, Shield, Weapon, WeaponMastery } from "book-of-exalted-types/equipment";
+import { savingThrows } from "book-of-exalted-types/saving-throws";
+import { Skill, skills } from "book-of-exalted-types/skills";
+import { SRD_MONSTERS } from "book-of-exalted-types/srd";
+
+const fighter = creature({
+  id: "pc-1",
+  name: "Valeros",
+  abilities: new AbilityScores({
+    strength: 16,
+    dexterity: 12,
+    constitution: 14,
+    intelligence: 10,
+    wisdom: 11,
+    charisma: 10,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromLevel(3),
+  hitPoints: hitPoints(28, { zeroHpRule: ZeroHpRule.DEATH_SAVES }),
+  savingThrows: savingThrows().withProficiency([Ability.STR, Ability.CON]),
+  skills: skills().withProficiency([Skill.ATHLETICS, Skill.PERCEPTION]),
+  armor: Armor.CHAIN_MAIL,
+  shield: Shield.STANDARD,
+  weapons: [Weapon.LONGSWORD],
+  weaponMasteries: [WeaponMastery.SAP],
+});
+
+const goblin = SRD_MONSTERS.goblinWarrior.instantiate({ id: "gob-1" });
+const combat = new CombatResolver({ rng: cryptoRng });
+
+combat.register({
+  async onReactionOpportunity(event) {
+    if (event.trigger.kind === "creature-leaving-reach" && event.reactor.id === "pc-1") {
+      return event.take(weaponAttack(Weapon.LONGSWORD, { targetId: event.trigger.moverId }));
+    }
+  },
+});
+
+let state = await combat.start(encounter([fighter, goblin]).withSurprised(["gob-1"]));
+
+while (!state.isOver) {
+  if (state.activeCreature.id === "pc-1") {
+    const attack = await combat.resolveAction(
+      state,
+      weaponAttack(Weapon.LONGSWORD, { targetId: "gob-1", useMastery: true }),
+    );
+    state = attack.next;
+  } else {
+    state = (await combat.resolveMove(state, { to: { x: 6, y: 0 } })).next;
+  }
+
+  state = (await combat.endTurn(state)).next;
+}
+
+const savedSnapshot = JSON.stringify(state);
+```
+
+### Finding and Disabling a Trap
+
+```ts
+import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/abilities";
+import { Condition } from "book-of-exalted-types/conditions";
+import { creature } from "book-of-exalted-types/creatures";
+import { DamageType, damage } from "book-of-exalted-types/damage";
+import { hitPoints } from "book-of-exalted-types/defenses";
+import { D6, cryptoRng } from "book-of-exalted-types/dice";
+import { Tool } from "book-of-exalted-types/equipment";
+import { TrapResolver, trap } from "book-of-exalted-types/exploration";
+import { savingThrow, savingThrows } from "book-of-exalted-types/saving-throws";
+import { anySkillCheck, ProficiencyTier, Skill, skillCheck, skills } from "book-of-exalted-types/skills";
+
+const rogue = creature({
+  id: "pc-2",
+  name: "Merisiel",
+  abilities: new AbilityScores({
+    strength: 10,
+    dexterity: 18,
+    constitution: 12,
+    intelligence: 14,
+    wisdom: 13,
+    charisma: 12,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromLevel(5),
+  hitPoints: hitPoints(33),
+  savingThrows: savingThrows().withProficiency([Ability.DEX, Ability.INT]),
+  skills: skills()
+    .withProficiency(Skill.PERCEPTION, ProficiencyTier.PROFICIENT)
+    .withProficiency(Skill.INVESTIGATION, ProficiencyTier.EXPERTISE)
+    .withProficiency(Skill.SLEIGHT_OF_HAND, ProficiencyTier.EXPERTISE),
+  tools: [Tool.THIEVES_TOOLS],
+});
+
+let dartTrap = trap({
+  id: "trap-hall-1",
+  name: "Poison Dart Trap",
+  detect: { check: anySkillCheck([Skill.PERCEPTION, Skill.INVESTIGATION]), dc: 15 },
+  disarm: {
+    check: skillCheck(Skill.SLEIGHT_OF_HAND),
+    requiredTool: Tool.THIEVES_TOOLS,
+    dc: 15,
+    triggerOnFailBy: 5,
+  },
+  trigger: {
+    save: savingThrow(Ability.DEX),
+    dc: 15,
+    onFail: {
+      damage: damage(2, D6, DamageType.PIERCING).plus(2, D6, DamageType.POISON),
+      conditions: [{ condition: Condition.POISONED, duration: { minutes: 1 } }],
+    },
+    onSuccess: { damageMultiplier: 0.5 },
+  },
+});
+
+const traps = new TrapResolver({ rng: cryptoRng });
+const passiveSpot = traps.checkPassiveDetection(rogue, dartTrap);
+const detection = passiveSpot.detected ? passiveSpot : await traps.search(rogue, dartTrap);
+
+if (detection.detected) {
+  dartTrap = detection.trap;
+  const disarm = await traps.disarm(rogue, dartTrap);
+  dartTrap = disarm.trap;
+}
+```
 
 ## License
 
