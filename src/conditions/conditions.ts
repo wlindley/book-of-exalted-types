@@ -1,4 +1,7 @@
+import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { Condition, condition, type NonExhaustionCondition } from "./condition.js";
+
+export const MAX_EXHAUSTION = 6;
 
 export interface ConditionEntryOptions {
   readonly source?: string;
@@ -17,10 +20,15 @@ export interface ConditionImmunityEntry {
 export interface ConditionsInit {
   readonly entries?: readonly ConditionEntry[];
   readonly immunities?: readonly ConditionImmunityEntry[];
+  readonly exhaustion?: number;
 }
 
 const INCAPACITATING: readonly Condition[] = Object.freeze([
   Condition.PARALYZED, Condition.PETRIFIED, Condition.STUNNED, Condition.UNCONSCIOUS,
+]);
+
+const SPEED_ZERO_CONDITIONS: readonly Condition[] = Object.freeze([
+  Condition.GRAPPLED, Condition.PARALYZED, Condition.PETRIFIED, Condition.RESTRAINED, Condition.UNCONSCIOUS,
 ]);
 
 function normalizeNonExhaustion(value: NonExhaustionCondition): NonExhaustionCondition {
@@ -105,11 +113,23 @@ function toConditionList(target: Condition | readonly Condition[]): readonly Con
 export class Conditions {
   readonly entries: readonly ConditionEntry[];
   readonly immunities: readonly ConditionImmunityEntry[];
+  readonly exhaustion: number;
 
   constructor(init?: ConditionsInit) {
+    const level = init?.exhaustion ?? 0;
+    assertIntegerInRange(level, 0, MAX_EXHAUSTION, "exhaustion");
     this.immunities = dedupeImmunities(init?.immunities);
     this.entries = buildEntries(init?.entries, this.immunities);
+    this.exhaustion = level + 0;
     Object.freeze(this);
+  }
+
+  #with(patch: ConditionsInit): Conditions {
+    return new Conditions({
+      entries: patch.entries ?? this.entries,
+      immunities: patch.immunities ?? this.immunities,
+      exhaustion: patch.exhaustion ?? this.exhaustion,
+    });
   }
 
   isImmuneTo(target: Condition): boolean {
@@ -121,6 +141,7 @@ export class Conditions {
   has(target: Condition): boolean {
     const normalized = condition(target);
     if (this.isImmuneTo(normalized)) return false;
+    if (normalized === Condition.EXHAUSTION) return this.exhaustion > 0;
     if (this.entries.some((entry) => entry.condition === normalized)) return true;
     return normalized === Condition.INCAPACITATED && INCAPACITATING.some((cond) => this.has(cond));
   }
@@ -131,7 +152,33 @@ export class Conditions {
       if (!this.isImmuneTo(entry.condition)) seen.add(entry.condition);
     }
     if (this.has(Condition.INCAPACITATED)) seen.add(Condition.INCAPACITATED);
+    if (this.has(Condition.EXHAUSTION)) seen.add(Condition.EXHAUSTION);
     return Object.freeze([...seen]);
+  }
+
+  get exhaustionPenalty(): number {
+    return this.has(Condition.EXHAUSTION) ? -2 * this.exhaustion : 0;
+  }
+
+  get speedReduction(): number {
+    return this.has(Condition.EXHAUSTION) ? 5 * this.exhaustion : 0;
+  }
+
+  get isSpeedZero(): boolean {
+    return SPEED_ZERO_CONDITIONS.some((cond) => this.has(cond));
+  }
+
+  get isDeadFromExhaustion(): boolean {
+    return this.has(Condition.EXHAUSTION) && this.exhaustion >= MAX_EXHAUSTION;
+  }
+
+  get autoCriticalWithin5Ft(): boolean {
+    return this.has(Condition.PARALYZED) || this.has(Condition.UNCONSCIOUS);
+  }
+
+  effectiveSpeed(baseSpeed: number): number {
+    assertSafeIntegerAtLeast(baseSpeed, 0, "baseSpeed");
+    return this.isSpeedZero ? 0 : Math.max(0, baseSpeed - this.speedReduction) + 0;
   }
 
   withCondition(target: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): Conditions {
@@ -139,7 +186,7 @@ export class Conditions {
     const entry = freezeEntry(target, options);
     if (this.isImmuneTo(entry.condition)) return this;
     if (this.entries.some((existing) => sameEntry(existing, entry))) return this;
-    return new Conditions({ entries: [...this.entries, entry], immunities: this.immunities });
+    return this.#with({ entries: [...this.entries, entry] });
   }
 
   withoutCondition(target: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): Conditions {
@@ -147,7 +194,7 @@ export class Conditions {
     const normalized = normalizeNonExhaustion(target);
     const next = this.entries.filter((entry) => !matchesFilter(entry, normalized, options));
     if (next.length === this.entries.length) return this;
-    const candidate = new Conditions({ entries: next, immunities: this.immunities });
+    const candidate = this.#with({ entries: next });
     return candidate.entries.length === this.entries.length &&
       candidate.entries.every((e) => this.entries.some((o) => sameEntry(o, e)))
       ? this
@@ -161,7 +208,7 @@ export class Conditions {
       freezeImmunity(source !== undefined ? { condition: cond, source } : { condition: cond }),
     );
     const next = dedupeImmunities([...this.immunities, ...additions]);
-    return next.length === this.immunities.length ? this : new Conditions({ entries: this.entries, immunities: next });
+    return next.length === this.immunities.length ? this : this.#with({ immunities: next });
   }
 
   withoutImmunity(target: Condition | readonly Condition[], source?: string): Conditions {
@@ -171,7 +218,29 @@ export class Conditions {
     const next = this.immunities.filter(
       (entry) => !(targets.has(entry.condition) && (source === undefined || entry.source === source)),
     );
-    return next.length === this.immunities.length ? this : new Conditions({ entries: this.entries, immunities: next });
+    return next.length === this.immunities.length ? this : this.#with({ immunities: next });
+  }
+
+  withExhaustion(level: number): Conditions {
+    assertIntegerInRange(level, 0, MAX_EXHAUSTION, "exhaustion");
+    const normalized = level + 0;
+    if (normalized === this.exhaustion) return this;
+    if (normalized > this.exhaustion && this.isImmuneTo(Condition.EXHAUSTION)) return this;
+    return this.#with({ exhaustion: normalized });
+  }
+
+  increaseExhaustionBy(levels: number): Conditions {
+    assertSafeIntegerAtLeast(levels, 0, "levels");
+    if (levels === 0 || this.isImmuneTo(Condition.EXHAUSTION)) return this;
+    const next = Math.min(MAX_EXHAUSTION, this.exhaustion + levels);
+    return next === this.exhaustion ? this : this.#with({ exhaustion: next });
+  }
+
+  reduceExhaustionBy(levels: number): Conditions {
+    assertSafeIntegerAtLeast(levels, 0, "levels");
+    if (levels === 0) return this;
+    const next = Math.max(0, this.exhaustion - levels);
+    return next === this.exhaustion ? this : this.#with({ exhaustion: next });
   }
 }
 

@@ -9,6 +9,7 @@ export {
 } from "./condition.js";
 export {
   Conditions,
+  MAX_EXHAUSTION,
   conditions,
   type ConditionEntry,
   type ConditionEntryOptions,
