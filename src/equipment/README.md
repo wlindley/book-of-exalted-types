@@ -12,15 +12,20 @@ import {
   ALL_WEAPON_RANGE_KINDS,
   Armor,
   ArmorCategory,
+  STANDARD_TOOLS,
   STANDARD_WEAPON_MASTERIES,
   Shield,
+  Tool,
   Weapon,
   WeaponCategory,
   WeaponMastery,
   WeaponProperty,
   WeaponRangeKind,
   calculateArmorClass,
+  isStandardTool,
   isStandardWeaponMastery,
+  tool,
+  toolAbilityOf,
   weaponMastery,
   type ArmorInit,
   type ShieldInit,
@@ -28,7 +33,9 @@ import {
   type ArmorClassFormula,
   type ArmorClassOptions,
   type ArmorClassResult,
+  type CustomTool,
   type CustomWeaponMastery,
+  type StandardTool,
   type StandardWeaponMastery,
   type TwoHandedMode,
   type WeaponInit,
@@ -36,7 +43,7 @@ import {
 } from "book-of-exalted-types/equipment";
 ```
 
-(`AbilityScores` is imported from `book-of-exalted-types/abilities`; `DamagePool` is imported from `book-of-exalted-types/damage`.)
+(`Ability` and `AbilityScores` are imported from `book-of-exalted-types/abilities`; `DamagePool` is imported from `book-of-exalted-types/damage`.)
 
 ## Public Interface
 
@@ -64,6 +71,12 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - `new Weapon(init: WeaponInit)`: Constructs a frozen `Weapon` value object (`id`, `baseId`, `name`, `category`, `rangeKind`, `damage: DamagePool`, optional `versatileDamage: DamagePool`, `properties`, optional `range: WeaponRange` (`{ normal, long }`), optional `ammunitionType`, optional `twoHanded: TwoHandedMode` (`"always" | "unmounted"`), optional `mastery`, `weightLb`, optional `costCp`).
 - `weapon.hasProperty(property: WeaponProperty): boolean` & `weapon.hasHeavyDisadvantageFor(abilities: AbilityScores): boolean`.
 - All 38 SRD 5.2.1 weapon presets as static properties on `Weapon` (and `Weapon.SRD_ALL`).
+
+### `Tool`, `STANDARD_TOOLS`, `tool()`, & `toolAbilityOf()`
+- Branded string union (`StandardTool | CustomTool`) covering all 37 SRD 5.2.1 tools (17 Artisan's Tools, 6 standalone Other Tools, 4 Gaming Set variants, and 10 Musical Instrument variants).
+- `tool(name: string): Tool`: Normalizes whitespace and casing; rejects empty strings.
+- `isStandardTool(value: Tool): value is StandardTool`: Type guard for SRD 5.2.1 standard tools.
+- `toolAbilityOf(value: Tool): Ability | undefined`: Returns the SRD 5.2.1 default `Ability` for standard tools (narrowed to `Ability` when passed a `StandardTool`), or `undefined` for custom tools.
 
 ## Usage Example
 
