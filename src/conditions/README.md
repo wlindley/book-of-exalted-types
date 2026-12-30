@@ -31,6 +31,10 @@ import {
   removeCondition,
   increaseExhaustionBy,
   reduceExhaustionBy,
+  advanceTime,
+  advanceTurn,
+  finishRest,
+  endConcentration,
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
@@ -58,6 +62,10 @@ import {
   type RemoveConditionChange,
   type IncreaseExhaustionChange,
   type ReduceExhaustionChange,
+  type AdvanceTimeChange,
+  type AdvanceTurnChange,
+  type FinishRestChange,
+  type EndConcentrationChange,
   type ConditionChange,
   type ConditionChangeKind,
   type ConditionChangeOf,
@@ -143,10 +151,10 @@ Factory returning a `DefenseInterceptor<TContext>` (from `book-of-exalted-types/
 ### `ConditionResolver<TContext>`, Commands, & Lifecycle Events
 Async priority-ordered resolution pipeline for condition state changes returning frozen `{ previous, next, ... }` transition records.
 
-- **Commands**: `applyCondition(condition, options?)`, `removeCondition(condition, filter?)`, `increaseExhaustionBy(levels?)`, and `reduceExhaustionBy(levels?)` produce serializable `ConditionChange` objects (`ConditionChangeKind`, `ConditionChangeOf<K>`).
+- **Commands**: `applyCondition(condition, options?)`, `removeCondition(condition, filter?)`, `increaseExhaustionBy(levels?)`, `reduceExhaustionBy(levels?)`, `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)` produce serializable `ConditionChange` objects (`ConditionChangeKind`, `ConditionChangeOf<K>`).
 - `new ConditionResolver<TContext>()`: Creates a resolver instance.
 - `resolver.register(interceptor)` / `resolver.register(kind, interceptor)`: Registers a catch-all or change-kind-scoped `ConditionInterceptor<TContext>` (`{ priority?, beforeChange?, resolved? }`), returning an idempotent unsubscribe callback.
-- `await resolver.resolve(subject, change, options?)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `withExhaustionLevel(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent`) observers.
+- `await resolver.resolve(subject, change, options?)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `retain(entry)`, `withExhaustionLevel(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent`) observers.
 
 ## Examples
 
@@ -166,38 +174,59 @@ import {
 } from "book-of-exalted-types/skills";
 import {
   Condition,
+  ConditionResolver,
   Conditions,
+  ConcentrationDuration,
+  RestDuration,
+  TurnDuration,
   type ConditionD20Snapshot,
   type ConditionDefenseContext,
   abilityCheckWithConditions,
+  applyCondition,
   conditionD20Interceptor,
   conditionDefenseInterceptor,
   conditions,
+  finishRest,
   passiveScoreWithConditions,
 } from "book-of-exalted-types/conditions";
 
 let hero = conditions()
-  .withCondition(Condition.FRIGHTENED, { source: "Frightful Presence", originId: "dragon-1" })
-  .withCondition(Condition.UNCONSCIOUS, { source: "Sleep" })
-  .increaseExhaustionBy(2)
-  .reduceExhaustionBy(1);
+  .withCondition(Condition.FRIGHTENED, {
+    source: "Fear",
+    originId: "dragon-1",
+    duration: new ConcentrationDuration("dragon-1", { remainingSeconds: 60 }),
+  })
+  .withCondition(Condition.STUNNED, {
+    source: "Stunning Strike",
+    duration: new TurnDuration("monk-1", "end"),
+  })
+  .withCondition(Condition.POISONED, { source: "Dart", duration: { minutes: 1 } })
+  .withCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration("any") })
+  .increaseExhaustionBy(2);
 
-hero.has(Condition.INCAPACITATED); // true
-hero.has(Condition.PRONE); // true
-hero.autoCriticalWithin5Ft; // true
-hero.effectiveSpeed(30); // 0
-
-hero = hero.withoutCondition(Condition.UNCONSCIOUS);
-hero.has(Condition.PRONE); // true (remains Prone after Unconscious ends)
-hero.effectiveSpeed(30); // 25 (-5 ft from Exhaustion 1)
-
-const statue = conditions()
-  .withCondition(Condition.POISONED, { source: "Viper" })
-  .withCondition(Condition.PETRIFIED, { source: "Medusa" });
-statue.isImmuneTo(Condition.POISONED); // true
-statue.has(Condition.POISONED); // false (suppressed while Petrified)
+hero.originsOf(Condition.FRIGHTENED); // ["dragon-1"]
+hero = hero.advanceTime({ rounds: 1 }); // Poisoned 54s, Fear 54s
+hero = hero.advanceTurn("monk-1", "end"); // Stunned expires
+hero = hero.endConcentration("dragon-1"); // Fear expires
+hero = hero.finishRest("long"); // Blinded expires, Exhaustion 2 -> 1
 
 const restored = new Conditions(JSON.parse(JSON.stringify(hero)));
+
+const conditionResolver = new ConditionResolver<{ readonly actorId: string }>();
+conditionResolver.register("finish-rest", {
+  beforeChange(event) {
+    const cursed = event.previous.entries.find((e) => e.source === "Curse");
+    if (cursed !== undefined) return event.retain(cursed);
+  },
+});
+const applied = await conditionResolver.resolve(
+  { id: "pc-1", conditions: restored },
+  applyCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration("any") }),
+  { context: { actorId: "pc-1" } },
+);
+await conditionResolver.resolve({ id: "pc-1", conditions: applied.next }, finishRest("long"), {
+  context: { actorId: "pc-1" },
+});
 
 const d20Resolver = new D20TestResolver<ConditionD20Snapshot>();
 d20Resolver.register(conditionD20Interceptor());
@@ -229,6 +258,7 @@ abilityCheckWithConditions(
   { actor: { conditions: blind } },
 ); // selects Skill.INVESTIGATION
 
+const statue = conditions().withCondition(Condition.PETRIFIED, { source: "Medusa" });
 const defenseResolver = new DefenseResolver<ConditionDefenseContext>();
 defenseResolver.register(conditionDefenseInterceptor());
 await defenseResolver.resolveDamage(
