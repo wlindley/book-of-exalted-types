@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { Ability } from "../abilities/index.js";
+import { abilityScores } from "../testing/ability-check.js";
+import {
+  Armor,
+  Shield,
+  calculateArmorClass,
+  type ArmorClassFormula,
+} from "./index.js";
+
+describe("calculateArmorClass formulas and bonuses", () => {
+  it("applies an unarmored defense formula when higher than default unarmored AC", () => {
+    const barbarian: ArmorClassFormula = {
+      label: "Unarmored Defense",
+      base: 10,
+      abilities: [Ability.DEX, Ability.CON],
+      requiresUnarmored: true,
+      allowsShield: true,
+    };
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 14, [Ability.CON]: 16 }),
+      shield: Shield.STANDARD,
+      formulas: [barbarian],
+    });
+    expect(result.base).toBe(15);
+    expect(result.shieldBonus).toBe(2);
+    expect(result.flatBonus).toBe(0);
+    expect(result.total).toBe(17);
+    expect(result.source).toBe("Unarmored Defense");
+  });
+
+  it("skips a requiresUnarmored formula when wearing armor", () => {
+    const mageArmor: ArmorClassFormula = {
+      label: "Mage Armor",
+      base: 13,
+      abilities: [Ability.DEX],
+      requiresUnarmored: true,
+    };
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 16 }),
+      armor: Armor.LEATHER,
+      formulas: [mageArmor],
+    });
+    expect(result.base).toBe(14);
+    expect(result.source).toBe("Leather Armor");
+  });
+
+  it("maximizes total AC when a no-shield formula competes with a shield", () => {
+    const monk: ArmorClassFormula = {
+      label: "Monk Unarmored Defense",
+      base: 10,
+      abilities: [Ability.DEX, Ability.WIS],
+      requiresUnarmored: true,
+      allowsShield: false,
+    };
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 14, [Ability.WIS]: 12 }),
+      shield: Shield.STANDARD,
+      formulas: [monk],
+    });
+    expect(result.base).toBe(12);
+    expect(result.shieldBonus).toBe(2);
+    expect(result.total).toBe(14);
+    expect(result.source).toBe("Unarmored");
+  });
+
+  it("picks a no-shield formula when its base AC beats standard AC plus shield", () => {
+    const monk: ArmorClassFormula = {
+      label: "Monk Unarmored Defense",
+      base: 10,
+      abilities: [Ability.DEX, Ability.WIS],
+      requiresUnarmored: true,
+      allowsShield: false,
+    };
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 16, [Ability.WIS]: 18 }),
+      shield: Shield.STANDARD,
+      formulas: [monk],
+    });
+    expect(result.base).toBe(17);
+    expect(result.shieldBonus).toBe(0);
+    expect(result.total).toBe(17);
+    expect(result.source).toBe("Monk Unarmored Defense");
+  });
+
+  it("caps Dexterity modifier using formula maxDex", () => {
+    const naturalArmor: ArmorClassFormula = {
+      base: 13,
+      abilities: [Ability.DEX],
+      maxDex: 2,
+    };
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 18 }),
+      formulas: [naturalArmor],
+    });
+    expect(result.base).toBe(15);
+    expect(result.source).toBe("Custom Formula");
+  });
+
+  it("sums multiple flat bonuses including negative adjustments", () => {
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 12 }),
+      armor: Armor.CHAIN_MAIL,
+      shield: Shield.STANDARD,
+      bonuses: [
+        { value: 1, source: "Defense" },
+        { value: 2, source: "Half Cover" },
+        { value: -1, source: "Rust" },
+      ],
+    });
+    expect(result.flatBonus).toBe(2);
+    expect(result.total).toBe(20);
+  });
+
+  it("rejects a non-positive formula base", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores(),
+        formulas: [{ base: 0, abilities: [] }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects a negative formula maxDex", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores(),
+        formulas: [{ base: 12, abilities: [Ability.DEX], maxDex: -1 }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects a non-integer bonus value", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores(),
+        bonuses: [{ value: 1.5, source: "Invalid" }],
+      }),
+    ).toThrow(RangeError);
+  });
+});

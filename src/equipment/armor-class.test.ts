@@ -90,6 +90,7 @@ describe("calculateArmorClass", () => {
     expect(JSON.parse(JSON.stringify(result))).toEqual({
       base: 13,
       shieldBonus: 2,
+      flatBonus: 0,
       total: 15,
       source: "Leather Armor",
     });
