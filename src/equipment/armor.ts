@@ -36,11 +36,15 @@ const DEFAULT_MEDIUM_MAX_DEX = 2;
 const STRENGTH_PENALTY_FEET = 10;
 
 function resolveMaxDexBonus(category: ArmorCategory, maxDexBonus: number | undefined): number | undefined {
-  if (maxDexBonus !== undefined) {
-    assertSafeIntegerAtLeast(maxDexBonus, 0, "maxDexBonus");
-    return maxDexBonus + 0;
+  if (category !== ArmorCategory.MEDIUM) {
+    if (maxDexBonus !== undefined) {
+      throw new RangeError("maxDexBonus is only valid for medium armor");
+    }
+    return undefined;
   }
-  return category === ArmorCategory.MEDIUM ? DEFAULT_MEDIUM_MAX_DEX : undefined;
+  if (maxDexBonus === undefined) return DEFAULT_MEDIUM_MAX_DEX;
+  assertSafeIntegerAtLeast(maxDexBonus, 0, "maxDexBonus");
+  return maxDexBonus + 0;
 }
 
 export class Armor {

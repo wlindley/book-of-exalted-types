@@ -16,7 +16,7 @@ describe("Armor", () => {
     expect(Object.isFrozen(ALL_ARMOR_CATEGORIES)).toBe(true);
   });
 
-  it("normalizes id and defaults baseId to id", () => {
+  it("normalizes id and defaults baseId to normalized id", () => {
     const armor = new Armor({
       id: "  Mithral  Shirt ",
       name: "Mithral Shirt",
@@ -27,6 +27,17 @@ describe("Armor", () => {
     });
     expect(armor.id).toBe("mithral shirt");
     expect(armor.baseId).toBe("mithral shirt");
+  });
+
+  it("stores armor properties on constructed instances", () => {
+    const armor = new Armor({
+      id: "mithral-shirt",
+      name: "Mithral Shirt",
+      category: ArmorCategory.MEDIUM,
+      baseAc: 13,
+      weightLb: 10,
+      costCp: 50000,
+    });
     expect(armor.name).toBe("Mithral Shirt");
     expect(armor.category).toBe(ArmorCategory.MEDIUM);
     expect(armor.baseAc).toBe(13);
@@ -70,8 +81,32 @@ describe("Armor", () => {
     });
     expect(armor.id).toBe("chain-mail-plus-1");
     expect(armor.baseId).toBe("chain-mail");
+  });
+
+  it("leaves maxDexBonus and costCp undefined when omitted on heavy armor", () => {
+    const armor = new Armor({
+      id: "chain-mail-plus-1",
+      name: "+1 Chain Mail",
+      category: ArmorCategory.HEAVY,
+      baseAc: 17,
+      weightLb: 55,
+    });
     expect(armor.maxDexBonus).toBeUndefined();
     expect(armor.costCp).toBeUndefined();
+  });
+
+  it("rejects maxDexBonus on non-medium armor", () => {
+    expect(
+      () =>
+        new Armor({
+          id: "bad-heavy",
+          name: "Bad Heavy",
+          category: ArmorCategory.HEAVY,
+          baseAc: 16,
+          maxDexBonus: 1,
+          weightLb: 50,
+        }),
+    ).toThrow(RangeError);
   });
 
   it("respects an explicit maxDexBonus override on medium armor", () => {
