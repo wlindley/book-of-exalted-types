@@ -1,19 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  Condition,
-  Conditions,
-  INDEFINITE_DURATION,
-  IndefiniteDuration,
-  TimeDuration,
-  conditions,
+  Condition, Conditions, INDEFINITE_DURATION, IndefiniteDuration, TimeDuration, conditions,
 } from "./index.js";
 
 describe("IndefiniteDuration and TimeDuration", () => {
   it("defaults omitted duration to the shared INDEFINITE_DURATION singleton", () => {
-    const state = conditions().withCondition(Condition.PRONE);
-    expect(state.entries[0]!.duration).toBe(INDEFINITE_DURATION);
-    expect(state.entries[0]!.duration).toBeInstanceOf(IndefiniteDuration);
-    expect(state.entries[0]!.duration.kind).toBe("indefinite");
+    const duration = conditions().withCondition(Condition.PRONE).entries[0]!.duration;
+    expect(duration).toBe(INDEFINITE_DURATION);
+    expect(duration).toBeInstanceOf(IndefiniteDuration);
   });
 
   it("normalizes TimeDurationSpec units into remainingSeconds", () => {
@@ -29,14 +23,18 @@ describe("IndefiniteDuration and TimeDuration", () => {
     expect(state.entries[0]!.duration).toEqual(new TimeDuration(60));
   });
 
-  it("rejects zero or negative TimeDuration values", () => {
-    expect(() => new TimeDuration(0)).toThrow(RangeError);
-    expect(() => TimeDuration.from({ seconds: 0 })).toThrow(RangeError);
-    expect(() => TimeDuration.from({ minutes: -1 })).toThrow(RangeError);
-  });
-
+  it("rejects zero remainingSeconds in TimeDuration constructor", () => { expect(() => new TimeDuration(0)).toThrow(RangeError); });
+  it("rejects zero total seconds in TimeDuration.from", () => { expect(() => TimeDuration.from({ seconds: 0 })).toThrow(RangeError); });
+  it("rejects empty TimeDurationSpec in TimeDuration.from", () => { expect(() => TimeDuration.from({})).toThrow(RangeError); });
+  it("rejects negative unit values in TimeDuration.from", () => { expect(() => TimeDuration.from({ minutes: -1 })).toThrow(RangeError); });
   it("rejects TimeDurationSpec that overflows MAX_SAFE_INTEGER seconds", () => {
     expect(() => TimeDuration.from({ days: Number.MAX_SAFE_INTEGER })).toThrow(RangeError);
+  });
+  it("rejects negative seconds in TimeDuration.advanceTime", () => { expect(() => new TimeDuration(10).advanceTime(-5)).toThrow(RangeError); });
+
+  it("returns the same frozen TimeDuration when advanceTime receives 0", () => {
+    const duration = new TimeDuration(10);
+    expect(duration.advanceTime(0)).toBe(duration);
   });
 
   it("retains distinct entries when the same condition has different durations", () => {
@@ -51,38 +49,49 @@ describe("IndefiniteDuration and TimeDuration", () => {
     expect(state.withCondition(Condition.POISONED, { duration: { rounds: 10 } })).toBe(state);
   });
 
-  it("ticks TimeDuration with advanceTime and expires at 0 remaining seconds", () => {
+  it("decrements TimeDuration remainingSeconds on partial advanceTime", () => {
     const state = conditions().withCondition(Condition.POISONED, { duration: { rounds: 2 } });
-    const afterOne = state.advanceTime({ rounds: 1 });
-    expect(afterOne.entries[0]!.duration).toEqual(new TimeDuration(6));
-    expect(afterOne.advanceTime({ rounds: 1 }).has(Condition.POISONED)).toBe(false);
+    expect(state.advanceTime({ rounds: 1 }).entries[0]!.duration).toEqual(new TimeDuration(6));
   });
 
-  it("returns the same frozen instance when advanceTime receives 0 or no timed entries exist", () => {
+  it("expires TimeDuration when advanceTime reaches 0 remainingSeconds", () => {
+    const state = conditions().withCondition(Condition.POISONED, { duration: { rounds: 1 } });
+    expect(state.advanceTime({ rounds: 1 }).has(Condition.POISONED)).toBe(false);
+  });
+
+  it("expires TimeDuration when advanceTime exceeds remainingSeconds", () => {
+    const state = conditions().withCondition(Condition.POISONED, { duration: { rounds: 1 } });
+    expect(state.advanceTime({ minutes: 1 }).has(Condition.POISONED)).toBe(false);
+  });
+
+  it("returns the same frozen instance when advanceTime receives 0 elapsed time", () => {
     const timed = conditions().withCondition(Condition.POISONED, { duration: { minutes: 1 } });
-    expect(timed.advanceTime({ seconds: 0 })).toBe(timed);
+    expect(timed.advanceTime({})).toBe(timed);
+  });
+
+  it("returns the same frozen instance when advanceTime runs on indefinite-only entries", () => {
     const indefinite = conditions().withCondition(Condition.PRONE);
     expect(indefinite.advanceTime({ minutes: 5 })).toBe(indefinite);
   });
 
   it("leaves indefinite Prone intact when timed Unconscious expires", () => {
-    const state = conditions().withCondition(Condition.UNCONSCIOUS, { duration: { rounds: 1 } });
-    const awake = state.advanceTime({ rounds: 1 });
+    const awake = conditions().withCondition(Condition.UNCONSCIOUS, { duration: { rounds: 1 } }).advanceTime({ rounds: 1 });
     expect(awake.has(Condition.UNCONSCIOUS)).toBe(false);
     expect(awake.has(Condition.PRONE)).toBe(true);
     expect(awake.entries[0]!.duration).toBe(INDEFINITE_DURATION);
   });
 
-  it("ticks and expires suppressed timed entries", () => {
-    const state = conditions()
-      .withCondition(Condition.POISONED, { duration: { rounds: 1 } })
-      .withCondition(Condition.PETRIFIED);
-    const after = state.advanceTime({ rounds: 1 });
-    expect(after.entries).toHaveLength(1);
-    expect(after.withoutCondition(Condition.PETRIFIED).has(Condition.POISONED)).toBe(false);
+  it("ticks suppressed timed entries before they expire", () => {
+    const state = conditions().withCondition(Condition.POISONED, { duration: { rounds: 2 } }).withCondition(Condition.PETRIFIED);
+    expect(state.advanceTime({ rounds: 1 }).entries[0]!.duration).toEqual(new TimeDuration(6));
   });
 
-  it("round-trips TimeDuration and IndefiniteDuration losslessly through JSON and Conditions constructor", () => {
+  it("expires suppressed timed entries once remainingSeconds reaches 0", () => {
+    const state = conditions().withCondition(Condition.POISONED, { duration: { rounds: 1 } }).withCondition(Condition.PETRIFIED);
+    expect(state.advanceTime({ rounds: 1 }).withoutCondition(Condition.PETRIFIED).has(Condition.POISONED)).toBe(false);
+  });
+
+  it("round-trips TimeDuration and IndefiniteDuration through JSON and Conditions constructor", () => {
     const original = conditions()
       .withCondition(Condition.POISONED, { source: "Trap", duration: { minutes: 1 } })
       .withCondition(Condition.PRONE);
