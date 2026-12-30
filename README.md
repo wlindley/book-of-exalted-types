@@ -6,9 +6,9 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 
 - **Immutable, JSON-Serializable Game State**: All domain specs, entities, roll records, and outcomes are frozen value objects with enumerable data properties so callers can snapshot, save/load, undo, or diff state at any step.
 - **Strict One-Way Module DAG & Narrow Subject Interfaces**: Lower-level modules define narrow structural `*Subject` interfaces (`AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`) that higher-level aggregates (`Creature`) implement—lower modules never depend on higher layers.
-- **Async Interceptor-Driven Resolvers**: Resolution pipelines (`D20TestResolver`, `DefenseResolver`, and higher-level `CombatResolver` / `TrapResolver`) use priority-ordered async interceptors so reactions, spells, conditions, and class features plug in cleanly without hardcoded `switch` chains, and return frozen `{ previous, next, ... }` transition records for logging and animation.
+- **Async Interceptor-Driven Resolvers**: Resolution pipelines (`D20TestResolver`, `DefenseResolver`, and higher-level `CombatResolver` / `TrapResolver`) use priority-ordered async interceptors so reactions, spells, conditions, and class features plug in cleanly without hardcoded `switch` chains. Stateless resolvers return frozen audit outcomes, while stateful resolvers return frozen `{ previous, next, ... }` transition records for logging and animation.
 - **Effects & Conditions as Composable Interceptors**: Conditions (e.g., `Prone`, `Poisoned`, `Paralyzed`, `Exhaustion`), Weapon Masteries (`Sap`, `Vex`), and temporary buffs express their rules via composable interceptor factories and serializable duration/expiry triggers.
-- **Optional Spatial Seam**: Rules that depend on distance, reach, cover, or visibility (e.g., Opportunity Attacks, 5-ft melee auto-crits, ranged attacks in close combat) query a narrow, optional spatial interface so both grid-based engines and theater-of-the-mind callers are supported without hardcoding a map representation.
+- **Optional Spatial Seam**: Rules that depend on distance, reach, cover, or visibility (e.g., Opportunity Attacks, 5-ft auto-crits on Paralyzed/Unconscious targets, ranged attacks in close combat) query a narrow, optional spatial interface so both grid-based engines and theater-of-the-mind callers are supported without hardcoding a map representation.
 
 ## Modules
 
@@ -22,7 +22,7 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 - [`book-of-exalted-types/defenses`](./src/defenses/README.md) — Hit Points, damage defenses, and async defense resolution.
 
 ### Planned Roadmap (DAG Order)
-1. **`conditions`** — The 15 SRD 5.2.1 conditions + Exhaustion, serializable durations, and composable `D20TestResolver` / `DefenseResolver` interceptors.
+1. **`conditions`** — The 15 SRD 5.2.1 conditions (including Exhaustion), serializable durations, and composable `D20TestResolver` / `DefenseResolver` interceptors.
 2. **`equipment`** — Weapons (properties + SRD 5.2.1 Weapon Masteries), armor/shields and base AC calculation, and tools (integrating with `skills` tool+skill synergy).
 3. **`creatures`** — Immutable `Creature` snapshots (PCs & monsters) implementing `AbilityCheckSubject`, `SavingThrowSubject`, and `DefenseSubject`.
 4. **`combat`** — Initiative/Surprise, turn/round order, action economy (Action, Bonus Action, Reaction, Movement), attacks, and `Encounter` + `CombatResolver`.
@@ -40,8 +40,8 @@ import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/
 import { CombatResolver, encounter, weaponAttack } from "book-of-exalted-types/combat";
 import { creature } from "book-of-exalted-types/creatures";
 import { hitPoints, ZeroHpRule } from "book-of-exalted-types/defenses";
-import { cryptoRng } from "book-of-exalted-types/dice";
-import { Armor, Shield, Weapon, WeaponMastery } from "book-of-exalted-types/equipment";
+import { SystemRandom } from "book-of-exalted-types/dice";
+import { Armor, Shield, Weapon } from "book-of-exalted-types/equipment";
 import { savingThrows } from "book-of-exalted-types/saving-throws";
 import { Skill, skills } from "book-of-exalted-types/skills";
 import { SRD_MONSTERS } from "book-of-exalted-types/srd";
@@ -64,14 +64,14 @@ const fighter = creature({
   armor: Armor.CHAIN_MAIL,
   shield: Shield.STANDARD,
   weapons: [Weapon.LONGSWORD],
-  weaponMasteries: [WeaponMastery.SAP],
+  weaponMasteries: [Weapon.LONGSWORD],
 });
 
 const goblin = SRD_MONSTERS.goblinWarrior.instantiate({ id: "gob-1" });
-const combat = new CombatResolver({ rng: cryptoRng });
+const combat = new CombatResolver(new SystemRandom());
 
 combat.register({
-  async onReactionOpportunity(event) {
+  async reactionOpportunity(event) {
     if (event.trigger.kind === "creature-leaving-reach" && event.reactor.id === "pc-1") {
       return event.take(weaponAttack(Weapon.LONGSWORD, { targetId: event.trigger.moverId }));
     }
@@ -88,10 +88,12 @@ while (!state.isOver) {
     );
     state = attack.next;
   } else {
-    state = (await combat.resolveMove(state, { to: { x: 6, y: 0 } })).next;
+    state = (await combat.resolveMove(state, { distance: 30, leavingReachOf: ["pc-1"] })).next;
   }
 
-  state = (await combat.endTurn(state)).next;
+  if (!state.isOver) {
+    state = (await combat.endTurn(state)).next;
+  }
 }
 
 const savedSnapshot = JSON.stringify(state);
@@ -105,7 +107,7 @@ import { Condition } from "book-of-exalted-types/conditions";
 import { creature } from "book-of-exalted-types/creatures";
 import { DamageType, damage } from "book-of-exalted-types/damage";
 import { hitPoints } from "book-of-exalted-types/defenses";
-import { D6, cryptoRng } from "book-of-exalted-types/dice";
+import { D6, SystemRandom, dice } from "book-of-exalted-types/dice";
 import { Tool } from "book-of-exalted-types/equipment";
 import { TrapResolver, trap } from "book-of-exalted-types/exploration";
 import { savingThrow, savingThrows } from "book-of-exalted-types/saving-throws";
@@ -146,21 +148,21 @@ let dartTrap = trap({
     save: savingThrow(Ability.DEX),
     dc: 15,
     onFail: {
-      damage: damage(2, D6, DamageType.PIERCING).plus(2, D6, DamageType.POISON),
+      damage: damage(dice(2, D6), DamageType.PIERCING).plus(dice(2, D6), DamageType.POISON),
       conditions: [{ condition: Condition.POISONED, duration: { minutes: 1 } }],
     },
     onSuccess: { damageMultiplier: 0.5 },
   },
 });
 
-const traps = new TrapResolver({ rng: cryptoRng });
+const traps = new TrapResolver(new SystemRandom());
 const passiveSpot = traps.checkPassiveDetection(rogue, dartTrap);
 const detection = passiveSpot.detected ? passiveSpot : await traps.search(rogue, dartTrap);
 
 if (detection.detected) {
-  dartTrap = detection.trap;
+  dartTrap = detection.next;
   const disarm = await traps.disarm(rogue, dartTrap);
-  dartTrap = disarm.trap;
+  dartTrap = disarm.next;
 }
 ```
 
