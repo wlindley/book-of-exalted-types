@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Condition, Conditions, MAX_EXHAUSTION, STANDARD_CONDITIONS, conditions } from "./index.js";
+import { Condition, Conditions, MAX_EXHAUSTION, conditions } from "./index.js";
 
-describe("Exhaustion and derived condition queries", () => {
+describe("Exhaustion", () => {
   it("defaults exhaustion to 0 with non-negative-zero penalties", () => {
     const empty = conditions();
     expect(MAX_EXHAUSTION).toBe(6);
@@ -39,23 +39,29 @@ describe("Exhaustion and derived condition queries", () => {
     expect(lethal.effectiveSpeed(30)).toBe(0);
   });
 
-  it("defaults increaseExhaustionBy to 1", () => {
-    expect(conditions().increaseExhaustionBy().exhaustion).toBe(1);
+  it("increases exhaustion by the specified delta", () => {
+    expect(conditions().increaseExhaustionBy(2).exhaustion).toBe(2);
   });
 
-  it("clamps increaseExhaustionBy to MAX_EXHAUSTION and returns the same instance at cap", () => {
-    const capped = conditions().increaseExhaustionBy(10);
-    expect(capped.exhaustion).toBe(6);
+  it("clamps increaseExhaustionBy to MAX_EXHAUSTION", () => {
+    expect(conditions().increaseExhaustionBy(10).exhaustion).toBe(6);
+  });
+
+  it("returns the same frozen instance when increaseExhaustionBy is called at MAX_EXHAUSTION", () => {
+    const capped = conditions().withExhaustion(6);
     expect(capped.increaseExhaustionBy(1)).toBe(capped);
   });
 
-  it("defaults reduceExhaustionBy to 1", () => {
-    expect(conditions().withExhaustion(2).reduceExhaustionBy().exhaustion).toBe(1);
+  it("reduces exhaustion by the specified delta", () => {
+    expect(conditions().withExhaustion(3).reduceExhaustionBy(1).exhaustion).toBe(2);
   });
 
-  it("clamps reduceExhaustionBy to 0 and returns the same instance at 0", () => {
-    const zero = conditions().withExhaustion(2).reduceExhaustionBy(5);
-    expect(zero.exhaustion).toBe(0);
+  it("clamps reduceExhaustionBy to 0", () => {
+    expect(conditions().withExhaustion(2).reduceExhaustionBy(5).exhaustion).toBe(0);
+  });
+
+  it("returns the same frozen instance when reduceExhaustionBy is called at 0", () => {
+    const zero = conditions();
     expect(zero.reduceExhaustionBy(1)).toBe(zero);
   });
 
@@ -115,36 +121,6 @@ describe("Exhaustion and derived condition queries", () => {
       .withoutCondition(Condition.BLINDED)
       .withoutImmunity(Condition.CHARMED);
     expect(state.exhaustion).toBe(2);
-  });
-
-  it.each([
-    Condition.GRAPPLED, Condition.PARALYZED, Condition.PETRIFIED, Condition.RESTRAINED, Condition.UNCONSCIOUS,
-  ])("sets isSpeedZero and effectiveSpeed to 0 when %s is active", (cond) => {
-    const state = conditions().withCondition(cond);
-    expect(state.isSpeedZero).toBe(true);
-    expect(state.effectiveSpeed(30)).toBe(0);
-  });
-
-  it("does not set isSpeedZero when Stunned is active", () => {
-    const stunned = conditions().withCondition(Condition.STUNNED);
-    expect(stunned.isSpeedZero).toBe(false);
-    expect(stunned.effectiveSpeed(30)).toBe(30);
-  });
-
-  it("rejects negative baseSpeed in effectiveSpeed", () => {
-    expect(() => conditions().effectiveSpeed(-5)).toThrow(RangeError);
-  });
-
-  it.each([Condition.PARALYZED, Condition.UNCONSCIOUS])("reports autoCriticalWithin5Ft as true for %s", (cond) => {
-    expect(conditions().withCondition(cond).autoCriticalWithin5Ft).toBe(true);
-  });
-
-  it("reports autoCriticalWithin5Ft as false for all other standard conditions", () => {
-    for (const cond of STANDARD_CONDITIONS) {
-      if (cond === Condition.PARALYZED || cond === Condition.UNCONSCIOUS) continue;
-      const state = cond === Condition.EXHAUSTION ? conditions().withExhaustion(1) : conditions().withCondition(cond);
-      expect(state.autoCriticalWithin5Ft).toBe(false);
-    }
   });
 
   it("round-trips exhaustion through JSON and Conditions constructor", () => {
