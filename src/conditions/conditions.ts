@@ -2,11 +2,14 @@ import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/vali
 import { Condition, condition, type NonExhaustionCondition } from "./condition.js";
 import {
   INDEFINITE_DURATION,
+  assertNonEmptyId,
   normalizeDuration,
   resolveTimeSeconds,
   type ConditionDuration,
   type ConditionDurationInput,
+  type RestType,
   type TimeDurationSpec,
+  type TurnPhase,
 } from "./duration.js";
 
 export const MAX_EXHAUSTION = 6;
@@ -308,6 +311,22 @@ export class Conditions {
     const seconds = resolveTimeSeconds(spec, 0);
     if (seconds === 0) return this;
     return this.#tickEntries((duration) => duration.advanceTime(seconds));
+  }
+
+  advanceTurn(actorId: string, phase: TurnPhase): Conditions {
+    assertNonEmptyId(actorId, "actorId");
+    return this.#tickEntries((duration) => duration.advanceTurn(actorId, phase));
+  }
+
+  finishRest(rest: RestType): Conditions {
+    const ticked = this.#tickEntries((duration) => duration.finishRest(rest));
+    return rest === "long" ? ticked.reduceExhaustionBy(1) : ticked;
+  }
+
+  endConcentration(casterId: string, effectId?: string): Conditions {
+    assertNonEmptyId(casterId, "casterId");
+    if (effectId !== undefined) assertNonEmptyId(effectId, "effectId");
+    return this.#tickEntries((duration) => duration.endConcentration(casterId, effectId));
   }
 }
 

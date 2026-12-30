@@ -1,5 +1,9 @@
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 
+export type TurnPhase = "start" | "end";
+export type RestType = "short" | "long";
+export type RestExpiry = RestType | "any";
+
 export interface TimeDurationSpec {
   readonly rounds?: number;
   readonly seconds?: number;
@@ -12,21 +16,35 @@ export interface TimeDurationSpec {
 export interface ConditionDuration {
   readonly kind: string;
   advanceTime(seconds: number): ConditionDuration | undefined;
+  advanceTurn(actorId: string, phase: TurnPhase): ConditionDuration | undefined;
+  finishRest(rest: RestType): ConditionDuration | undefined;
+  endConcentration(casterId: string, effectId?: string): ConditionDuration | undefined;
   equals(other: ConditionDuration): boolean;
 }
 
-export class IndefiniteDuration implements ConditionDuration {
+export function assertNonEmptyId(value: string, label: string): string {
+  if (value.trim().length === 0) throw new RangeError(`${label} must be a non-empty string`);
+  return value;
+}
+
+abstract class ConditionDurationBase implements ConditionDuration {
+  abstract readonly kind: string;
+  advanceTime(_seconds: number): ConditionDuration | undefined { return this; }
+  advanceTurn(_actorId: string, _phase: TurnPhase): ConditionDuration | undefined { return this; }
+  finishRest(_rest: RestType): ConditionDuration | undefined { return this; }
+  endConcentration(_casterId: string, _effectId?: string): ConditionDuration | undefined { return this; }
+  abstract equals(other: ConditionDuration): boolean;
+}
+
+export class IndefiniteDuration extends ConditionDurationBase {
   readonly kind = "indefinite" as const;
 
   constructor() {
+    super();
     Object.freeze(this);
   }
 
-  advanceTime(): IndefiniteDuration {
-    return this;
-  }
-
-  equals(other: ConditionDuration): boolean {
+  override equals(other: ConditionDuration): boolean {
     return other instanceof IndefiniteDuration;
   }
 }
@@ -34,11 +52,7 @@ export class IndefiniteDuration implements ConditionDuration {
 export const INDEFINITE_DURATION: IndefiniteDuration = new IndefiniteDuration();
 
 const UNIT_SECONDS: readonly (readonly [keyof Omit<TimeDurationSpec, "kind">, bigint])[] = Object.freeze([
-  ["seconds", 1n],
-  ["rounds", 6n],
-  ["minutes", 60n],
-  ["hours", 3600n],
-  ["days", 86400n],
+  ["seconds", 1n], ["rounds", 6n], ["minutes", 60n], ["hours", 3600n], ["days", 86400n],
 ]);
 
 export function resolveTimeSeconds(spec: TimeDurationSpec, minTotal: 0 | 1): number {
@@ -56,11 +70,12 @@ export function resolveTimeSeconds(spec: TimeDurationSpec, minTotal: 0 | 1): num
   return Number(total);
 }
 
-export class TimeDuration implements ConditionDuration {
+export class TimeDuration extends ConditionDurationBase {
   readonly kind = "time" as const;
   readonly remainingSeconds: number;
 
   constructor(remainingSeconds: number) {
+    super();
     assertSafeIntegerAtLeast(remainingSeconds, 1, "remainingSeconds");
     this.remainingSeconds = remainingSeconds + 0;
     Object.freeze(this);
@@ -70,20 +85,121 @@ export class TimeDuration implements ConditionDuration {
     return new TimeDuration(resolveTimeSeconds(spec, 1));
   }
 
-  advanceTime(seconds: number): TimeDuration | undefined {
+  override advanceTime(seconds: number): TimeDuration | undefined {
     assertSafeIntegerAtLeast(seconds, 0, "seconds");
     if (seconds === 0) return this;
     return seconds >= this.remainingSeconds ? undefined : new TimeDuration(this.remainingSeconds - seconds);
   }
 
-  equals(other: ConditionDuration): boolean {
+  override equals(other: ConditionDuration): boolean {
     return other instanceof TimeDuration && other.remainingSeconds === this.remainingSeconds;
+  }
+}
+
+export class TurnDuration extends ConditionDurationBase {
+  readonly kind = "until-turn" as const;
+  readonly actorId: string;
+  readonly phase: TurnPhase;
+  readonly turnsRemaining: number;
+
+  constructor(actorId: string, phase: TurnPhase, turnsRemaining = 1) {
+    super();
+    assertSafeIntegerAtLeast(turnsRemaining, 1, "turnsRemaining");
+    this.actorId = assertNonEmptyId(actorId, "actorId");
+    this.phase = phase;
+    this.turnsRemaining = turnsRemaining + 0;
+    Object.freeze(this);
+  }
+
+  override advanceTurn(actorId: string, phase: TurnPhase): TurnDuration | undefined {
+    if (actorId !== this.actorId || phase !== this.phase) return this;
+    return this.turnsRemaining <= 1 ? undefined : new TurnDuration(this.actorId, this.phase, this.turnsRemaining - 1);
+  }
+
+  override equals(other: ConditionDuration): boolean {
+    return (
+      other instanceof TurnDuration &&
+      other.actorId === this.actorId &&
+      other.phase === this.phase &&
+      other.turnsRemaining === this.turnsRemaining
+    );
+  }
+}
+
+export class RestDuration extends ConditionDurationBase {
+  readonly kind = "rest" as const;
+  readonly rest: RestExpiry;
+
+  constructor(rest: RestExpiry) {
+    super();
+    this.rest = rest;
+    Object.freeze(this);
+  }
+
+  override finishRest(rest: RestType): RestDuration | undefined {
+    return this.rest === "any" || this.rest === rest ? undefined : this;
+  }
+
+  override equals(other: ConditionDuration): boolean {
+    return other instanceof RestDuration && other.rest === this.rest;
+  }
+}
+
+export interface ConcentrationDurationOptions {
+  readonly effectId?: string;
+  readonly remainingSeconds?: number;
+  readonly duration?: TimeDurationSpec;
+}
+
+export class ConcentrationDuration extends ConditionDurationBase {
+  readonly kind = "concentration" as const;
+  readonly casterId: string;
+  readonly effectId?: string;
+  readonly remainingSeconds?: number;
+
+  constructor(casterId: string, options?: ConcentrationDurationOptions) {
+    super();
+    this.casterId = assertNonEmptyId(casterId, "casterId");
+    if (options?.effectId !== undefined) this.effectId = assertNonEmptyId(options.effectId, "effectId");
+    const seconds =
+      options?.remainingSeconds !== undefined
+        ? (assertSafeIntegerAtLeast(options.remainingSeconds, 1, "remainingSeconds"), options.remainingSeconds + 0)
+        : options?.duration !== undefined
+          ? resolveTimeSeconds(options.duration, 1)
+          : undefined;
+    if (seconds !== undefined) this.remainingSeconds = seconds;
+    Object.freeze(this);
+  }
+
+  override advanceTime(seconds: number): ConcentrationDuration | undefined {
+    if (this.remainingSeconds === undefined) return this;
+    if (seconds >= this.remainingSeconds) return undefined;
+    const opts: ConcentrationDurationOptions =
+      this.effectId !== undefined
+        ? { effectId: this.effectId, remainingSeconds: this.remainingSeconds - seconds }
+        : { remainingSeconds: this.remainingSeconds - seconds };
+    return new ConcentrationDuration(this.casterId, opts);
+  }
+
+  override endConcentration(casterId: string, effectId?: string): ConcentrationDuration | undefined {
+    if (casterId !== this.casterId) return this;
+    return effectId === undefined || this.effectId === effectId ? undefined : this;
+  }
+
+  override equals(other: ConditionDuration): boolean {
+    return (
+      other instanceof ConcentrationDuration && other.casterId === this.casterId &&
+      other.effectId === this.effectId && other.remainingSeconds === this.remainingSeconds
+    );
   }
 }
 
 export type SerializedConditionDuration =
   | { readonly kind: "indefinite" }
-  | { readonly kind: "time"; readonly remainingSeconds: number };
+  | { readonly kind: "time"; readonly remainingSeconds: number }
+  | { readonly kind: "until-turn"; readonly actorId: string; readonly phase: TurnPhase; readonly turnsRemaining?: number }
+  | { readonly kind: "rest"; readonly rest: RestExpiry }
+  | { readonly kind: "concentration"; readonly casterId: string; readonly effectId?: string; readonly remainingSeconds?: number };
 
 export type ConditionDurationInput = ConditionDuration | SerializedConditionDuration | TimeDurationSpec;
 
@@ -91,7 +207,18 @@ export function normalizeDuration(input?: ConditionDurationInput): ConditionDura
   if (input === undefined) return INDEFINITE_DURATION;
   if ("advanceTime" in input) return input;
   if ("kind" in input && input.kind !== undefined) {
-    return input.kind === "indefinite" ? INDEFINITE_DURATION : new TimeDuration(input.remainingSeconds);
+    switch (input.kind) {
+      case "indefinite": return INDEFINITE_DURATION;
+      case "time": return new TimeDuration(input.remainingSeconds);
+      case "until-turn": return new TurnDuration(input.actorId, input.phase, input.turnsRemaining);
+      case "rest": return new RestDuration(input.rest);
+      case "concentration": {
+        const opts: { effectId?: string; remainingSeconds?: number } = {};
+        if (input.effectId !== undefined) opts.effectId = input.effectId;
+        if (input.remainingSeconds !== undefined) opts.remainingSeconds = input.remainingSeconds;
+        return new ConcentrationDuration(input.casterId, opts);
+      }
+    }
   }
   return TimeDuration.from(input);
 }

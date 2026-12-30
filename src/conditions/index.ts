@@ -8,13 +8,20 @@ export {
   type StandardCondition,
 } from "./condition.js";
 export {
+  ConcentrationDuration,
   INDEFINITE_DURATION,
   IndefiniteDuration,
+  RestDuration,
   TimeDuration,
+  TurnDuration,
+  type ConcentrationDurationOptions,
   type ConditionDuration,
   type ConditionDurationInput,
+  type RestExpiry,
+  type RestType,
   type SerializedConditionDuration,
   type TimeDurationSpec,
+  type TurnPhase,
 } from "./duration.js";
 export {
   Conditions,

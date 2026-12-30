@@ -13,6 +13,9 @@ import {
   INDEFINITE_DURATION,
   IndefiniteDuration,
   TimeDuration,
+  TurnDuration,
+  RestDuration,
+  ConcentrationDuration,
   Conditions,
   MAX_EXHAUSTION,
   conditions,
@@ -23,6 +26,10 @@ import {
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
+  type TurnPhase,
+  type RestType,
+  type RestExpiry,
+  type ConcentrationDurationOptions,
   type ConditionDuration,
   type ConditionDurationInput,
   type SerializedConditionDuration,
@@ -53,11 +60,14 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 - `condition(name: string): Condition`: Trims, lowercases, and collapses internal whitespace to a single space in `name`. Throws `RangeError` if empty after trimming.
 - `isStandardCondition(value: Condition): value is StandardCondition`: Type guard checking whether `value` is one of the 15 SRD 5.2.1 conditions.
 
-### `ConditionDuration`, `IndefiniteDuration`, & `TimeDuration`
+### `ConditionDuration` & Built-In Duration Classes
 Polymorphic, JSON-serializable condition durations.
 
 - `INDEFINITE_DURATION` / `new IndefiniteDuration()`: Shared frozen singleton (`kind: "indefinite"`) used whenever `duration` is omitted on a condition entry.
 - `new TimeDuration(remainingSeconds: number)` / `TimeDuration.from(spec: TimeDurationSpec)`: Frozen time-based duration (`kind: "time"`, `remainingSeconds >= 1`), normalizing `TimeDurationSpec` (`{ rounds?, seconds?, minutes?, hours?, days? }`, 1 round = 6s, 1 min = 60s, 1 hr = 3600s, 1 day = 86400s).
+- `new TurnDuration(actorId: string, phase: TurnPhase, turnsRemaining?: number)`: Frozen turn-boundary duration (`kind: "until-turn"`, `TurnPhase = "start" | "end"`, `turnsRemaining` defaulting to `1`).
+- `new RestDuration(rest: RestExpiry)`: Frozen rest-expiry duration (`kind: "rest"`, `RestExpiry = "short" | "long" | "any"`).
+- `new ConcentrationDuration(casterId: string, options?: ConcentrationDurationOptions)`: Frozen concentration duration (`kind: "concentration"`, optional `effectId` and optional `remainingSeconds` / `duration` time cap ticked by `advanceTime`).
 - `ConditionDurationInput`: Accepts a `ConditionDuration` instance, a `SerializedConditionDuration` JSON object, or a `TimeDurationSpec` shorthand (such as `{ minutes: 1 }`).
 
 ### `Conditions`, `MAX_EXHAUSTION`, `ConditionSubject`, & `conditions()`
@@ -87,7 +97,10 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.withExhaustion(level: number): Conditions`: Sets absolute Exhaustion level (`0..6`; no-op if unchanged or increasing while immune to `Exhaustion`).
 - `state.increaseExhaustionBy(levels?: number): Conditions`: Increases Exhaustion by `levels` (default `1`, clamped at `6`; no-op if `0`, at cap, or immune).
 - `state.reduceExhaustionBy(levels?: number): Conditions`: Reduces Exhaustion by `levels` (default `1`, clamped at `0`; no-op if `0` or already `0`).
-- `state.advanceTime(spec: TimeDurationSpec): Conditions`: Advances elapsed time across all entries (including suppressed entries), expiring those that reach `0` remaining seconds and returning the same frozen instance when unchanged.
+- `state.advanceTime(spec: TimeDurationSpec): Conditions`: Advances elapsed time across all entries (including suppressed and capped concentration entries), expiring those that reach `0` remaining seconds and returning the same frozen instance when unchanged.
+- `state.advanceTurn(actorId: string, phase: TurnPhase): Conditions`: Advances matching `TurnDuration` entries for `actorId` and `phase`, expiring those that reach `0` turns remaining.
+- `state.finishRest(rest: RestType): Conditions`: Expires matching `RestDuration` entries (`"any"` or matching `rest`) and reduces Exhaustion by `1` when `rest === "long"`.
+- `state.endConcentration(casterId: string, effectId?: string): Conditions`: Expires matching `ConcentrationDuration` entries for `casterId` (and optional `effectId`).
 
 ### `conditionD20Interceptor()`
 Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/d20-test`) applying SRD 5.2.1 condition rules to ability checks, saving throws, attack rolls, and Exhaustion.
