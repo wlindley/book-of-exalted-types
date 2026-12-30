@@ -26,15 +26,7 @@ function normalizeUniqueDefenseScopes(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
 ): readonly DamageDefenseScope[] {
   if (!Array.isArray(scope)) return [normalizeDefenseScope(scope as DamageDefenseScope)];
-  const seen = new Set<DamageDefenseScope>();
-  const result: DamageDefenseScope[] = [];
-  for (const item of scope) {
-    const normalized = normalizeDefenseScope(item);
-    if (seen.has(normalized)) throw new RangeError(`Duplicate damage defense scope: ${normalized}`);
-    seen.add(normalized);
-    result.push(normalized);
-  }
-  return result;
+  return [...new Set(scope.map(normalizeDefenseScope))];
 }
 
 function freezeEntry(entry: DamageDefenseEntry): DamageDefenseEntry {
