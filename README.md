@@ -23,12 +23,11 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 - [`book-of-exalted-types/conditions`](./src/conditions/README.md) — Branded SRD 5.2.1 conditions, immunities, Exhaustion, and resolver interceptors.
 
 ### Planned Roadmap (DAG Order)
-1. **`conditions`** — The 15 SRD 5.2.1 conditions (including Exhaustion), serializable durations, and composable `D20TestResolver` / `DefenseResolver` interceptors.
-2. **`equipment`** — Weapons (properties + SRD 5.2.1 Weapon Masteries), armor/shields and base AC calculation, and tools (integrating with `skills` tool+skill synergy).
-3. **`creatures`** — Immutable `Creature` snapshots (PCs & monsters) implementing `AbilityCheckSubject`, `SavingThrowSubject`, and `DefenseSubject`.
-4. **`combat`** — Initiative/Surprise, turn/round order, action economy (Action, Bonus Action, Reaction, Movement), attacks, and `Encounter` + `CombatResolver`.
-5. **`exploration`** — Reusable `Trap` and `Hazard` specs, `TrapResolver`, and Short/Long Rest orchestration.
-6. **`spells` & `srd`** — Spell specs, spell slots, Concentration, casting rules, and typed SRD 5.2.1 catalog presets (weapons, armor, spells, monsters).
+1. **`equipment`** — Weapons (properties + SRD 5.2.1 Weapon Masteries), armor/shields and base AC calculation, and tools (integrating with `skills` tool+skill synergy).
+2. **`creatures`** — Immutable `Creature` snapshots (PCs & monsters) implementing `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`.
+3. **`combat`** — Initiative/Surprise, turn/round order, action economy (Action, Bonus Action, Reaction, Movement), attacks, and `Encounter` + `CombatResolver`.
+4. **`exploration`** — Reusable `Trap` and `Hazard` specs, `TrapResolver`, and Short/Long Rest orchestration.
+5. **`spells` & `srd`** — Spell specs, spell slots, Concentration, casting rules, and typed SRD 5.2.1 catalog presets (weapons, armor, spells, monsters).
 
 ## Directional API Vision
 
