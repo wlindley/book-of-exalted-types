@@ -30,12 +30,12 @@ Use when **any** of the following hold:
 In `**Rationale:**`, distinguish whether `Low` reflects a single isolated hunk to double-check or broader test-clarity/design friction.
 
 ### Anti-Hedging Rule
-Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, co-extracting a tiny ~10-line shared helper alongside its first new consumer, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, grouping closely related property/behavior checks on a simple newly-exported utility class or a tight, clearly readable two-case pairing on newly-added checks like `#132`/`#134`—as opposed to packing 3+ distinct behaviors into one test—or an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, checking representative tuple indices and length rather than listing every element in `toEqualTypeOf`, or harmless `+ 0` normalization). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
+Never choose `Low` out of generic caution (such as "reviewer might ask for more tests" or "could prefer a different name"), and do not downgrade an otherwise clean PR solely for low-salience code micro-nits that historically do not draw comments (e.g., a local helper vs. an inlined check, co-locating a single-module helper inside its consuming module, co-extracting a tiny ~10-line shared helper alongside its first new consumer, small internal refactors with clean tests like `#178` despite a minor unused internal type export or sync-bodied `async` observer callback, benign sibling-class constructor symmetry such as defaulting `groups = []` on `RollResult` to match `DicePool`, grouping closely related property/behavior checks on a simple newly-exported utility class or a tight, clearly readable two-case pairing on newly-added checks like `#132`/`#134`—as opposed to packing 3+ distinct behaviors into one test—or an extra `Object.isFrozen` check in a JSON test, omitting validation duplicates already tested in a sibling PR, checking representative tuple indices and length rather than listing every element in `toEqualTypeOf`, or harmless `+ 0` normalization). Keep the `High` bar strict: if you can name a concrete hunk likely to prompt a clarifying or design question, rate **`Low`**; if you cannot, rate **`High`**.
 
 ## Empirical Comment Triggers (Weighted Lens Beyond `AGENTS.md`)
 
-1. **Test granularity, file cohesion & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Mixing unrelated features into one `<x>-and-<y>.test.ts` file (`#133`, `#135`), packing 3+ distinct behaviors into a single test (`#138`), or over-claiming negative-scope coverage in a test title without asserting every excluded case (`#135`) reliably draw comments, as do tests whose math, intent, or difference from adjacent tests is not immediately obvious on a cold read (enforce `AGENTS.md §3` and `§5` strictly here).
-2. **Cold-read `"wait, why?"` terminology, filename ambiguity, type-redundancy & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), near-homonym sibling filenames whose ownership is unclear (`saving-throw.ts` vs. `saving-throws.ts` in `#133`), **any** runtime JS-defensive check or `as never`/`as unknown as` test for constraints TypeScript already enforces (`AGENTS.md §2` — `"Why do we need this? Shouldn't the type system protect us?"`; both `High` misses `#96` and `#110` hit this exact trigger), or a test/hunk that *appears* to contradict an earlier design agreement on a quick read (even when consistent on closer inspection), reliably draw clarifying threads.
+1. **Test granularity, file cohesion & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. Mixing unrelated features into one `<x>-and-<y>.test.ts` file (`#133`, `#135`, `#167`), packing 3+ distinct behaviors into a single test (`#138`, `#177`), array-packing unrelated assertions into `expect([a, b, c]).toEqual([...])` (`#177`, `#179`, `#180`), over-claiming `"all"` or negative-scope coverage while checking only 1 item (`#135`, `#177`, `#180`), or duplicating lower-level module invariant tests (`#171`) reliably draw comments, as do tests whose math, intent, or difference from adjacent tests is not immediately obvious on a cold read (enforce `AGENTS.md §3` and `§5` strictly here).
+2. **Cold-read `"wait, why?"` terminology, filename ambiguity, sibling-API inconsistency & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), near-homonym sibling filenames whose ownership is unclear (`saving-throw.ts` vs. `saving-throws.ts` in `#133`), sibling-method parameter-style inconsistency on the same class (`withCondition(cond, { source })` vs. `withImmunity(cond, source)` in `#166`), **any** runtime JS-defensive check or `as never`/`as unknown as` test for constraints TypeScript already enforces (`AGENTS.md §2` — `"Why do we need this? Shouldn't the type system protect us?"`; both `High` misses `#96` and `#110` hit this exact trigger), or a test/hunk that *appears* to contradict an earlier design agreement or domain rule on a quick read (`#175` origin-less `Frightened`), reliably draw clarifying threads.
 3. **Cross-module parity, untested extractions & stack hygiene:** Introducing a new testing pattern in one module, duplicating setup helpers across files (`AGENTS.md §3`), extracting a newly public/internal helper or method in a refactoring PR without direct unit tests in the same PR (`#149`), or spilling tests/fixes into a later or catch-all polish PR (`AGENTS.md §4`, `#159`) reliably draws `"Have we done this elsewhere?"`, `"Extract a shared helper"`, `"New code should have tests in the same PR"`, or `"Why is this test in this PR?"` threads.
 
 ## Major Decisions vs. Noise
@@ -51,25 +51,25 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 40 | 37 | 3 |
-| `Low` (incl. pre-collapse `Medium`) | 28 | 8 | 20 |
+| `High` | 46 | 40 | 6 |
+| `Low` (incl. pre-collapse `Medium`) | 36 | 9 | 27 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #139 | `High` | No-comment (`LGTM`) | Hit | Small, crisp `DeathSaves` state tracker with `stabilize`/`reset` and focused tests merged cleanly. |
-| #140 | `High` | No-comment (`LGTM`) | Hit | Minimal `DeathSaves.applyDamage` slice with symmetric tests merged cleanly. |
-| #141 | `High` | No-comment (`LGTM`) | Hit | Clean `DeathSaveTransition` (private constructor + `static {}`) and `applySave` slice merged cleanly. |
-| #148 | `High` | No-comment (`LGTM`) | Hit | Minimal 18-LOC signed `DamagePool.minus` change with focused tests merged cleanly. |
-| #149 | `High` | Substantive comments | Miss | Extracted `InterceptorRegistry.snapshot` lacked direct unit tests in the refactoring PR (graduated to `AGENTS.md` §3). |
-| #150 | `Low` | Substantive comments | Hit | Bundled `-0` + JSON test and `HitPoints` feature-slicing feedback drew comments. |
-| #151 | `Low` | Substantive comments | Hit | Default `DamageType.FIRE` helper, bundled cases, custom-type symmetry, and duplicate-scope rejection vs. dedupe drew comments. |
-| #152 | `Low` | Substantive comments | Hit | Untested `normalizeTagOptions`, bundled cases, missing tag-scoped Vulnerability, and test-file placement drew comments. |
-| #153 | `Low` | Substantive comments | Hit | Private `#threshold` breaking JSON, `adjustment` ambiguity, at-only threshold test, and test-file placement drew comments. |
-| #154 | `Low` | Substantive comments | Hit | Bundled mega-tests, `reduceMax`/`restoreMax` & `minMax` naming, and HP-helper test placement drew comments. |
-| #155 | `Low` | Substantive comments | Hit | Duplicated `hit` helper, tangled priority-order test, and bundled `beforeDefenses`/observer tests drew comments. |
-| #156 | `Low` | Substantive comments | Hit | Bundled `beforeZeroHp` tests and an artificial coverage-only test (fixed via `?.`) drew comments. |
-| #157 | `Low` | Substantive comments | Hit | Two mega-tests bundling all heal behaviors and errors drew comments. |
-| #158 | `Low` | Substantive comments | Hit | Bundled temp-HP cases and `.replace().replace()` / `.keep().keep()` coverage artifacts drew comments. |
 | #159 | `Low` | Substantive comments (closed) | Hit | Catch-all polish PR with `defenses-hardening.test.ts` and dummy `{ context: {} }` was folded into #150–#158 and closed. |
+| #164 | `High` | No-comment (`LGTM`) | Hit | Clean `AbilityCheckTag` slice; reviewer explicitly praised test structure and granularity. |
+| #165 | `Low` | Substantive comments | Hit | `if (...) throw` test guard, `originId` optionality/blank behavior, and `new Conditions(...)` vs `conditions()` drew comments. |
+| #166 | `High` | Substantive comments | Miss | `source` passing inconsistency between `withCondition` and `withImmunity` and `new Conditions(...)` setup drew comments. |
+| #167 | `Low` | Substantive comments | Hit | Unwanted `= 1` defaults on exhaustion deltas, bundled clamping tests, and unrelated speed/critical tests in `exhaustion.test.ts`. |
+| #168 | `Low` | Substantive comments | Hit | Raw `resolve()` vs auto-fail question and priority test lacking bracketing probes drew comments. |
+| #169 | `High` | No-comment (`LGTM`) | Hit | Clean attack-roll condition rules and focused tests merged without comments. |
+| #170 | `Low` | Substantive comments | Hit | Clarifying question on why `passiveScoreWithConditions` returns `undefined` on sight/hearing auto-fail. |
+| #171 | `High` | Substantive comments | Miss | Redundant non-stacking Resistance test (already in `damage-defenses.test.ts`) and unclear extractor test title drew comments. |
+| #175 | `High` | Substantive comments | Miss | Origin-less `Frightened` in `origins.test.ts` surfaced a real semantic question and unclear test title drew comments. |
+| #176 | `High` | No-comment (`LGTM`) | Hit | Clean `IndefiniteDuration`/`TimeDuration` slice; reviewer praised test structure and granularity. |
+| #177 | `Low` | Substantive comments | Hit | Array-packed `expect([...])`, bundled tests, `"all"` testing 1 item, and `ConcentrationDuration` `TimeDurationSpec` ergonomics. |
+| #178 | `Low` | No-comment (`LGTM`) | Over-cautious | Small internal interceptor refactor merged cleanly without comments. |
+| #179 | `Low` | Substantive comments | Hit | Array-packed `expect([...]).toEqual([...])` assertions throughout `condition-resolver.test.ts` drew comments. |
+| #180 | `Low` | Substantive comments | Hit | Array-packed `expect([...]).toEqual([...])` assertions and `"all"` checking only 1 effect drew comments. |
