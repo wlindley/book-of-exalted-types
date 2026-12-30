@@ -34,35 +34,45 @@ function involvesStrOrDex(test: EquipmentD20Snapshot["test"]): boolean {
   return isStrOrDex(test.ability);
 }
 
+function hasArmorStealthDisadvantage(snapshot: EquipmentD20Snapshot): boolean {
+  return (
+    snapshot.armor?.stealthDisadvantage === true &&
+    snapshot.test.kind === "ability-check" &&
+    snapshot.test.ability === Ability.DEX &&
+    snapshot.test.skill === Skill.STEALTH
+  );
+}
+
+function hasUntrainedArmorDisadvantage(snapshot: EquipmentD20Snapshot): boolean {
+  return (
+    snapshot.armor !== undefined &&
+    snapshot.proficiencies !== undefined &&
+    !snapshot.proficiencies.hasArmorTraining(snapshot.armor) &&
+    involvesStrOrDex(snapshot.test)
+  );
+}
+
+function hasHeavyWeaponDisadvantage(snapshot: EquipmentD20Snapshot): boolean {
+  return (
+    snapshot.test.kind === "attack-roll" &&
+    snapshot.weapon !== undefined &&
+    snapshot.abilities !== undefined &&
+    snapshot.weapon.hasHeavyDisadvantageFor(snapshot.abilities)
+  );
+}
+
 function applyEquipmentEffects<TContext>(
   test: D20Test<TContext>,
   snapshot: EquipmentD20Snapshot,
 ): D20Test<TContext> {
   let next = test;
-  const { armor, proficiencies, weapon, abilities } = snapshot;
-  if (
-    armor !== undefined &&
-    armor.stealthDisadvantage &&
-    snapshot.test.kind === "ability-check" &&
-    snapshot.test.ability === Ability.DEX &&
-    snapshot.test.skill === Skill.STEALTH
-  ) {
-    next = next.withDisadvantage(armor.name);
+  if (hasArmorStealthDisadvantage(snapshot)) {
+    next = next.withDisadvantage(snapshot.armor!.name);
   }
-  if (
-    armor !== undefined &&
-    proficiencies !== undefined &&
-    !proficiencies.hasArmorTraining(armor) &&
-    involvesStrOrDex(snapshot.test)
-  ) {
+  if (hasUntrainedArmorDisadvantage(snapshot)) {
     next = next.withDisadvantage("No Armor Training");
   }
-  if (
-    snapshot.test.kind === "attack-roll" &&
-    weapon !== undefined &&
-    abilities !== undefined &&
-    weapon.hasHeavyDisadvantageFor(abilities)
-  ) {
+  if (hasHeavyWeaponDisadvantage(snapshot)) {
     next = next.withDisadvantage("Heavy Weapon");
   }
   return next;

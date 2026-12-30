@@ -1,6 +1,6 @@
 # `book-of-exalted-types/equipment`
 
-Immutable, JSON-serializable D&D 5e (SRD 5.2.1) equipment, armor, shields, and Armor Class calculation.
+Immutable, JSON-serializable D&D 5e (SRD 5.2.1) armor, shields, weapons, tools, Armor Class calculation, proficiencies, and D20 interceptors.
 
 ## Imports
 
@@ -94,11 +94,14 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - Query methods: `hasArmorTraining(target: Armor | ArmorCategory)`, `isProficientWithWeapon(target: WeaponTarget)` (checks `weaponCategories` + `weapons` for `Weapon`, or `weapons` for a `string` ID), `hasWeaponMastery(target: WeaponTarget)`, `hasToolProficiency(target: Tool)`.
 - `applyToolProficiency(check, targetTool, proficiencies)`: Calls `check.withToolProficiency(tool(targetTool))` (passing the normalized tool name as provenance `source`) when proficient to trigger SRD 5.2.1 Tool + Skill Synergy, or returns `check` unchanged.
 
-### `equipmentD20Interceptor(getSnapshot, options?)`
-Returns a stateless `D20TestInterceptor<TContext>` that applies equipment-driven Disadvantage during `beforeRoll`:
-- Armor `stealthDisadvantage` on `DEX (Stealth)` ability checks.
-- Lack of armor training on any STR or DEX ability check, saving throw, or attack roll.
-- `Heavy` weapon Disadvantage on Melee attacks with `STR < 13` or Ranged attacks with `DEX < 13`.
+### `equipmentD20Interceptor(options?)` & `equipmentD20Interceptor(extract, options?)`
+Returns a stateless `D20TestInterceptor<TContext>` accepting either a context extending `EquipmentD20Snapshot` directly or an `extract(context) => EquipmentD20Snapshot | undefined` callback plus optional `EquipmentInterceptorOptions` (`{ priority? }`).
+- `EquipmentAttackContext`: `{ kind: "attack-roll"; ability?: Ability }`.
+- `EquipmentD20Snapshot`: `{ test: AbilityCheckContext | SavingThrowContext | EquipmentAttackContext; abilities?: AbilityScores; armor?: Armor; proficiencies?: EquipmentProficiencies; weapon?: Weapon }`.
+- Applies Disadvantage during `beforeRoll` for:
+  - Armor `stealthDisadvantage` on `DEX (Stealth)` ability checks.
+  - Lack of armor training on any STR or DEX ability check, saving throw, or attack roll (skipped when `proficiencies` is omitted).
+  - `Heavy` weapon Disadvantage on Melee attacks with `STR < 13` or Ranged attacks with `DEX < 13`.
 
 ## Usage Example
 

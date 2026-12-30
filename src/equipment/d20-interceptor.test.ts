@@ -47,33 +47,39 @@ describe("equipmentD20Interceptor", () => {
     expect(result.total).toBe(17);
   });
 
-  it("imposes Disadvantage on STR and DEX ability checks when lacking armor training", async () => {
+  it("imposes Disadvantage on Strength ability checks when lacking armor training", async () => {
     const profile = abilityCheckProfile();
-    const resolver = new D20TestResolver<EquipmentD20Snapshot>(sequenceRng([18, 5, 16, 3]));
+    const resolver = new D20TestResolver<EquipmentD20Snapshot>(sequenceRng([18, 5]));
     resolver.register(equipmentD20Interceptor((ctx) => ctx));
-    const ath = profile.d20Test(skillCheck(Skill.ATHLETICS));
-    const acro = profile.d20Test(skillCheck(Skill.ACROBATICS));
-    const athResult = await resolver.resolve(
+    const check = profile.d20Test(skillCheck(Skill.ATHLETICS));
+    const result = await resolver.resolve(
       d20Test<EquipmentD20Snapshot>({
-        test: ath.context,
+        test: check.context,
         armor: Armor.LEATHER,
         proficiencies: equipmentProficiencies(),
       }),
     );
-    const acroResult = await resolver.resolve(
-      d20Test<EquipmentD20Snapshot>({
-        test: acro.context,
-        armor: Armor.LEATHER,
-        proficiencies: equipmentProficiencies(),
-      }),
-    );
-    expect(athResult.slots).toHaveLength(2);
-    expect(athResult.total).toBe(5);
-    expect(acroResult.slots).toHaveLength(2);
-    expect(acroResult.total).toBe(3);
+    expect(result.slots).toHaveLength(2);
+    expect(result.total).toBe(5);
   });
 
-  it("does not impose armor training Disadvantage on non-STR/DEX saving throws", async () => {
+  it("imposes Disadvantage on Dexterity ability checks when lacking armor training", async () => {
+    const profile = abilityCheckProfile();
+    const resolver = new D20TestResolver<EquipmentD20Snapshot>(sequenceRng([16, 3]));
+    resolver.register(equipmentD20Interceptor((ctx) => ctx));
+    const check = profile.d20Test(skillCheck(Skill.ACROBATICS));
+    const result = await resolver.resolve(
+      d20Test<EquipmentD20Snapshot>({
+        test: check.context,
+        armor: Armor.LEATHER,
+        proficiencies: equipmentProficiencies(),
+      }),
+    );
+    expect(result.slots).toHaveLength(2);
+    expect(result.total).toBe(3);
+  });
+
+  it("imposes Disadvantage on Strength saving throws when lacking armor training", async () => {
     const saves = new SavingThrowProfile({
       abilities: abilityScores(),
       proficiencyBonus: new ProficiencyBonus(2),
@@ -81,19 +87,19 @@ describe("equipmentD20Interceptor", () => {
     });
     const resolver = new D20TestResolver<EquipmentD20Snapshot>(sequenceRng([17, 4]));
     resolver.register(equipmentD20Interceptor((ctx) => ctx));
-    const wisSave = saves.d20Test(savingThrow(Ability.WIS));
+    const strSave = saves.d20Test(savingThrow(Ability.STR));
     const result = await resolver.resolve(
       d20Test<EquipmentD20Snapshot>({
-        test: wisSave.context,
+        test: strSave.context,
         armor: Armor.LEATHER,
         proficiencies: equipmentProficiencies(),
       }),
     );
-    expect(result.slots).toHaveLength(1);
-    expect(result.total).toBe(17);
+    expect(result.slots).toHaveLength(2);
+    expect(result.total).toBe(4);
   });
 
-  it("imposes Disadvantage on STR and DEX saving throws when lacking armor training", async () => {
+  it("imposes Disadvantage on Dexterity saving throws when lacking armor training", async () => {
     const saves = new SavingThrowProfile({
       abilities: abilityScores(),
       proficiencyBonus: new ProficiencyBonus(2),
@@ -111,6 +117,28 @@ describe("equipmentD20Interceptor", () => {
     );
     expect(result.slots).toHaveLength(2);
     expect(result.total).toBe(4);
+  });
+
+  it("does not impose armor training Disadvantage on CON, INT, WIS, or CHA saving throws", async () => {
+    const saves = new SavingThrowProfile({
+      abilities: abilityScores(),
+      proficiencyBonus: new ProficiencyBonus(2),
+      savingThrows: savingThrows(),
+    });
+    for (const ability of [Ability.CON, Ability.INT, Ability.WIS, Ability.CHA]) {
+      const resolver = new D20TestResolver<EquipmentD20Snapshot>(sequenceRng([17, 4]));
+      resolver.register(equipmentD20Interceptor((ctx) => ctx));
+      const save = saves.d20Test(savingThrow(ability));
+      const result = await resolver.resolve(
+        d20Test<EquipmentD20Snapshot>({
+          test: save.context,
+          armor: Armor.LEATHER,
+          proficiencies: equipmentProficiencies(),
+        }),
+      );
+      expect(result.slots).toHaveLength(1);
+      expect(result.total).toBe(17);
+    }
   });
 
   it("imposes Disadvantage on Heavy melee weapon attacks when Strength is below 13", async () => {
@@ -157,9 +185,31 @@ describe("equipmentD20Interceptor", () => {
 
   it("no-ops when snapshot extractor returns undefined", async () => {
     const resolver = new D20TestResolver(sequenceRng([15]));
-    resolver.register(equipmentD20Interceptor(() => undefined, { priority: 10 }));
+    resolver.register(equipmentD20Interceptor(() => undefined));
     const result = await resolver.resolve(d20Test());
     expect(result.slots).toHaveLength(1);
     expect(result.total).toBe(15);
+  });
+
+  it("respects priority ordering between higher and lower priority interceptors", async () => {
+    const order: string[] = [];
+    const resolver = new D20TestResolver<EquipmentD20Snapshot>(sequenceRng([15]));
+    resolver.register({ priority: 20, beforeRoll: () => { order.push("high"); } });
+    resolver.register(
+      equipmentD20Interceptor(
+        (ctx) => {
+          order.push("equipment");
+          return ctx;
+        },
+        { priority: 10 },
+      ),
+    );
+    resolver.register({ priority: 5, beforeRoll: () => { order.push("low"); } });
+    await resolver.resolve(
+      d20Test<EquipmentD20Snapshot>({
+        test: { kind: "attack-roll", ability: Ability.STR },
+      }),
+    );
+    expect(order).toEqual(["high", "equipment", "low"]);
   });
 });
