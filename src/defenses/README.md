@@ -46,9 +46,9 @@ Immutable, JSON-serializable damage defense configuration (using `DamageType` an
 - `defenses.withDamageThreshold(value, source?)` / `withoutDamageThreshold()`: Sets (safe integer `>= 1`) or clears an instance-level Damage Threshold.
 
 ### `DefendedDamage`
-Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefenses` in strict SRD 5.2.1 order: Stage 1 (`multiplier` per bucket → single-pool persistent `adjustments`, untyped `DamageResult.reductions`, and per-call `adjustment` across non-immune buckets in insertion order, clamped `>= 0`) → Stage 2 Resistance (`Math.floor(n / 2)`) → Stage 3 Vulnerability (`n * 2`), with Immunity forcing `0` and Damage Threshold blocking when `0 < preThresholdTotal < threshold`.
+Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefenses` in strict SRD 5.2.1 order: Stage 1 (`multiplier` per bucket → single-pool persistent `adjustments` and untyped `DamageResult.reductions` across non-immune buckets in insertion order, clamped `>= 0`) → Stage 2 Resistance (`Math.floor(n / 2)`) → Stage 3 Vulnerability (`n * 2`), with Immunity forcing `0` and Damage Threshold blocking when `0 < preThresholdTotal < threshold`.
 
-- **Properties**: `input` (`DamageResult`), `components` (`readonly DefendedDamageComponent[]`), derived `preThresholdTotal`, `thresholdBlocked`, `total`, `byType` (`ReadonlyMap<DamageType, number>`), and `totalOf(type)`.
+- **Properties**: `input` (`DamageResult`), `components` (`readonly DefendedDamageComponent[]`), `damageThreshold` (`DamageThreshold | undefined`), derived `preThresholdTotal`, `thresholdBlocked`, `total`, `byType` (`ReadonlyMap<DamageType, number>`), and `totalOf(type)`.
 
 ### `HitPoints`, `hitPoints()`, & `HitPointDamageEffect`
 Immutable, JSON-serializable Hit Points value object.
@@ -62,7 +62,7 @@ Immutable, JSON-serializable Hit Points value object.
 Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageResult` to a target's Hit Points.
 
 - `DefenseSubject`: `{ readonly hitPoints: HitPoints; readonly damageDefenses?: DamageDefenses }`.
-- `ResolveDamageOptions<TContext>`: `{ readonly multiplier?: number; readonly adjustment?: number; readonly context?: TContext }`.
+- `ResolveDamageOptions<TContext>`: `{ readonly multiplier?: number; readonly context: TContext }` (`context` is required when `TContext` excludes `undefined`, optional otherwise).
 - `new DefenseResolver<TContext>()`: Creates a resolver instance.
 - `await resolver.resolveDamage(target, damage, options?)`: Evaluates `target.damageDefenses`, absorbs damage with Temporary Hit Points first, and reduces `current` Hit Points.
 - `DamageResolution<TContext>`: Frozen library-produced record exposing `defended`, `previous`, `next`, `damage`, `temporaryAbsorbed`, `hitPointsLost`, `overflow`, `effect`, and `context`.

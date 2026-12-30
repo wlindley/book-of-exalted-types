@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dice } from "../dice/index.js";
 import { DamageType, damage } from "../damage/index.js";
+import { flatDamage } from "../testing/damage-helpers.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   DamageDefenses,
@@ -10,32 +11,34 @@ import {
   objectDefenses,
 } from "./index.js";
 
-describe("Stage 1 multiplier/adjustment and DamageThreshold", () => {
+describe("Stage 1 multiplier and DamageThreshold", () => {
   it("applies Stage 1 multiplier per bucket before flat reductions and Stage 2 Resistance", async () => {
     const defenses = damageDefenses()
-      .minus(DamageType.FIRE, 2)
+      .minus(DamageType.FIRE, 3)
       .withResistance(DamageType.FIRE);
-    const fireball = damage(dice().plus(27), DamageType.FIRE).roll(sequenceRng([]));
     const res = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(40), damageDefenses: defenses },
-      fireball,
-      { multiplier: 0.5, adjustment: 1 },
+      flatDamage(27, DamageType.FIRE),
+      { multiplier: 0.5 },
     );
-    expect(res.defended.total).toBe(6);
+    expect(res.defended.total).toBe(5);
   });
 
-  it("blocks post-defense total strictly below Damage Threshold and passes total >= threshold", async () => {
+  it("blocks post-defense total strictly below Damage Threshold", async () => {
     const wall = objectDefenses().withDamageThreshold(10, "Stone Wall");
     const blocked = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(50), damageDefenses: wall },
-      damage(dice().plus(9), DamageType.BLUDGEONING).roll(sequenceRng([])),
+      flatDamage(9, DamageType.BLUDGEONING),
     );
     expect(blocked.defended.preThresholdTotal).toBe(9);
     expect(blocked.defended.thresholdBlocked).toBe(true);
     expect(blocked.defended.total).toBe(0);
     expect(blocked.defended.totalOf(DamageType.BLUDGEONING)).toBe(0);
     expect(blocked.next.current).toBe(50);
+  });
 
+  it("passes post-defense total at or above Damage Threshold", async () => {
+    const wall = objectDefenses().withDamageThreshold(10, "Stone Wall");
     const passed = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(50), damageDefenses: wall },
       damage(dice().plus(6), DamageType.BLUDGEONING).plus(dice().plus(4), DamageType.FIRE).roll(sequenceRng([])),
@@ -50,26 +53,41 @@ describe("Stage 1 multiplier/adjustment and DamageThreshold", () => {
     const wall = objectDefenses().withDamageThreshold(10, "Stone Wall");
     const immune = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(50), damageDefenses: wall },
-      damage(dice().plus(8), DamageType.POISON).roll(sequenceRng([])),
+      flatDamage(8, DamageType.POISON),
     );
     expect(immune.defended.preThresholdTotal).toBe(0);
     expect(immune.defended.thresholdBlocked).toBe(false);
     expect(immune.defended.total).toBe(0);
   });
 
-  it("supports sourceless damageThreshold, withoutDamageThreshold(), and no-op when unset", () => {
+  it("preserves damageThreshold in DefendedDamage JSON serialization", async () => {
+    const wall = objectDefenses().withDamageThreshold(15, "Stone Wall");
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(50), damageDefenses: wall },
+      flatDamage(12, DamageType.BLUDGEONING),
+    );
+    expect(res.defended.damageThreshold).toEqual({ value: 15, source: "Stone Wall" });
+    expect(JSON.parse(JSON.stringify(res.defended)).damageThreshold).toEqual({ value: 15, source: "Stone Wall" });
+  });
+
+  it("supports sourceless damageThreshold and clearing it with withoutDamageThreshold()", () => {
     const withThreshold = new DamageDefenses({ damageThreshold: { value: 12 } });
     expect(withThreshold.damageThreshold).toEqual({ value: 12 });
     expect(withThreshold.withoutDamageThreshold().damageThreshold).toBeUndefined();
-    expect(damageDefenses().withoutDamageThreshold()).toBe(damageDefenses());
   });
 
-  it("rejects invalid damageThreshold, multiplier, and adjustment values", async () => {
-    expect(() => damageDefenses().withDamageThreshold(0)).toThrow(RangeError);
-    expect(() => damageDefenses().withDamageThreshold(1.5)).toThrow(RangeError);
-    const hit = damage(dice().plus(5), DamageType.FIRE).roll(sequenceRng([]));
-    await expect(new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, hit, { multiplier: -1 })).rejects.toThrow(RangeError);
-    await expect(new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, hit, { multiplier: Number.NaN })).rejects.toThrow(RangeError);
-    await expect(new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, hit, { adjustment: 1.5 })).rejects.toThrow(RangeError);
+  it("treats withoutDamageThreshold() as a no-op returning the same frozen instance when unset", () => {
+    const base = damageDefenses();
+    expect(base.withoutDamageThreshold()).toBe(base);
+  });
+
+  it.each([0, -5, 1.5])("rejects invalid damageThreshold %s", (bad) => {
+    expect(() => damageDefenses().withDamageThreshold(bad)).toThrow(RangeError);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("rejects invalid multiplier %s", async (bad) => {
+    await expect(
+      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(5, DamageType.FIRE), { multiplier: bad }),
+    ).rejects.toThrow(RangeError);
   });
 });
