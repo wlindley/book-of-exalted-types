@@ -148,7 +148,6 @@ export class RestDuration extends ConditionDurationBase {
 export interface ConcentrationDurationOptions {
   readonly effectId?: string;
   readonly remainingSeconds?: number;
-  readonly duration?: TimeDurationSpec;
 }
 
 export class ConcentrationDuration extends ConditionDurationBase {
@@ -161,18 +160,16 @@ export class ConcentrationDuration extends ConditionDurationBase {
     super();
     this.casterId = assertNonEmptyId(casterId, "casterId");
     if (options?.effectId !== undefined) this.effectId = assertNonEmptyId(options.effectId, "effectId");
-    const seconds =
-      options?.remainingSeconds !== undefined
-        ? (assertSafeIntegerAtLeast(options.remainingSeconds, 1, "remainingSeconds"), options.remainingSeconds + 0)
-        : options?.duration !== undefined
-          ? resolveTimeSeconds(options.duration, 1)
-          : undefined;
-    if (seconds !== undefined) this.remainingSeconds = seconds;
+    if (options?.remainingSeconds !== undefined) {
+      assertSafeIntegerAtLeast(options.remainingSeconds, 1, "remainingSeconds");
+      this.remainingSeconds = options.remainingSeconds + 0;
+    }
     Object.freeze(this);
   }
 
   override advanceTime(seconds: number): ConcentrationDuration | undefined {
-    if (this.remainingSeconds === undefined) return this;
+    assertSafeIntegerAtLeast(seconds, 0, "seconds");
+    if (this.remainingSeconds === undefined || seconds === 0) return this;
     if (seconds >= this.remainingSeconds) return undefined;
     const opts: ConcentrationDurationOptions =
       this.effectId !== undefined
