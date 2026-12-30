@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { InterceptorRegistry, type PrioritizedInterceptor } from "./interceptors.js";
+import {
+  InterceptorRegistry,
+  runObservers,
+  runTransform,
+  type PrioritizedInterceptor,
+} from "./interceptors.js";
 
 interface NamedInterceptor extends PrioritizedInterceptor {
   readonly name: string;
@@ -54,5 +59,27 @@ describe("InterceptorRegistry", () => {
   it("rejects non-finite priority on per-call snapshot interceptors", () => {
     const registry = new InterceptorRegistry<NamedInterceptor>();
     expect(() => registry.snapshot([{ name: "bad", priority: Number.NaN }])).toThrow(RangeError);
+  });
+});
+
+describe("runTransform and runObservers", () => {
+  it("chains matching async transforms and ignores void returns", async () => {
+    const result = await runTransform(
+      1,
+      [(n: number) => Promise.resolve(n + 2), () => undefined, (n: number) => n * 3],
+      (fn, val) => fn(val),
+      (val): val is number => typeof val === "number",
+    );
+    expect(result).toBe(9);
+  });
+
+  it("invokes async observers sequentially in order", async () => {
+    const seen: string[] = [];
+    await runObservers(
+      "evt",
+      [async (e: string) => { seen.push(`1:${e}`); }, (e: string) => { seen.push(`2:${e}`); }],
+      (fn, event) => fn(event),
+    );
+    expect(seen).toEqual(["1:evt", "2:evt"]);
   });
 });
