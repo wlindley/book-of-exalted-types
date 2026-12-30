@@ -50,3 +50,22 @@ export {
   conditionDefenseInterceptor,
   type ConditionDefenseContext,
 } from "./defense-interceptor.js";
+export {
+  BeforeConditionChangeEvent,
+  ConditionResolvedEvent,
+  ConditionResolver,
+  ConditionTransition,
+  applyCondition,
+  increaseExhaustionBy,
+  reduceExhaustionBy,
+  removeCondition,
+  type ApplyConditionChange,
+  type ConditionChange,
+  type ConditionChangeKind,
+  type ConditionChangeOf,
+  type ConditionInterceptor,
+  type IncreaseExhaustionChange,
+  type ReduceExhaustionChange,
+  type RemoveConditionChange,
+  type ResolveConditionOptions,
+} from "./condition-resolver.js";
