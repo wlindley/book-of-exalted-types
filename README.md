@@ -20,6 +20,7 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 - [`book-of-exalted-types/skills`](./src/skills/README.md) — Branded standard and custom skills, proficiency tiers, and ability check builders producing `D20Test` specifications.
 - [`book-of-exalted-types/saving-throws`](./src/saving-throws/README.md) — Saving throw proficiencies, prompts, and `D20Test` builders with auto-fail support.
 - [`book-of-exalted-types/defenses`](./src/defenses/README.md) — Hit Points, damage defenses, and async defense resolution.
+- [`book-of-exalted-types/conditions`](./src/conditions/README.md) — Branded SRD 5.2.1 conditions, immunities, Exhaustion, and resolver interceptors.
 
 ### Planned Roadmap (DAG Order)
 1. **`conditions`** — The 15 SRD 5.2.1 conditions (including Exhaustion), serializable durations, and composable `D20TestResolver` / `DefenseResolver` interceptors.
