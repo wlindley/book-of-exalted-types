@@ -6,13 +6,14 @@ interface NamedInterceptor extends PrioritizedInterceptor {
 }
 
 describe("InterceptorRegistry", () => {
-  it("orders registered interceptors by descending priority", () => {
+  it("orders registered interceptors by descending priority with default 0", () => {
     const registry = new InterceptorRegistry<NamedInterceptor>();
+    registry.register({ name: "below-default", priority: -1 });
     registry.register({ name: "low", priority: 1 });
     registry.register({ name: "high", priority: 10 });
     registry.register({ name: "default" });
 
-    expect(registry.snapshot().map((item) => item.name)).toEqual(["high", "low", "default"]);
+    expect(registry.snapshot().map((item) => item.name)).toEqual(["high", "low", "default", "below-default"]);
   });
 
   it("preserves registration order when priorities tie", () => {
