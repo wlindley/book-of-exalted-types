@@ -17,29 +17,55 @@ import {
 } from "./index.js";
 
 describe("Weapon", () => {
-  it("exposes all weapon category, range kind, and property tuples", () => {
+  it("exposes frozen ALL_WEAPON_CATEGORIES", () => {
     expect(ALL_WEAPON_CATEGORIES).toEqual([WeaponCategory.SIMPLE, WeaponCategory.MARTIAL]);
-    expect(ALL_WEAPON_RANGE_KINDS).toEqual([WeaponRangeKind.MELEE, WeaponRangeKind.RANGED]);
-    expect(ALL_WEAPON_PROPERTIES).toHaveLength(10);
+    expect(Object.isFrozen(ALL_WEAPON_CATEGORIES)).toBe(true);
   });
 
-  it("constructs a custom magic weapon with baseId, multi-type damage, and versatile damage", () => {
+  it("exposes frozen ALL_WEAPON_RANGE_KINDS", () => {
+    expect(ALL_WEAPON_RANGE_KINDS).toEqual([WeaponRangeKind.MELEE, WeaponRangeKind.RANGED]);
+    expect(Object.isFrozen(ALL_WEAPON_RANGE_KINDS)).toBe(true);
+  });
+
+  it("exposes all 10 SRD properties in frozen ALL_WEAPON_PROPERTIES", () => {
+    expect(ALL_WEAPON_PROPERTIES).toEqual([
+      WeaponProperty.AMMUNITION,
+      WeaponProperty.FINESSE,
+      WeaponProperty.HEAVY,
+      WeaponProperty.LIGHT,
+      WeaponProperty.LOADING,
+      WeaponProperty.RANGE,
+      WeaponProperty.REACH,
+      WeaponProperty.THROWN,
+      WeaponProperty.TWO_HANDED,
+      WeaponProperty.VERSATILE,
+    ]);
+    expect(Object.isFrozen(ALL_WEAPON_PROPERTIES)).toBe(true);
+  });
+
+  it("constructs a custom magic weapon with normalized baseId and multi-type damage", () => {
+    const primary = damage(dice(1, D8), DamageType.SLASHING).plus(dice(2, D6), DamageType.FIRE);
+    const versatile = damage(dice(1, D10), DamageType.SLASHING).plus(dice(2, D6), DamageType.FIRE);
     const flameTongue = new Weapon({
       id: "  Flame-Tongue-Longsword ",
       baseId: "  Longsword ",
       name: "Flame Tongue Longsword",
       category: WeaponCategory.MARTIAL,
       rangeKind: WeaponRangeKind.MELEE,
-      damage: damage(dice(1, D8), DamageType.SLASHING).plus(dice(2, D6), DamageType.FIRE),
-      versatileDamage: damage(dice(1, D10), DamageType.SLASHING).plus(dice(2, D6), DamageType.FIRE),
+      damage: primary,
+      versatileDamage: versatile,
       properties: [WeaponProperty.VERSATILE, WeaponProperty.VERSATILE],
       mastery: weaponMastery("  Sap "),
       weightLb: 3,
     });
     expect(flameTongue.id).toBe("flame-tongue-longsword");
     expect(flameTongue.baseId).toBe("longsword");
+    expect(flameTongue.name).toBe("Flame Tongue Longsword");
+    expect(flameTongue.damage).toBe(primary);
+    expect(flameTongue.versatileDamage).toBe(versatile);
     expect(flameTongue.properties).toEqual([WeaponProperty.VERSATILE]);
     expect(flameTongue.mastery).toBe(WeaponMastery.SAP);
+    expect(flameTongue.weightLb).toBe(3);
     expect(flameTongue.costCp).toBeUndefined();
   });
 
@@ -57,6 +83,21 @@ describe("Weapon", () => {
   it("marks Lance as twoHanded only when unmounted", () => {
     expect(Weapon.LANCE.twoHanded).toBe("unmounted");
     expect(Weapon.LANCE.hasProperty(WeaponProperty.TWO_HANDED)).toBe(true);
+  });
+
+  it("rejects twoHanded when WeaponProperty.TWO_HANDED is absent", () => {
+    expect(
+      () =>
+        new Weapon({
+          id: "bad-lance",
+          name: "Bad Lance",
+          category: WeaponCategory.MARTIAL,
+          rangeKind: WeaponRangeKind.MELEE,
+          damage: damage(dice(1, D10), DamageType.PIERCING),
+          twoHanded: "unmounted",
+          weightLb: 6,
+        }),
+    ).toThrow(RangeError);
   });
 
   it("applies Heavy disadvantage to melee weapons when Strength is below 13", () => {
@@ -92,7 +133,13 @@ describe("Weapon", () => {
     const json = JSON.parse(JSON.stringify(Weapon.LONGSWORD));
     expect(json.id).toBe("longsword");
     expect(json.baseId).toBe("longsword");
+    expect(json.name).toBe("Longsword");
+    expect(json.properties).toEqual([WeaponProperty.VERSATILE]);
     expect(json.mastery).toBe("sap");
+    expect(json.damage.components).toHaveLength(1);
+    expect(json.versatileDamage.components).toHaveLength(1);
+    expect(json.weightLb).toBe(3);
+    expect(json.costCp).toBe(1500);
   });
 
   it("rejects an empty weapon id", () => {

@@ -61,7 +61,7 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 
 ### `Weapon`, `WeaponCategory`, `WeaponRangeKind`, & `WeaponProperty`
 - Closed enums `WeaponCategory` (`SIMPLE`, `MARTIAL`), `WeaponRangeKind` (`MELEE`, `RANGED`), and `WeaponProperty` (all 10 SRD properties), paired with frozen `ALL_WEAPON_CATEGORIES`, `ALL_WEAPON_RANGE_KINDS`, and `ALL_WEAPON_PROPERTIES` tuples.
-- `new Weapon(init: WeaponInit)`: Constructs a frozen `Weapon` value object with `DamagePool` damage (and optional `versatileDamage`), `properties`, optional `range`, optional `ammunitionType`, optional `twoHanded` (`"always" | "unmounted"`), optional `mastery`, `weightLb`, and optional `costCp`.
+- `new Weapon(init: WeaponInit)`: Constructs a frozen `Weapon` value object (`id`, `baseId`, `name`, `category`, `rangeKind`, `damage: DamagePool`, optional `versatileDamage: DamagePool`, `properties`, optional `range: WeaponRange` (`{ normal, long }`), optional `ammunitionType`, optional `twoHanded: TwoHandedMode` (`"always" | "unmounted"`), optional `mastery`, `weightLb`, optional `costCp`).
 - `weapon.hasProperty(property: WeaponProperty): boolean` & `weapon.hasHeavyDisadvantageFor(abilities: AbilityScores): boolean`.
 - All 38 SRD 5.2.1 weapon presets as static properties on `Weapon` (and `Weapon.SRD_ALL`).
 

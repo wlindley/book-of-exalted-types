@@ -122,6 +122,9 @@ export class Weapon {
     if (init.ammunitionType !== undefined) {
       this.ammunitionType = assertNonEmptyString(init.ammunitionType, "ammunitionType");
     }
+    if (init.twoHanded !== undefined && !this.properties.includes(WeaponProperty.TWO_HANDED)) {
+      throw new RangeError("twoHanded requires WeaponProperty.TWO_HANDED");
+    }
     const twoHanded = init.twoHanded ?? (this.properties.includes(WeaponProperty.TWO_HANDED) ? "always" : undefined);
     if (twoHanded !== undefined) this.twoHanded = twoHanded;
     if (init.mastery !== undefined) this.mastery = weaponMastery(init.mastery);
