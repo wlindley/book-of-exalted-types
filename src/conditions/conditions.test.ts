@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Condition, Conditions, condition, conditions } from "./index.js";
+import { Condition, Conditions, condition, conditions, isStandardCondition, type CustomCondition } from "./index.js";
 
 describe("Conditions", () => {
   it("returns a shared empty frozen instance from conditions()", () => {
@@ -16,6 +16,15 @@ describe("Conditions", () => {
     expect(state.entries).toEqual([{ condition: Condition.FRIGHTENED, source: "Frightful Presence", originId: "Dragon-1" }]);
   });
 
+  it("accepts a source string shorthand on withCondition and withoutCondition", () => {
+    const state = conditions()
+      .withCondition(Condition.POISONED, "Viper")
+      .withCondition(Condition.POISONED, "Trap");
+    expect(state.withoutCondition(Condition.POISONED, "Viper").entries).toEqual([
+      { condition: Condition.POISONED, source: "Trap" },
+    ]);
+  });
+
   it("preserves case sensitivity in originId", () => {
     const state = conditions()
       .withCondition(Condition.FRIGHTENED, { originId: "Dragon-1" })
@@ -28,8 +37,8 @@ describe("Conditions", () => {
 
   it("supports custom conditions created via condition()", () => {
     const dazed = condition("Dazed");
-    if (dazed === Condition.EXHAUSTION) throw new Error("unexpected exhaustion");
-    expect(conditions().withCondition(dazed).has(dazed)).toBe(true);
+    expect(isStandardCondition(dazed)).toBe(false);
+    expect(conditions().withCondition(dazed as CustomCondition).has(dazed)).toBe(true);
   });
 
   it("rejects blank originId strings", () => {
@@ -86,6 +95,10 @@ describe("Conditions", () => {
     const state = conditions().withCondition(Condition.UNCONSCIOUS);
     expect(state.has(Condition.BLINDED)).toBe(false);
     expect(state.has(Condition.DEAFENED)).toBe(false);
+  });
+
+  it("applies Prone when adding Unconscious via withCondition", () => {
+    expect(conditions().withCondition(Condition.UNCONSCIOUS).has(Condition.PRONE)).toBe(true);
   });
 
   it("enforces Prone alongside Unconscious when constructed directly", () => {
