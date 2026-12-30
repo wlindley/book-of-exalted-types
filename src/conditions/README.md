@@ -13,6 +13,7 @@ import {
   Conditions,
   MAX_EXHAUSTION,
   conditions,
+  conditionD20Interceptor,
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
@@ -20,6 +21,10 @@ import {
   type ConditionEntry,
   type ConditionImmunityEntry,
   type ConditionsInit,
+  type ConditionAttackContext,
+  type ConditionParticipant,
+  type ConditionD20Snapshot,
+  type ConditionInterceptorOptions,
 } from "book-of-exalted-types/conditions";
 ```
 
@@ -59,6 +64,12 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.withExhaustion(level: number): Conditions`: Sets absolute Exhaustion level (`0..6`; no-op if unchanged or increasing while immune to `Exhaustion`).
 - `state.increaseExhaustionBy(levels?: number): Conditions`: Increases Exhaustion by `levels` (default `1`, clamped at `6`; no-op if `0`, at cap, or immune).
 - `state.reduceExhaustionBy(levels?: number): Conditions`: Reduces Exhaustion by `levels` (default `1`, clamped at `0`; no-op if `0` or already `0`).
+
+### `conditionD20Interceptor()`
+Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/d20-test`) applying SRD 5.2.1 condition rules to ability checks, saving throws, and Exhaustion.
+
+- `conditionD20Interceptor(options?)` / `conditionD20Interceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionD20Snapshot` (`{ test, actor?, target?, within5Ft?, actorCanSeeTarget?, targetCanSeeActor?, visibleOriginIds? }`, where `test` is `AbilityCheckContext | SavingThrowContext | ConditionAttackContext`).
+- Applies Exhaustion (`-2 * level` to all D20 Tests including Death Saves), `Blinded`/`Deafened` sight/hearing auto-fail (guarded by `event.canShortCircuit`), `Poisoned`/`Frightened` (`visibleOriginIds`) check Disadvantage, `Incapacitated`/`Invisible` Initiative Disadvantage/Advantage, `Charmed` charmer social check Advantage, `Paralyzed`/`Petrified`/`Stunned`/`Unconscious` STR/DEX save auto-fail (never Death Saves), and `Restrained` DEX save Disadvantage.
 
 ## Examples
 
