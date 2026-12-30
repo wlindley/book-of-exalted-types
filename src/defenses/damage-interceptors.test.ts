@@ -32,9 +32,8 @@ describe("DefenseResolver damage interceptors", () => {
     expect(calls).toEqual([]);
   });
 
-  it("allows beforeDefenses to update defenses, multiplier, and damage", async () => {
-    const resolver = new DefenseResolver();
-    const res = await resolver.resolveDamage(
+  it("allows beforeDefenses to update defenses via withDefenses", async () => {
+    const res = await new DefenseResolver().resolveDamage(
       { hitPoints: hitPoints(30), damageDefenses: damageDefenses() },
       flatDamage(10, DamageType.FIRE),
       {
@@ -42,10 +41,7 @@ describe("DefenseResolver damage interceptors", () => {
           {
             beforeDefenses: (event) => {
               expect(event).toBeInstanceOf(BeforeDefensesEvent);
-              return event
-                .withDefenses(event.defenses.withResistance(DamageType.FIRE, { source: "Absorb Elements" }))
-                .withMultiplier(0.5)
-                .withDamage(flatDamage(20, DamageType.FIRE));
+              return event.withDefenses(event.defenses.withResistance(DamageType.FIRE, { source: "Absorb Elements" }));
             },
           },
         ],
@@ -53,6 +49,26 @@ describe("DefenseResolver damage interceptors", () => {
     );
     expect(res.defended.total).toBe(5);
     expect(res.next.current).toBe(25);
+  });
+
+  it("allows beforeDefenses to update multiplier via withMultiplier", async () => {
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(30) },
+      flatDamage(10, DamageType.FIRE),
+      { interceptors: [{ beforeDefenses: (event) => event.withMultiplier(0.5) }] },
+    );
+    expect(res.defended.total).toBe(5);
+    expect(res.next.current).toBe(25);
+  });
+
+  it("allows beforeDefenses to replace incoming damage via withDamage", async () => {
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(30) },
+      flatDamage(10, DamageType.FIRE),
+      { interceptors: [{ beforeDefenses: (event) => event.withDamage(flatDamage(4, DamageType.FIRE)) }] },
+    );
+    expect(res.defended.total).toBe(4);
+    expect(res.next.current).toBe(26);
   });
 
   it("allows beforeDamage to reduce or zero post-defense damage", async () => {
@@ -73,7 +89,7 @@ describe("DefenseResolver damage interceptors", () => {
     expect(res.next.current).toBe(10);
   });
 
-  it("awaits damageResolved observers sequentially with outcome and context", async () => {
+  it("awaits damageResolved observers with outcome and context", async () => {
     const resolver = new DefenseResolver<{ readonly actorId: string }>();
     const observed: number[] = [];
     const res = await resolver.resolveDamage({ hitPoints: hitPoints(20) }, flatDamage(7, DamageType.FIRE), {
