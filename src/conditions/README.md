@@ -10,6 +10,9 @@ import {
   STANDARD_CONDITIONS,
   condition,
   isStandardCondition,
+  INDEFINITE_DURATION,
+  IndefiniteDuration,
+  TimeDuration,
   Conditions,
   MAX_EXHAUSTION,
   conditions,
@@ -20,7 +23,13 @@ import {
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
+  type ConditionDuration,
+  type ConditionDurationInput,
+  type SerializedConditionDuration,
+  type TimeDurationSpec,
+  type ConditionRemovalFilter,
   type ConditionEntryOptions,
+  type ConditionEntryInit,
   type ConditionEntry,
   type ConditionImmunityEntry,
   type ConditionSubject,
@@ -44,14 +53,21 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 - `condition(name: string): Condition`: Trims, lowercases, and collapses internal whitespace to a single space in `name`. Throws `RangeError` if empty after trimming.
 - `isStandardCondition(value: Condition): value is StandardCondition`: Type guard checking whether `value` is one of the 15 SRD 5.2.1 conditions.
 
+### `ConditionDuration`, `IndefiniteDuration`, & `TimeDuration`
+Polymorphic, JSON-serializable condition durations.
+
+- `INDEFINITE_DURATION` / `new IndefiniteDuration()`: Shared frozen singleton (`kind: "indefinite"`) used whenever `duration` is omitted on a condition entry.
+- `new TimeDuration(remainingSeconds: number)` / `TimeDuration.from(spec: TimeDurationSpec)`: Frozen time-based duration (`kind: "time"`, `remainingSeconds >= 1`), normalizing `TimeDurationSpec` (`{ rounds?, seconds?, minutes?, hours?, days? }`, 1 round = 6s, 1 min = 60s, 1 hr = 3600s, 1 day = 86400s).
+- `ConditionDurationInput`: Accepts a `ConditionDuration` instance, a `SerializedConditionDuration` JSON object, or a `TimeDurationSpec` shorthand (such as `{ minutes: 1 }`).
+
 ### `Conditions`, `MAX_EXHAUSTION`, `ConditionSubject`, & `conditions()`
 Immutable, JSON-serializable condition, immunity, and Exhaustion state for a creature.
 
 - `MAX_EXHAUSTION`: `6` (lethal Exhaustion threshold in SRD 5.2.1).
 - `ConditionSubject`: Narrow structural interface `{ readonly conditions: Conditions; readonly id?: string }` implemented by higher-level entities (such as `Creature`).
 - `conditions()`: Returns the shared empty frozen `Conditions` instance.
-- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`, `exhaustion` in `0..6`), deduplicating entries, validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
-- `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, source?, originId? }` entries.
+- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`, `exhaustion` in `0..6`), deduplicating entries (including duration equality), validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring indefinite `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
+- `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, duration, source?, originId? }` entries.
 - `state.immunities: readonly ConditionImmunityEntry[]`: Frozen list of `{ condition, source? }` immunity entries.
 - `state.exhaustion: number`: Current Exhaustion level (`0..6`).
 - `state.effectiveConditions: readonly Condition[]`: Derived frozen list of active, non-suppressed conditions including implied `Incapacitated` and `Exhaustion`.
@@ -64,13 +80,14 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.isImmuneTo(target: Condition): boolean`: Returns `true` for explicit immunities and dynamically for `Condition.POISONED` while `Condition.PETRIFIED` is active.
 - `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated` and `Exhaustion`) and not suppressed by immunity.
 - `state.originsOf(target: Condition): readonly string[]`: Returns frozen, deduplicated, case-sensitive `originId`s of active non-suppressed entries for `target` (returns `[]` when immune or for `Exhaustion`).
-- `state.withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Appends a condition entry (no-op returning the same frozen instance if immune or an identical entry already exists).
-- `state.withoutCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Removes entries matching `target` (and optional `source` / `originId` filters), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
+- `state.withCondition(target: NonExhaustionCondition, options?: ConditionEntryOptions): Conditions`: Appends a condition entry with optional `source`, `originId`, and `duration` (no-op returning the same frozen instance if immune or an identical entry already exists).
+- `state.withoutCondition(target: NonExhaustionCondition, options?: ConditionRemovalFilter): Conditions`: Removes entries matching `target` (and optional `source` / `originId` filters), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
 - `state.withImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Adds immunity to one or more conditions without stripping existing entries.
 - `state.withoutImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Removes matching immunities (automatically applying `Prone` if `Prone` immunity ends while `Unconscious`).
 - `state.withExhaustion(level: number): Conditions`: Sets absolute Exhaustion level (`0..6`; no-op if unchanged or increasing while immune to `Exhaustion`).
 - `state.increaseExhaustionBy(levels?: number): Conditions`: Increases Exhaustion by `levels` (default `1`, clamped at `6`; no-op if `0`, at cap, or immune).
 - `state.reduceExhaustionBy(levels?: number): Conditions`: Reduces Exhaustion by `levels` (default `1`, clamped at `0`; no-op if `0` or already `0`).
+- `state.advanceTime(spec: TimeDurationSpec): Conditions`: Advances elapsed time across all entries (including suppressed entries), expiring those that reach `0` remaining seconds and returning the same frozen instance when unchanged.
 
 ### `conditionD20Interceptor()`
 Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/d20-test`) applying SRD 5.2.1 condition rules to ability checks, saving throws, attack rolls, and Exhaustion.
