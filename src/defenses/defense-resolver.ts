@@ -5,9 +5,15 @@ export interface DefenseSubject {
   readonly hitPoints: HitPoints;
 }
 
-export interface ResolveDamageOptions<TContext = undefined> {
-  readonly context?: TContext;
-}
+type ContextField<TContext> = undefined extends TContext
+  ? { readonly context?: TContext }
+  : { readonly context: TContext };
+
+type OptionsArgs<TContext, TOptions> = undefined extends TContext
+  ? [options?: TOptions]
+  : [options: TOptions];
+
+export type ResolveDamageOptions<TContext = undefined> = ContextField<TContext>;
 
 let createDamageResolution!: <TContext>(
   previous: HitPoints,
@@ -85,8 +91,8 @@ export class DefenseResolver<TContext = undefined> {
   async resolveDamage(
     target: DefenseSubject,
     damage: DamageResult,
-    options?: ResolveDamageOptions<TContext>,
+    ...args: OptionsArgs<TContext, ResolveDamageOptions<TContext>>
   ): Promise<DamageResolution<TContext>> {
-    return applyDamageToHitPoints(target.hitPoints, damage.total, options?.context as TContext);
+    return applyDamageToHitPoints(target.hitPoints, damage.total, args[0]?.context as TContext);
   }
 }
