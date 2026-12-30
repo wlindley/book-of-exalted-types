@@ -14,6 +14,8 @@ import {
   MAX_EXHAUSTION,
   conditions,
   conditionD20Interceptor,
+  abilityCheckWithConditions,
+  passiveScoreWithConditions,
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
@@ -25,6 +27,7 @@ import {
   type ConditionParticipant,
   type ConditionD20Snapshot,
   type ConditionInterceptorOptions,
+  type ConditionAbilityCheckSnapshot,
 } from "book-of-exalted-types/conditions";
 ```
 
@@ -71,6 +74,12 @@ Factory returning a `D20TestInterceptor<TContext>` (from `book-of-exalted-types/
 - `conditionD20Interceptor(options?)` / `conditionD20Interceptor(extract, options?)`: `extract` is optional when `TContext` satisfies `ConditionD20Snapshot` (`{ test, actor?, target?, within5Ft?, actorCanSeeTarget?, targetCanSeeActor?, visibleOriginIds? }`, where `test` is `AbilityCheckContext | SavingThrowContext | ConditionAttackContext`).
 - Applies Exhaustion (`-2 * level` to all D20 Tests including Death Saves), `Blinded`/`Deafened` sight/hearing auto-fail (guarded by `event.canShortCircuit`), `Poisoned`/`Frightened` (`visibleOriginIds`) check Disadvantage, `Incapacitated`/`Invisible` Initiative Disadvantage/Advantage, `Charmed` charmer social check Advantage, `Paralyzed`/`Petrified`/`Stunned`/`Unconscious` STR/DEX save auto-fail (never Death Saves), and `Restrained` DEX save Disadvantage.
 - Applies attack-roll Advantage/Disadvantage for `Blinded` and `Invisible` (respecting `actorCanSeeTarget` / `targetCanSeeActor` Blindsight overrides), `Poisoned`, `Frightened`, `Grappled` (against non-grappler targets), `Prone` (`within5Ft`), `Restrained`, `Paralyzed`, `Petrified`, `Stunned`, and `Unconscious`.
+
+### `abilityCheckWithConditions()` & `passiveScoreWithConditions()`
+Condition-aware ability check selection and passive score computation composing on top of `AbilityCheckSubject` (from `book-of-exalted-types/skills`).
+
+- `abilityCheckWithConditions(subject, check, snapshot: ConditionAbilityCheckSnapshot): D20Test<AbilityCheckContext>`: Applies runtime conditions (`Exhaustion`, Adv/Disadv, and `forcedOutcome` on auto-fail), and for `AnySkillCheck` skips auto-failed candidates in favor of viable candidates ranked by post-condition expected value.
+- `passiveScoreWithConditions(subject, check, snapshot: ConditionAbilityCheckSnapshot): number | undefined`: Computes passive score after applying conditions (`±5` for net Adv/Disadv, `-2 * level` for Exhaustion, respecting d20 floors), returning `undefined` when all candidates auto-fail (`Blinded` sight / `Deafened` hearing).
 
 ## Examples
 
