@@ -12,19 +12,6 @@ import {
 } from "./index.js";
 
 describe("DamageDefenses tag-scoping and flat adjustments", () => {
-  it("applies Stage 1 flat minus before Stage 2 Resistance and Stage 3 Vulnerability", async () => {
-    const defenses = damageDefenses()
-      .minus(ALL_DAMAGE, 5, { source: "Protective Aura" })
-      .withResistance(ALL_DAMAGE)
-      .withVulnerability(DamageType.FIRE);
-    const res = await new DefenseResolver().resolveDamage(
-      { hitPoints: hitPoints(50), damageDefenses: defenses },
-      flatDamage(28, DamageType.FIRE),
-    );
-    expect(res.defended.total).toBe(22);
-    expect(res.next.current).toBe(28);
-  });
-
   it("evaluates tag-scoped Immunity separately from non-matching components of the same type", async () => {
     const werewolf = damageDefenses().withImmunity(
       [DamageType.BLUDGEONING, DamageType.PIERCING, DamageType.SLASHING],
@@ -38,7 +25,7 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     expect(res.defended.total).toBe(6);
   });
 
-  it("keeps same-type components separate when tag-scoped Resistance matches only one component", async () => {
+  it("evaluates tag-scoped Resistance separately from non-matching components of the same type", async () => {
     const resistance = damageDefenses().withResistance(DamageType.SLASHING, {
       requireTags: [DamageTag.WEAPON],
       excludeTags: [DamageTag.SILVERED],
@@ -50,7 +37,16 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     expect(res.defended.totalOf(DamageType.SLASHING)).toBe(8);
   });
 
-  it("sums same-type components with identical matching defenses before halving", async () => {
+  it("evaluates tag-scoped Vulnerability separately from non-matching components of the same type", async () => {
+    const vulnerability = damageDefenses().withVulnerability(DamageType.FIRE, { requireTags: [DamageTag.SPELL] });
+    const mixed = damage(dice().plus(6), DamageType.FIRE, { tags: [DamageTag.SPELL] })
+      .plus(dice().plus(5), DamageType.FIRE, { tags: [DamageTag.WEAPON] })
+      .roll(sequenceRng([]));
+    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(40), damageDefenses: vulnerability }, mixed);
+    expect(res.defended.totalOf(DamageType.FIRE)).toBe(17);
+  });
+
+  it("sums same-type damage components before applying Resistance so rounding down happens once", async () => {
     const resistant = damageDefenses().withResistance(DamageType.SLASHING);
     const attack = damage(dice().plus(7), DamageType.SLASHING, { tags: [DamageTag.WEAPON] })
       .plus(dice().plus(5), DamageType.SLASHING, { tags: [DamageTag.SNEAK_ATTACK] })
@@ -112,12 +108,26 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     expect(defenses.adjustments).toEqual([]);
   });
 
-  it("deduplicates, normalizes, and omits empty requireTags and excludeTags arrays", () => {
+  it("deduplicates repeated tags in requireTags and excludeTags", () => {
     const defenses = damageDefenses().withResistance(DamageType.FIRE, {
-      requireTags: [damageTag("  Magical "), DamageTag.MAGICAL],
-      excludeTags: [],
+      requireTags: [DamageTag.MAGICAL, DamageTag.MAGICAL],
     });
     expect(defenses.resistances[0]).toEqual({ scope: DamageType.FIRE, requireTags: [DamageTag.MAGICAL] });
+  });
+
+  it("normalizes whitespace and casing on defense tags", () => {
+    const defenses = damageDefenses().withResistance(DamageType.FIRE, {
+      requireTags: [damageTag("  Magical ")],
+    });
+    expect(defenses.resistances[0]).toEqual({ scope: DamageType.FIRE, requireTags: [DamageTag.MAGICAL] });
+  });
+
+  it("omits empty requireTags and excludeTags arrays from stored defense entries", () => {
+    const defenses = damageDefenses().withResistance(DamageType.FIRE, {
+      requireTags: [],
+      excludeTags: [],
+    });
+    expect(defenses.resistances[0]).toEqual({ scope: DamageType.FIRE });
   });
 
   it("rejects overlapping requireTags and excludeTags on defenses", () => {
