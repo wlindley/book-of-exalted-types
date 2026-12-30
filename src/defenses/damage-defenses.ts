@@ -18,11 +18,11 @@ export interface DamageDefensesInit {
   readonly vulnerabilities?: readonly DamageDefenseEntry[];
 }
 
-export function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
+function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
   return scope === ALL_DAMAGE ? ALL_DAMAGE : damageType(scope);
 }
 
-export function normalizeUniqueDefenseScopes(
+function normalizeUniqueDefenseScopes(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
 ): readonly DamageDefenseScope[] {
   if (!Array.isArray(scope)) return [normalizeDefenseScope(scope as DamageDefenseScope)];

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dice } from "../dice/index.js";
 import { DamageType, damage, damageType } from "../damage/index.js";
+import { flatDamage } from "../testing/damage-helpers.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   ALL_DAMAGE,
@@ -12,12 +13,8 @@ import {
   objectDefenses,
 } from "./index.js";
 
-function hit(amount: number, type: DamageType = DamageType.FIRE) {
-  return damage(dice().plus(amount), type).roll(sequenceRng([]));
-}
-
 describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
-  it("constructs frozen empty and object default singletons", () => {
+  it("returns frozen empty and object default singletons", () => {
     expect(damageDefenses()).toBe(damageDefenses());
     expect(damageDefenses()).toBeInstanceOf(DamageDefenses);
     expect(Object.isFrozen(damageDefenses())).toBe(true);
@@ -30,7 +27,10 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
       .withImmunity(DamageType.FIRE, { source: "Red Dragon" })
       .withResistance(ALL_DAMAGE)
       .withVulnerability(DamageType.FIRE);
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(30), damageDefenses: defenses }, hit(25));
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(30), damageDefenses: defenses },
+      flatDamage(25, DamageType.FIRE),
+    );
     expect(res.defended).toBeInstanceOf(DefendedDamage);
     expect(Object.isFrozen(res.defended)).toBe(true);
     expect(res.defended.total).toBe(0);
@@ -41,15 +41,34 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     expect(res.next.current).toBe(30);
   });
 
-  it("applies Resistance (floor half, non-stacking) before Vulnerability (double, non-stacking)", async () => {
-    const defenses = damageDefenses()
-      .withResistance(ALL_DAMAGE).withResistance(DamageType.FIRE)
-      .withVulnerability([DamageType.FIRE, DamageType.COLD]).withVulnerability(DamageType.FIRE);
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(50), damageDefenses: defenses }, hit(23));
-    expect(res.defended.total).toBe(22);
-    expect(res.defended.byType.get(DamageType.FIRE)).toBe(22);
+  it("halves damage (rounding down) for Resistance without stacking duplicate sources", async () => {
+    const defenses = damageDefenses().withResistance(ALL_DAMAGE).withResistance(DamageType.FIRE);
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(50), damageDefenses: defenses },
+      flatDamage(23, DamageType.FIRE),
+    );
+    expect(res.defended.total).toBe(11);
+    expect(res.defended.byType.get(DamageType.FIRE)).toBe(11);
     expect(res.defended.totalOf(DamageType.COLD)).toBe(0);
+  });
+
+  it("doubles damage for Vulnerability without stacking duplicate sources", async () => {
+    const defenses = damageDefenses().withVulnerability([DamageType.FIRE, DamageType.COLD]).withVulnerability(DamageType.FIRE);
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(50), damageDefenses: defenses },
+      flatDamage(11, DamageType.FIRE),
+    );
+    expect(res.defended.total).toBe(22);
     expect(res.next.current).toBe(28);
+  });
+
+  it("applies Resistance before Vulnerability so odd totals round down before doubling", async () => {
+    const defenses = damageDefenses().withResistance(DamageType.FIRE).withVulnerability(DamageType.FIRE);
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(50), damageDefenses: defenses },
+      flatDamage(23, DamageType.FIRE),
+    );
+    expect(res.defended.total).toBe(22);
   });
 
   it("deducts untyped DamageResult reductions across non-immune types in insertion order before Resistance", async () => {
@@ -61,31 +80,65 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     expect(res.defended.total).toBe(5);
   });
 
-  it("preserves other fields across builder methods and treats empty arrays as no-ops", () => {
+  it("treats empty scope arrays as no-ops returning the same frozen instance", () => {
     const base = damageDefenses().withImmunity(DamageType.POISON).withResistance(DamageType.FIRE).withVulnerability(DamageType.COLD);
     expect(base.withImmunity([])).toBe(base);
     expect(base.withResistance([])).toBe(base);
     expect(base.withVulnerability([])).toBe(base);
-    expect(base.immunities).toHaveLength(1);
-    expect(base.resistances).toHaveLength(1);
-    expect(base.vulnerabilities).toHaveLength(1);
   });
 
-  it("rejects duplicate scopes in an array and safe-integer overflow on Vulnerability", async () => {
+  it("preserves existing defense entries across builder methods", () => {
+    const defenses = damageDefenses().withImmunity(DamageType.POISON).withResistance(DamageType.FIRE).withVulnerability(DamageType.COLD);
+    expect(defenses.immunities.map((entry) => entry.scope)).toEqual([DamageType.POISON]);
+    expect(defenses.resistances.map((entry) => entry.scope)).toEqual([DamageType.FIRE]);
+    expect(defenses.vulnerabilities.map((entry) => entry.scope)).toEqual([DamageType.COLD]);
+  });
+
+  it("rejects duplicate scopes in a scope array", () => {
     expect(() => damageDefenses().withResistance([DamageType.FIRE, DamageType.FIRE])).toThrow(RangeError);
+  });
+
+  it("rejects safe-integer overflow when Vulnerability doubles damage", async () => {
     const defenses = damageDefenses().withVulnerability(DamageType.FIRE);
     await expect(
-      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10), damageDefenses: defenses }, hit(Math.floor(Number.MAX_SAFE_INTEGER / 2) + 1)),
+      new DefenseResolver().resolveDamage(
+        { hitPoints: hitPoints(10), damageDefenses: defenses },
+        flatDamage(Math.floor(Number.MAX_SAFE_INTEGER / 2) + 1, DamageType.FIRE),
+      ),
     ).rejects.toThrow(RangeError);
   });
 
-  it("supports custom damage types and serializes DamageDefenses cleanly to JSON", async () => {
+  it("supports custom damage types for Immunity, Resistance, and Vulnerability", async () => {
     const hellfire = damageType("Hellfire");
-    const defenses = new DamageDefenses({ resistances: [{ scope: hellfire, source: "Infernal Ward" }] });
-    expect(JSON.parse(JSON.stringify(defenses))).toEqual({
-      immunities: [], resistances: [{ scope: "hellfire", source: "Infernal Ward" }], vulnerabilities: [],
+    const resolver = new DefenseResolver();
+    const immune = await resolver.resolveDamage(
+      { hitPoints: hitPoints(20), damageDefenses: damageDefenses().withImmunity(hellfire) },
+      flatDamage(9, hellfire),
+    );
+    const resisted = await resolver.resolveDamage(
+      { hitPoints: hitPoints(20), damageDefenses: damageDefenses().withResistance(hellfire) },
+      flatDamage(9, hellfire),
+    );
+    const vulnerable = await resolver.resolveDamage(
+      { hitPoints: hitPoints(20), damageDefenses: damageDefenses().withVulnerability(hellfire) },
+      flatDamage(9, hellfire),
+    );
+    expect(immune.defended.total).toBe(0);
+    expect(resisted.defended.total).toBe(4);
+    expect(vulnerable.defended.total).toBe(18);
+  });
+
+  it("round-trips DamageDefenses cleanly through JSON and its constructor", () => {
+    const defenses = damageDefenses()
+      .withImmunity(DamageType.POISON, { source: "Construct" })
+      .withResistance(DamageType.FIRE, { source: "Infernal Ward" })
+      .withVulnerability(DamageType.COLD);
+    const parsed = JSON.parse(JSON.stringify(defenses));
+    expect(parsed).toEqual({
+      immunities: [{ scope: "poison", source: "Construct" }],
+      resistances: [{ scope: "fire", source: "Infernal Ward" }],
+      vulnerabilities: [{ scope: "cold" }],
     });
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(20), damageDefenses: defenses }, hit(9, hellfire));
-    expect(res.defended.total).toBe(4);
+    expect(new DamageDefenses(parsed)).toEqual(defenses);
   });
 });
