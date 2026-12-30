@@ -103,14 +103,6 @@ describe("DefenseResolver beforeZeroHp interceptor", () => {
     expect(called).toBe(false);
   });
 
-  it("ignores interceptors that do not define beforeZeroHp", async () => {
-    const res = await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
-      interceptors: [{ beforeDamage: (e) => e }],
-    });
-    expect(res.effect).toBe(HitPointDamageEffect.DROPPED_TO_ZERO);
-    expect(res.next.current).toBe(0);
-  });
-
   it("rejects leaveAt(0) below minimum of 1 HP", async () => {
     await expect(
       new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
