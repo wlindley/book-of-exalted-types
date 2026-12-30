@@ -60,7 +60,7 @@ Immutable, JSON-serializable Hit Points value object.
 - `hitPoints(max: number, options?: HitPointsOptions): HitPoints`: Constructs a frozen `HitPoints` instance (`HitPointsOptions`: `{ readonly current?: number; readonly temporary?: number; readonly zeroHpRule?: ZeroHpRule }`).
 - `new HitPoints(init: HitPointsInit)`: Directly constructs a frozen `HitPoints` instance (`baseMax >= 1`, `maxReduction` in `0..baseMax`, `current` in `0..max`, `temporary >= 0`, `zeroHpRule` defaulting to `DEATH_SAVES`).
 - **Properties**: `baseMax`, `maxReduction`, `max` (derived `baseMax - maxReduction`), `current`, `temporary`, `zeroHpRule`, and `bloodied` (derived `current <= Math.floor(max / 2)`).
-- `hp.reduceMaxBy(amount, options?: ReduceMaxOptions): HitPoints`: Reduces `max` by `amount` (clamping `maxReduction` to `baseMax` and `current` to `max`, respecting optional `minMax` floor without raising `max`).
+- `hp.reduceMaxBy(amount, options?: ReduceMaxOptions): HitPoints`: Reduces `max` by `amount` (clamping `maxReduction` to `baseMax` and `current` to `max`, respecting optional `floor` without raising `max`).
 - `hp.restoreMaxBy(amount: number): HitPoints`: Restores reduced HP maximum by `amount` (up to `baseMax`), preserving `current`.
 - `hp.restoreFullMax(): HitPoints`: Restores HP maximum back to full `baseMax`, preserving `current`.
 - `hp.clearTemporary(): HitPoints`: Clears Temporary Hit Points to `0`.

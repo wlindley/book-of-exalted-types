@@ -6,6 +6,7 @@ import {
   DefenseResolver,
   HitPointDamageEffect,
   HitPoints,
+  ZeroHpRule,
   hitPoints,
 } from "./index.js";
 
@@ -62,6 +63,88 @@ describe("HitPoints and hitPoints()", () => {
 
   it.each([-1, 1.5, Number.NaN])("rejects invalid temporary %s", (bad) => {
     expect(() => hitPoints(10, { temporary: bad })).toThrow(RangeError);
+  });
+
+  it("reduces max HP by an amount and clamps current HP while preserving temporary HP", () => {
+    const drained = hitPoints(20, { temporary: 5 }).reduceMaxBy(8);
+    expect(drained.max).toBe(12);
+    expect(drained.current).toBe(12);
+    expect(drained.temporary).toBe(5);
+  });
+
+  it("respects the optional floor in reduceMaxBy without raising max", () => {
+    const harmed = hitPoints(20).reduceMaxBy(30, { floor: 1 });
+    expect(harmed.max).toBe(1);
+    expect(harmed.current).toBe(1);
+    expect(harmed.reduceMaxBy(5, { floor: 5 })).toBe(harmed);
+  });
+
+  it("clamps max HP to 0 when reduceMaxBy exceeds current max", () => {
+    const drained = hitPoints(20).reduceMaxBy(50);
+    expect(drained.max).toBe(0);
+    expect(drained.maxReduction).toBe(20);
+    expect(drained.current).toBe(0);
+  });
+
+  it("treats reduceMaxBy(0) as a no-op returning the same frozen instance", () => {
+    const hp = hitPoints(20);
+    expect(hp.reduceMaxBy(0)).toBe(hp);
+  });
+
+  it("restores reduced max HP by an amount without changing current HP", () => {
+    const drained = hitPoints(20).reduceMaxBy(8);
+    const restored = drained.restoreMaxBy(3);
+    expect(restored.max).toBe(15);
+    expect(restored.current).toBe(12);
+  });
+
+  it("restores full baseMax with restoreFullMax without changing current HP", () => {
+    const drained = hitPoints(20).reduceMaxBy(8);
+    const restored = drained.restoreFullMax();
+    expect(restored.max).toBe(20);
+    expect(restored.current).toBe(12);
+  });
+
+  it("treats restoreMaxBy(0) as a no-op returning the same frozen instance", () => {
+    const drained = hitPoints(20).reduceMaxBy(8);
+    expect(drained.restoreMaxBy(0)).toBe(drained);
+  });
+
+  it("treats restoreMaxBy at full max as a no-op returning the same frozen instance", () => {
+    const full = hitPoints(20);
+    expect(full.restoreMaxBy(5)).toBe(full);
+  });
+
+  it("treats restoreFullMax at full max as a no-op returning the same frozen instance", () => {
+    const full = hitPoints(20);
+    expect(full.restoreFullMax()).toBe(full);
+  });
+
+  it("clears temporary HP to 0", () => {
+    const cleared = hitPoints(20, { temporary: 5 }).clearTemporary();
+    expect(cleared.temporary).toBe(0);
+  });
+
+  it("treats clearTemporary when already 0 as a no-op returning the same frozen instance", () => {
+    const hp = hitPoints(20);
+    expect(hp.clearTemporary()).toBe(hp);
+  });
+
+  it("stores zeroHpRule passed to hitPoints()", () => {
+    const hp = hitPoints(10, { zeroHpRule: ZeroHpRule.INSTANT_DEATH });
+    expect(hp.zeroHpRule).toBe(ZeroHpRule.INSTANT_DEATH);
+  });
+
+  it("rejects negative amount in reduceMaxBy", () => {
+    expect(() => hitPoints(20).reduceMaxBy(-1)).toThrow(RangeError);
+  });
+
+  it("rejects negative floor in reduceMaxBy", () => {
+    expect(() => hitPoints(20).reduceMaxBy(5, { floor: -1 })).toThrow(RangeError);
+  });
+
+  it("rejects negative amount in restoreMaxBy", () => {
+    expect(() => hitPoints(20).reduceMaxBy(8).restoreMaxBy(-1)).toThrow(RangeError);
   });
 });
 

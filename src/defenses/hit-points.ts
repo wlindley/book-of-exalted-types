@@ -32,7 +32,7 @@ export interface HitPointsOptions {
 }
 
 export interface ReduceMaxOptions {
-  readonly minMax?: number;
+  readonly floor?: number;
 }
 
 export class HitPoints {
@@ -80,9 +80,9 @@ export class HitPoints {
   reduceMaxBy(amount: number, options?: ReduceMaxOptions): HitPoints {
     assertSafeIntegerAtLeast(amount, 0, "amount");
     let floor = 0;
-    if (options?.minMax !== undefined) {
-      assertSafeIntegerAtLeast(options.minMax, 0, "minMax");
-      floor = Math.min(this.max, options.minMax);
+    if (options?.floor !== undefined) {
+      assertSafeIntegerAtLeast(options.floor, 0, "floor");
+      floor = Math.min(this.max, options.floor);
     }
     if (amount === 0) return this;
     const nextMax = Math.max(floor, this.max - amount);
