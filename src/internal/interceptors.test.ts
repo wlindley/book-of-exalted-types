@@ -73,6 +73,16 @@ describe("runTransform and runObservers", () => {
     expect(result).toBe(9);
   });
 
+  it("ignores non-undefined return values rejected by isEvent", async () => {
+    const result = await runTransform(
+      5,
+      [() => -1, (n: number) => n + 1],
+      (fn, val) => fn(val),
+      (val): val is number => typeof val === "number" && val > 0,
+    );
+    expect(result).toBe(6);
+  });
+
   it("invokes async observers sequentially in order", async () => {
     const seen: string[] = [];
     await runObservers(
