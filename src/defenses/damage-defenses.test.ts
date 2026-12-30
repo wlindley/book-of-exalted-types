@@ -71,6 +71,19 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     expect(res.defended.total).toBe(22);
   });
 
+  it("applies Stage 1 flat minus before Stage 2 Resistance and Stage 3 Vulnerability", async () => {
+    const defenses = damageDefenses()
+      .minus(ALL_DAMAGE, 5, { source: "Protective Aura" })
+      .withResistance(ALL_DAMAGE)
+      .withVulnerability(DamageType.FIRE);
+    const res = await new DefenseResolver().resolveDamage(
+      { hitPoints: hitPoints(50), damageDefenses: defenses },
+      flatDamage(28, DamageType.FIRE),
+    );
+    expect(res.defended.total).toBe(22);
+    expect(res.next.current).toBe(28);
+  });
+
   it("deducts untyped DamageResult reductions across non-immune types in insertion order before Resistance", async () => {
     const defenses = damageDefenses().withImmunity(DamageType.POISON).withResistance(DamageType.FIRE);
     const pool = damage(dice().plus(10), DamageType.POISON).plus(dice().plus(15), DamageType.FIRE).minus(4).roll(sequenceRng([]));
