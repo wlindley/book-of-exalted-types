@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-<<<<<<< HEAD
-import { Condition, Conditions, condition, conditions, isStandardCondition, type CustomCondition } from "./index.js";
-=======
-import { Condition, Conditions, INDEFINITE_DURATION, condition, conditions } from "./index.js";
->>>>>>> e02ba1a (feat(conditions): add polymorphic IndefiniteDuration, TimeDuration, and advanceTime)
+import { Condition, Conditions, INDEFINITE_DURATION, condition, conditions, isStandardCondition, type CustomCondition } from "./index.js";
 
 describe("Conditions", () => {
   it("returns a shared empty frozen instance from conditions()", () => {
@@ -27,7 +23,7 @@ describe("Conditions", () => {
       .withCondition(Condition.POISONED, "Viper")
       .withCondition(Condition.POISONED, "Trap");
     expect(state.withoutCondition(Condition.POISONED, "Viper").entries).toEqual([
-      { condition: Condition.POISONED, source: "Trap" },
+      { condition: Condition.POISONED, duration: INDEFINITE_DURATION, source: "Trap" },
     ]);
   });
 
