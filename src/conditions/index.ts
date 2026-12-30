@@ -28,3 +28,7 @@ export {
   passiveScoreWithConditions,
   type ConditionAbilityCheckSnapshot,
 } from "./ability-check.js";
+export {
+  conditionDefenseInterceptor,
+  type ConditionDefenseContext,
+} from "./defense-interceptor.js";
