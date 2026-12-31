@@ -2,7 +2,7 @@ import type { DamageResult } from "../damage/index.js";
 import {
   InterceptorRegistry, runObservers, runTransform, type ContextField, type OptionsArgs,
 } from "../internal/interceptors.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonNegativeFinite, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { damageDefenses, type DamageDefenses } from "./damage-defenses.js";
 import { evaluateDefenses, type DefendedDamage } from "./defended-damage.js";
 import {
@@ -176,10 +176,11 @@ export class DefenseResolver<TContext = undefined> {
     ...args: OptionsArgs<TContext, ResolveDamageOptions<TContext>>
   ): Promise<DamageResolution<TContext>> {
     const options = args[0];
+    const multiplier = assertNonNegativeFinite(options?.multiplier ?? 1, "multiplier");
     const interceptors = this.#registry.snapshot(options?.interceptors);
     const context = options?.context as TContext;
     const beforeDef = await runTransform(
-      createBeforeDefensesEvent(target.hitPoints, target.damageDefenses ?? damageDefenses(), damage, options?.multiplier ?? 1, context),
+      createBeforeDefensesEvent(target.hitPoints, target.damageDefenses ?? damageDefenses(), damage, multiplier, context),
       interceptors, (i, e) => i.beforeDefenses?.(e), (v): v is BeforeDefensesEvent<TContext> => v instanceof BeforeDefensesEvent,
     );
     const defended = evaluateDefenses(beforeDef.damage, beforeDef.defenses, beforeDef.multiplier);

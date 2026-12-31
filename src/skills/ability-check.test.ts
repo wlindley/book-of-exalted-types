@@ -1064,4 +1064,11 @@ describe("AbilityCheckProfile", () => {
       },
     });
   });
+
+  it("throws RangeError when passiveScore exceeds Number.MAX_SAFE_INTEGER", () => {
+    const profile = abilityCheckProfile({
+      skills: skills().plus(Skill.PERCEPTION, Number.MAX_SAFE_INTEGER, "Overflow"),
+    });
+    expect(() => profile.passiveScore(skillCheck(Skill.PERCEPTION))).toThrow(RangeError);
+  });
 });

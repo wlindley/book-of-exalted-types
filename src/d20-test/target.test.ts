@@ -115,6 +115,11 @@ describe("d20-test target resolution end-to-end", () => {
     ).rejects.toThrow(RangeError);
   });
 
+  it("normalizes negative zero target to positive zero", async () => {
+    const outcome = await new D20TestResolver(sequenceRng([10])).resolveAgainst(d20Test(), -0);
+    expect(Object.is(outcome.target, 0)).toBe(true);
+  });
+
   it("serializes RolledTargetOutcome cleanly to JSON", async () => {
     const outcome = (
       await new D20TestResolver(sequenceRng([12])).resolveAgainst(

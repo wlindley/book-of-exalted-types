@@ -1,4 +1,5 @@
 import type { D20Test, FlatModifierSpec } from "../d20-test/index.js";
+import { assertSafeInteger } from "../internal/validation.js";
 import {
   AbilityCheckProfile,
   AnySkillCheck,
@@ -89,7 +90,9 @@ function passiveFromApplied(applied: AppliedD20Conditions<AbilityCheckContext>):
   const adjustment = test.hasAdvantage ? 5 : test.hasDisadvantage ? -5 : 0;
   const base = 10 + adjustment;
   const clamped = test.floor !== undefined ? Math.max(test.floor.minValue, base) : base;
-  return Number(BigInt(clamped) + flatBonusOf(test));
+  const score = Number(BigInt(clamped) + flatBonusOf(test));
+  assertSafeInteger(score, "passive score");
+  return score;
 }
 
 export function abilityCheckWithConditions(
