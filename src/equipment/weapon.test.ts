@@ -5,14 +5,16 @@ import { D6, D8, D10, dice } from "../dice/index.js";
 import { abilityScores } from "../testing/ability-check.js";
 import {
   ALL_WEAPON_CATEGORIES,
-  ALL_WEAPON_PROPERTIES,
   ALL_WEAPON_RANGE_KINDS,
+  STANDARD_WEAPON_PROPERTIES,
   Weapon,
   WeaponCategory,
   WeaponMastery,
   WeaponProperty,
   WeaponRangeKind,
+  isStandardWeaponProperty,
   weaponMastery,
+  weaponProperty,
 } from "./index.js";
 
 describe("Weapon", () => {
@@ -26,8 +28,8 @@ describe("Weapon", () => {
     expect(Object.isFrozen(ALL_WEAPON_RANGE_KINDS)).toBe(true);
   });
 
-  it("exposes all 10 SRD properties in frozen ALL_WEAPON_PROPERTIES", () => {
-    expect(ALL_WEAPON_PROPERTIES).toEqual([
+  it("exposes all 10 SRD properties in frozen STANDARD_WEAPON_PROPERTIES", () => {
+    expect(STANDARD_WEAPON_PROPERTIES).toEqual([
       WeaponProperty.AMMUNITION,
       WeaponProperty.FINESSE,
       WeaponProperty.HEAVY,
@@ -39,7 +41,32 @@ describe("Weapon", () => {
       WeaponProperty.TWO_HANDED,
       WeaponProperty.VERSATILE,
     ]);
-    expect(Object.isFrozen(ALL_WEAPON_PROPERTIES)).toBe(true);
+    expect(Object.isFrozen(STANDARD_WEAPON_PROPERTIES)).toBe(true);
+  });
+
+  it("normalizes custom weapon properties and distinguishes standard from custom", () => {
+    const custom = weaponProperty("  Burst  Fire ");
+    expect(custom).toBe("burst fire");
+    expect(isStandardWeaponProperty(WeaponProperty.FINESSE)).toBe(true);
+    expect(isStandardWeaponProperty(custom)).toBe(false);
+  });
+
+  it("supports custom weapon properties on Weapon and hasProperty", () => {
+    const rifle = new Weapon({
+      id: "hunting-rifle",
+      name: "Hunting Rifle",
+      category: WeaponCategory.MARTIAL,
+      rangeKind: WeaponRangeKind.RANGED,
+      damage: damage(dice(2, D10), DamageType.PIERCING),
+      properties: [WeaponProperty.TWO_HANDED, weaponProperty("  Reload ")],
+      weightLb: 8,
+    });
+    expect(rifle.hasProperty(weaponProperty("reload"))).toBe(true);
+    expect(rifle.hasProperty(weaponProperty("burst fire"))).toBe(false);
+  });
+
+  it("rejects an empty weapon property name", () => {
+    expect(() => weaponProperty("   ")).toThrow(RangeError);
   });
 
   it("constructs a custom magic weapon with normalized baseId and multi-type damage", () => {

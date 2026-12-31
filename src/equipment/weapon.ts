@@ -29,20 +29,20 @@ export const ALL_WEAPON_RANGE_KINDS = Object.freeze([
   WeaponRangeKind.RANGED,
 ] as const);
 
-export enum WeaponProperty {
-  AMMUNITION = "ammunition",
-  FINESSE = "finesse",
-  HEAVY = "heavy",
-  LIGHT = "light",
-  LOADING = "loading",
-  RANGE = "range",
-  REACH = "reach",
-  THROWN = "thrown",
-  TWO_HANDED = "two-handed",
-  VERSATILE = "versatile",
-}
+export const WeaponProperty = Object.freeze({
+  AMMUNITION: "ammunition",
+  FINESSE: "finesse",
+  HEAVY: "heavy",
+  LIGHT: "light",
+  LOADING: "loading",
+  RANGE: "range",
+  REACH: "reach",
+  THROWN: "thrown",
+  TWO_HANDED: "two-handed",
+  VERSATILE: "versatile",
+} as const);
 
-export const ALL_WEAPON_PROPERTIES = Object.freeze([
+export const STANDARD_WEAPON_PROPERTIES = Object.freeze([
   WeaponProperty.AMMUNITION,
   WeaponProperty.FINESSE,
   WeaponProperty.HEAVY,
@@ -54,6 +54,28 @@ export const ALL_WEAPON_PROPERTIES = Object.freeze([
   WeaponProperty.TWO_HANDED,
   WeaponProperty.VERSATILE,
 ] as const);
+
+export type StandardWeaponProperty = (typeof STANDARD_WEAPON_PROPERTIES)[number];
+
+declare const weaponPropertyBrand: unique symbol;
+
+export type CustomWeaponProperty = string & {
+  readonly [weaponPropertyBrand]: "WeaponProperty";
+};
+
+export type WeaponProperty = StandardWeaponProperty | CustomWeaponProperty;
+
+const STANDARD_WEAPON_PROPERTY_SET: ReadonlySet<string> = new Set(STANDARD_WEAPON_PROPERTIES);
+
+export function weaponProperty(name: string): WeaponProperty {
+  return normalizeName(name, "Weapon property") as WeaponProperty;
+}
+
+export function isStandardWeaponProperty(
+  value: WeaponProperty,
+): value is StandardWeaponProperty {
+  return STANDARD_WEAPON_PROPERTY_SET.has(value);
+}
 
 export interface WeaponRange {
   readonly normal: number;
@@ -83,7 +105,7 @@ const HEAVY_ABILITY_THRESHOLD = 13;
 
 function freezeProperties(properties: readonly WeaponProperty[] | undefined): readonly WeaponProperty[] {
   if (properties === undefined || properties.length === 0) return Object.freeze([]);
-  return Object.freeze([...new Set(properties)]);
+  return Object.freeze([...new Set(properties.map(weaponProperty))]);
 }
 
 function freezeRange(range: WeaponRange): WeaponRange {
@@ -134,7 +156,7 @@ export class Weapon {
   }
 
   hasProperty(property: WeaponProperty): boolean {
-    return this.properties.includes(property);
+    return this.properties.includes(weaponProperty(property));
   }
 
   hasHeavyDisadvantageFor(abilities: AbilityScores): boolean {
