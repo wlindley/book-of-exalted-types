@@ -44,7 +44,7 @@ export abstract class TargetTestOutcome<TContext = undefined> extends D20TestOut
   ) {
     super(override);
     this.test = test;
-    this.target = target;
+    this.target = target + 0;
     this.evaluator = evaluator;
   }
 

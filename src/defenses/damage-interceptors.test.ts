@@ -123,4 +123,33 @@ describe("DefenseResolver damage interceptors", () => {
       }),
     ).rejects.toThrow(RangeError);
   });
+
+  it("rejects negative multiplier before running beforeDefenses interceptors", async () => {
+    let beforeDefensesCalled = false;
+    await expect(
+      new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(5, DamageType.FIRE), {
+        multiplier: -1,
+        interceptors: [{
+          beforeDefenses: (event) => {
+            beforeDefensesCalled = true;
+            return event.withMultiplier(1);
+          },
+        }],
+      }),
+    ).rejects.toThrow(RangeError);
+    expect(beforeDefensesCalled).toBe(false);
+  });
+
+  it("normalizes negative zero multiplier on BeforeDefensesEvent", async () => {
+    let observedMultiplier: number | undefined;
+    await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(5, DamageType.FIRE), {
+      multiplier: -0,
+      interceptors: [{
+        beforeDefenses: (event) => {
+          observedMultiplier = event.multiplier;
+        },
+      }],
+    });
+    expect(Object.is(observedMultiplier, 0)).toBe(true);
+  });
 });

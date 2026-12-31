@@ -157,4 +157,11 @@ describe("abilityCheckWithConditions", () => {
     });
     expect(test.context.skill).toBe(Skill.PERSUASION);
   });
+
+  it("throws RangeError when passiveScoreWithConditions exceeds Number.MAX_SAFE_INTEGER", () => {
+    const profile = abilityCheckProfile({
+      skills: skills().plus(Skill.PERCEPTION, Number.MAX_SAFE_INTEGER, "Overflow"),
+    });
+    expect(() => passiveScoreWithConditions(profile, skillCheck(Skill.PERCEPTION), {})).toThrow(RangeError);
+  });
 });

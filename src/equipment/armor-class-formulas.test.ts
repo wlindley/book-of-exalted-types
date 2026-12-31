@@ -148,6 +148,26 @@ describe("calculateArmorClass formulas and bonuses", () => {
     ).toThrow(RangeError);
   });
 
+  it("rejects a negative formula base even when wearing armor skips a requiresUnarmored formula", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores(),
+        armor: Armor.CHAIN_MAIL,
+        formulas: [{ base: -1, abilities: [], requiresUnarmored: true }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects a negative formula maxDex even when wearing armor skips a requiresUnarmored formula", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores(),
+        armor: Armor.CHAIN_MAIL,
+        formulas: [{ base: 12, abilities: [Ability.DEX], maxDex: -1, requiresUnarmored: true }],
+      }),
+    ).toThrow(RangeError);
+  });
+
   it("rejects a non-integer bonus value", () => {
     expect(() =>
       calculateArmorClass({

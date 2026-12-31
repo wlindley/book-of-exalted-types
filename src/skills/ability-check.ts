@@ -1,5 +1,6 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { d20Test, type D20Test } from "../d20-test/index.js";
+import { assertSafeInteger } from "../internal/validation.js";
 import {
   mergeAbilityCheckTags,
   normalizeAbilityCheckTags,
@@ -351,7 +352,9 @@ function passiveScoreOf({ test, flatBonus }: EvaluatedCheck): number {
   const adjustment = test.hasAdvantage ? 5 : test.hasDisadvantage ? -5 : 0;
   const base = 10 + adjustment;
   const clampedBase = test.floor !== undefined ? Math.max(test.floor.minValue, base) : base;
-  return Number(BigInt(clampedBase) + flatBonus);
+  const score = Number(BigInt(clampedBase) + flatBonus);
+  assertSafeInteger(score, "passive score");
+  return score;
 }
 
 function maxPassiveScore(subject: AbilityCheckSubject, checks: readonly SkillCheck[]): number {

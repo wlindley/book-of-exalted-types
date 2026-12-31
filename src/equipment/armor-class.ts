@@ -55,15 +55,18 @@ function armorBaseAc(armor: Armor, dexModifier: number): number {
   }
 }
 
+function validateFormula(formula: ArmorClassFormula): void {
+  assertSafeIntegerAtLeast(formula.base, 0, "formula.base");
+  if (formula.maxDex !== undefined) {
+    assertSafeIntegerAtLeast(formula.maxDex, 0, "formula.maxDex");
+  }
+}
+
 function evaluateFormula(
   formula: ArmorClassFormula,
   abilities: AbilityScores,
   trainedShieldBonus: number,
 ): AcCandidate {
-  assertSafeIntegerAtLeast(formula.base, 0, "formula.base");
-  if (formula.maxDex !== undefined) {
-    assertSafeIntegerAtLeast(formula.maxDex, 0, "formula.maxDex");
-  }
   let base = formula.base;
   for (const ability of formula.abilities) {
     const mod = abilities.modifier(ability);
@@ -96,6 +99,7 @@ export function calculateArmorClass(options: ArmorClassOptions): ArmorClassResul
     source: options.armor !== undefined ? options.armor.name : "Unarmored",
   };
   for (const formula of options.formulas ?? []) {
+    validateFormula(formula);
     if (formula.requiresUnarmored === true && options.armor !== undefined) continue;
     const candidate = evaluateFormula(formula, options.abilities, trainedShieldBonus);
     if (candidate.base + candidate.shieldBonus > best.base + best.shieldBonus) {
