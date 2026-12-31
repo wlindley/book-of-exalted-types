@@ -51,7 +51,7 @@ export class IndefiniteDuration extends ConditionDurationBase {
 
 export const INDEFINITE_DURATION: IndefiniteDuration = new IndefiniteDuration();
 
-const UNIT_SECONDS: readonly (readonly [keyof Omit<TimeDurationSpec, "kind">, bigint])[] = Object.freeze([
+export const UNIT_SECONDS: readonly (readonly [keyof Omit<TimeDurationSpec, "kind">, bigint])[] = Object.freeze([
   ["seconds", 1n], ["rounds", 6n], ["minutes", 60n], ["hours", 3600n], ["days", 86400n],
 ]);
 

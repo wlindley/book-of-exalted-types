@@ -2,12 +2,22 @@ import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validat
 import type { Die } from "./die.js";
 import { defaultRandom, type RandomGenerator } from "./random.js";
 import { createRollResult, type DiceGroupResult, type RollResult } from "./roll-result.js";
-import { normalizeModifiers } from "./validation.js";
 
 export interface DiceGroup {
   readonly count: number;
   readonly die: Die;
   readonly sign: 1 | -1;
+}
+
+function normalizeModifiers(modifiers: readonly number[]): readonly number[] {
+  const normalized: number[] = [];
+  for (const modifier of modifiers) {
+    assertSafeInteger(modifier, "modifier");
+    if (modifier !== 0) {
+      normalized.push(modifier);
+    }
+  }
+  return Object.freeze(normalized);
 }
 
 function freezeGroup(group: DiceGroup): DiceGroup {
@@ -24,9 +34,7 @@ function doubleGroup(group: DiceGroup): DiceGroup {
     return group;
   }
   const doubled = group.count * 2;
-  if (!Number.isSafeInteger(doubled)) {
-    throw new RangeError(`doubled count must be a safe integer, received ${doubled}`);
-  }
+  assertSafeInteger(doubled, "doubled count");
   return Object.freeze({ count: doubled, die: group.die, sign: 1 });
 }
 

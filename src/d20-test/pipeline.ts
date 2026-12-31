@@ -1,4 +1,9 @@
 import type { RandomGenerator } from "../dice/index.js";
+import {
+  runObservers,
+  type MaybePromise,
+  type PrioritizedInterceptor,
+} from "../internal/interceptors.js";
 import { D20Test } from "./d20-test.js";
 import { D20TestResult } from "./d20-test-result.js";
 import {
@@ -19,8 +24,6 @@ import {
 } from "./events.js";
 import { rollD20Test } from "./roll-core.js";
 
-type MaybePromise<T> = T | Promise<T>;
-
 export type BeforeRollReturn<TContext = unknown> =
   | D20Test<TContext>
   | ShortCircuitDecision
@@ -31,8 +34,7 @@ export type AfterRollReturn<TContext = unknown> =
   | void;
 export type AfterEvaluateReturn<TContext = unknown> = ContestOutcome<TContext> | void;
 
-export interface D20TestInterceptor<TContext = unknown> {
-  readonly priority?: number;
+export interface D20TestInterceptor<TContext = unknown> extends PrioritizedInterceptor {
   beforeRoll?(event: AnyBeforeRollEvent<TContext>): MaybePromise<BeforeRollReturn<TContext>>;
   afterRoll?(event: AnyAfterRollEvent<TContext>): MaybePromise<AfterRollReturn<TContext>>;
   afterEvaluate?(
@@ -163,10 +165,5 @@ export async function runResolved<TContext>(
   outcome: ResolvedOutcome<TContext>,
   interceptors: readonly D20TestInterceptor<TContext>[],
 ): Promise<void> {
-  const event = createResolvedEvent(outcome);
-  for (const interceptor of interceptors) {
-    if (interceptor.resolved !== undefined) {
-      await interceptor.resolved(event);
-    }
-  }
+  await runObservers(createResolvedEvent(outcome), interceptors, (i, e) => i.resolved?.(e));
 }

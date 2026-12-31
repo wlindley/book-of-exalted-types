@@ -1,5 +1,5 @@
 import type { DamageComponentResult, DamageResult, DamageTag, DamageType } from "../damage/index.js";
-import { assertSafeInteger } from "../internal/validation.js";
+import { assertNonNegativeFinite, assertSafeInteger } from "../internal/validation.js";
 import {
   ALL_DAMAGE,
   type DamageAdjustmentEntry,
@@ -174,19 +174,12 @@ function scaleNonImmuneBuckets(buckets: readonly DamageBucket[], multiplier: num
   }
 }
 
-export function assertValidMultiplier(multiplier: number): number {
-  if (!Number.isFinite(multiplier) || multiplier < 0) {
-    throw new RangeError(`multiplier must be a finite number >= 0, received ${multiplier}`);
-  }
-  return multiplier + 0;
-}
-
 export function evaluateDefenses(
   damage: DamageResult,
   defenses: DamageDefenses,
   multiplier: number,
 ): DefendedDamage {
-  const normalizedMultiplier = assertValidMultiplier(multiplier);
+  const normalizedMultiplier = assertNonNegativeFinite(multiplier, "multiplier");
   const buckets = buildBuckets(damage, defenses);
   const nonImmune = buckets.filter((b) => !b.immune);
   scaleNonImmuneBuckets(buckets, normalizedMultiplier);

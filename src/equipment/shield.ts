@@ -1,10 +1,6 @@
 import { normalizeName } from "../internal/normalize.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
-import {
-  assertNonEmptyString,
-  assertNonNegativeFinite,
-  validateOptionalCostCp,
-} from "./validation.js";
+import { assertNonNegativeFinite, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonEmptyString, validateOptionalCostCp } from "./validation.js";
 
 export interface ShieldInit {
   readonly id: string;

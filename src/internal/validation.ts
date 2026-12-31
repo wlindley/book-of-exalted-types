@@ -28,3 +28,10 @@ export function assertIntegerInRange(
     );
   }
 }
+
+export function assertNonNegativeFinite(value: number, name: string): number {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${name} must be a non-negative finite number, received ${value}`);
+  }
+  return value + 0;
+}
