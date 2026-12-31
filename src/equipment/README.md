@@ -8,11 +8,11 @@ Immutable, JSON-serializable D&D 5e (SRD 5.2.1) equipment value objects.
 import {
   ALL_ARMOR_CATEGORIES,
   ALL_WEAPON_CATEGORIES,
-  ALL_WEAPON_PROPERTIES,
   ALL_WEAPON_RANGE_KINDS,
   Armor,
   ArmorCategory,
   STANDARD_WEAPON_MASTERIES,
+  STANDARD_WEAPON_PROPERTIES,
   Shield,
   Weapon,
   WeaponCategory,
@@ -21,7 +21,9 @@ import {
   WeaponRangeKind,
   calculateArmorClass,
   isStandardWeaponMastery,
+  isStandardWeaponProperty,
   weaponMastery,
+  weaponProperty,
   type ArmorInit,
   type ShieldInit,
   type ArmorClassBonus,
@@ -29,7 +31,9 @@ import {
   type ArmorClassOptions,
   type ArmorClassResult,
   type CustomWeaponMastery,
+  type CustomWeaponProperty,
   type StandardWeaponMastery,
+  type StandardWeaponProperty,
   type TwoHandedMode,
   type WeaponInit,
   type WeaponRange,
@@ -60,6 +64,7 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - `isStandardWeaponMastery(value: WeaponMastery): value is StandardWeaponMastery`: Type guard for the 8 SRD masteries.
 
 ### `Weapon`, `WeaponCategory`, `WeaponRangeKind`, & `WeaponProperty`
-- Closed enums `WeaponCategory` (`SIMPLE`, `MARTIAL`), `WeaponRangeKind` (`MELEE`, `RANGED`), and `WeaponProperty` (all 10 SRD properties), paired with frozen `ALL_WEAPON_CATEGORIES`, `ALL_WEAPON_RANGE_KINDS`, and `ALL_WEAPON_PROPERTIES` tuples.
+- Closed enums `WeaponCategory` (`SIMPLE`, `MARTIAL`) and `WeaponRangeKind` (`MELEE`, `RANGED`), paired with frozen `ALL_WEAPON_CATEGORIES` and `ALL_WEAPON_RANGE_KINDS` tuples.
+- Branded string union `WeaponProperty` (`StandardWeaponProperty | CustomWeaponProperty`) with all 10 SRD 5.2.1 constants, `STANDARD_WEAPON_PROPERTIES`, `weaponProperty(name)`, and `isStandardWeaponProperty(value)`.
 - `new Weapon(init: WeaponInit)`: Constructs a frozen `Weapon` value object (`id`, `baseId`, `name`, `category`, `rangeKind`, `damage: DamagePool`, optional `versatileDamage: DamagePool`, `properties`, optional `range: WeaponRange` (`{ normal, long }`), optional `ammunitionType`, optional `twoHanded: TwoHandedMode` (`"always" | "unmounted"`), optional `mastery`, `weightLb`, optional `costCp`).
 - `weapon.hasProperty(property: WeaponProperty): boolean` & `weapon.hasHeavyDisadvantageFor(abilities: AbilityScores): boolean`.

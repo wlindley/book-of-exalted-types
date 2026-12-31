@@ -22,12 +22,16 @@ export {
 } from "./weapon-mastery.js";
 export {
   ALL_WEAPON_CATEGORIES,
-  ALL_WEAPON_PROPERTIES,
   ALL_WEAPON_RANGE_KINDS,
+  STANDARD_WEAPON_PROPERTIES,
   Weapon,
   WeaponCategory,
   WeaponProperty,
   WeaponRangeKind,
+  isStandardWeaponProperty,
+  weaponProperty,
+  type CustomWeaponProperty,
+  type StandardWeaponProperty,
   type TwoHandedMode,
   type WeaponInit,
   type WeaponRange,
