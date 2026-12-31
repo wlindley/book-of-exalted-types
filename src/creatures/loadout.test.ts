@@ -19,10 +19,12 @@ describe("Loadout", () => {
     expect(loadout()).toBe(empty);
   });
 
-  it("derives armor class breakdown from armor, trained shield, flat bonuses", () => {
+  it("delegates armorClassBreakdown with armor, shield, proficiencies, formulas, and bonuses", () => {
     const gear = loadout({
-      armor: Armor.CHAIN_MAIL, shield: Shield.STANDARD,
+      armor: Armor.CHAIN_MAIL,
+      shield: Shield.STANDARD,
       proficiencies: equipmentProficiencies().withShieldTraining(),
+      armorClassFormulas: [{ label: "Mage Armor", base: 13, abilities: [Ability.DEX], requiresUnarmored: true }],
       armorClassBonuses: [{ value: 1, source: "Defense" }],
     });
     expect(gear.armorClassBreakdown(abilityScores({ [Ability.DEX]: 14 }))).toEqual({
@@ -30,20 +32,13 @@ describe("Loadout", () => {
     });
   });
 
-  it("withholds shield AC bonus without shield training", () => {
-    const gear = loadout({ armor: Armor.LEATHER, shield: Shield.STANDARD });
-    expect(gear.armorClassBreakdown(abilityScores({ [Ability.DEX]: 14 })).total).toBe(13);
+  it("delegates speedPenaltyFor to equipped armor", () => {
+    const gear = loadout({ armor: Armor.CHAIN_MAIL });
+    expect(gear.speedPenaltyFor(abilityScores({ [Ability.STR]: 12 }))).toBe(10);
   });
 
-  it("applies custom armor class formulas", () => {
-    const monk = loadout({
-      armorClassFormulas: [
-        { label: "Unarmored Defense", base: 10, abilities: [Ability.DEX, Ability.WIS], requiresUnarmored: true, allowsShield: false },
-      ],
-    });
-    const ac = monk.armorClassBreakdown(abilityScores({ [Ability.DEX]: 16, [Ability.WIS]: 16 }));
-    expect(ac.total).toBe(16);
-    expect(ac.source).toBe("Unarmored Defense");
+  it("returns zero speedPenaltyFor when unarmored", () => {
+    expect(loadout().speedPenaltyFor(abilityScores({ [Ability.STR]: 8 }))).toBe(0);
   });
 
   it("omits zero-value armor class bonuses", () => {
@@ -59,18 +54,10 @@ describe("Loadout", () => {
     expect(Object.is(gear.armorClassFormulas[0]?.maxDex, 0)).toBe(true);
   });
 
-  it("returns heavy armor speed penalty when Strength is below requirement", () => {
-    const gear = loadout({ armor: Armor.CHAIN_MAIL });
-    expect(gear.speedPenaltyFor(abilityScores({ [Ability.STR]: 12 }))).toBe(10);
-  });
-
-  it("returns zero speed penalty when meeting Strength requirement or unarmored", () => {
-    expect(loadout({ armor: Armor.CHAIN_MAIL }).speedPenaltyFor(abilityScores({ [Ability.STR]: 13 }))).toBe(0);
-    expect(loadout().speedPenaltyFor(abilityScores({ [Ability.STR]: 8 }))).toBe(0);
-  });
-
   it("deeply freezes armor class formulas", () => {
-    const gear = loadout({ armorClassFormulas: [{ base: 13, abilities: [Ability.DEX], maxDex: 2 }] });
+    const gear = loadout({
+      armorClassFormulas: [{ base: 13, abilities: [Ability.DEX], maxDex: 2, allowsShield: false }],
+    });
     expect(Object.isFrozen(gear.armorClassFormulas)).toBe(true);
     expect(Object.isFrozen(gear.armorClassFormulas[0])).toBe(true);
     expect(Object.isFrozen(gear.armorClassFormulas[0]?.abilities)).toBe(true);
