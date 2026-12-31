@@ -9,14 +9,20 @@ import {
   ALL_ARMOR_CATEGORIES,
   Armor,
   ArmorCategory,
+  STANDARD_WEAPON_MASTERIES,
   Shield,
+  WeaponMastery,
   calculateArmorClass,
+  isStandardWeaponMastery,
+  weaponMastery,
   type ArmorInit,
   type ShieldInit,
   type ArmorClassBonus,
   type ArmorClassFormula,
   type ArmorClassOptions,
   type ArmorClassResult,
+  type CustomWeaponMastery,
+  type StandardWeaponMastery,
 } from "book-of-exalted-types/equipment";
 ```
 
@@ -37,3 +43,8 @@ import {
 
 ### `calculateArmorClass(options: ArmorClassOptions): ArmorClassResult`
 Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `hasShieldTraining` (defaults to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDex?, requiresUnarmored?, allowsShield? }`, choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `{ base, shieldBonus, flatBonus, total, source }` result.
+
+### `WeaponMastery`, `STANDARD_WEAPON_MASTERIES`, & `weaponMastery()`
+- Branded string union (`StandardWeaponMastery | CustomWeaponMastery`) with frozen SRD 5.2.1 constants: `CLEAVE`, `GRAZE`, `NICK`, `PUSH`, `SAP`, `SLOW`, `TOPPLE`, `VEX`.
+- `weaponMastery(name: string): WeaponMastery`: Normalizes whitespace and casing; rejects empty strings.
+- `isStandardWeaponMastery(value: WeaponMastery): value is StandardWeaponMastery`: Type guard for the 8 SRD masteries.
