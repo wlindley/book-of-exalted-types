@@ -24,7 +24,6 @@ import {
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
-  type FlySpeedOptions,
   type SpeedInit,
   type StandardCreatureType,
 } from "book-of-exalted-types/creatures";
@@ -52,7 +51,7 @@ import {
 
 ### `Speed`, `speed()`, & `EffectiveSpeed`
 - `new Speed(init?: SpeedInit)` / `speed(init?: number | SpeedInit)`: Immutable, JSON-serializable movement speeds (`walk`, `burrow`, `climb`, `fly`, `swim` as non-negative safe integers in feet; `hover: boolean`, throwing `RangeError` if `hover` is `true` when `fly === 0`).
-- Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`, `withClimb(feet)`, `withFly(feet, options?: FlySpeedOptions)`, `withSwim(feet)`.
+- Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`, `withClimb(feet)`, `withFly(feet, hover?: boolean)`, `withSwim(feet)`.
 - `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies uniform speed `reduction` across positive speeds or `zero: true`, returning a frozen `EffectiveSpeed` that preserves `hover` even when effective `fly` is `0`.
 
 ### `Creature` & `creature()`

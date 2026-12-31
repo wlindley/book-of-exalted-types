@@ -25,7 +25,7 @@ describe("Speed", () => {
   });
 
   it("updates individual speeds while preserving other fields", () => {
-    const dragon = speed().withWalk(40).withBurrow(20).withClimb(40).withFly(80, { hover: true }).withSwim(30);
+    const dragon = speed().withWalk(40).withBurrow(20).withClimb(40).withFly(80, true).withSwim(30);
     expect(dragon).toEqual({ walk: 40, burrow: 20, climb: 40, fly: 80, swim: 30, hover: true });
   });
 
@@ -35,7 +35,7 @@ describe("Speed", () => {
     expect(base.withBurrow(10)).toBe(base);
     expect(base.withClimb(20)).toBe(base);
     expect(base.withFly(40)).toBe(base);
-    expect(base.withFly(40, { hover: true })).toBe(base);
+    expect(base.withFly(40, true)).toBe(base);
     expect(base.withSwim(30)).toBe(base);
   });
 
@@ -47,7 +47,7 @@ describe("Speed", () => {
 
   it("clears hover explicitly while retaining a positive fly speed", () => {
     const hovering = speed({ walk: 30, fly: 50, hover: true });
-    const gliding = hovering.withFly(50, { hover: false });
+    const gliding = hovering.withFly(50, false);
     expect(gliding).not.toBe(hovering);
     expect(gliding.fly).toBe(50);
     expect(gliding.hover).toBe(false);
@@ -81,7 +81,7 @@ describe("Speed", () => {
   });
 
   it("rejects enabling hover when setting fly speed to zero", () => {
-    expect(() => speed(30).withFly(0, { hover: true })).toThrow(RangeError);
+    expect(() => speed(30).withFly(0, true)).toThrow(RangeError);
   });
 
   it("rejects negative speed values", () => {
