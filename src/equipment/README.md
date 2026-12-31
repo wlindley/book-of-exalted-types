@@ -9,7 +9,9 @@ import {
   ALL_ARMOR_CATEGORIES,
   Armor,
   ArmorCategory,
+  Shield,
   type ArmorInit,
+  type ShieldInit,
 } from "book-of-exalted-types/equipment";
 ```
 
@@ -23,3 +25,7 @@ import {
 - `new Armor(init: ArmorInit)`: Constructs a frozen `Armor` value object (`id`, `baseId`, `name`, `category`, `baseAc`, optional `maxDexBonus` defaulting to `2` for Medium armor and disallowed on Light/Heavy, optional `strengthRequirement`, `stealthDisadvantage`, `weightLb`, optional `costCp`).
 - `armor.speedPenaltyFor(abilities: AbilityScores): number`: Returns `10` if `strengthRequirement` is set and `abilities.value(Ability.STR) < strengthRequirement`, otherwise `0`.
 - Built-in SRD 5.2.1 presets: `Armor.PADDED`, `Armor.LEATHER`, `Armor.STUDDED_LEATHER`, `Armor.HIDE`, `Armor.CHAIN_SHIRT`, `Armor.SCALE_MAIL`, `Armor.BREASTPLATE`, `Armor.HALF_PLATE`, `Armor.RING_MAIL`, `Armor.CHAIN_MAIL`, `Armor.SPLINT`, `Armor.PLATE`.
+
+### `Shield`
+- `new Shield(init: ShieldInit)`: Constructs a frozen `Shield` value object (`id`, `name`, `acBonus`, `weightLb`, optional `costCp`).
+- Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP).

@@ -4,3 +4,4 @@ export {
   ArmorCategory,
   type ArmorInit,
 } from "./armor.js";
+export { Shield, type ShieldInit } from "./shield.js";
