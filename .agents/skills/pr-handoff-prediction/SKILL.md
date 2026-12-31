@@ -20,8 +20,8 @@ the reviewer.
 ## When to Run & When to Skip
 
 - **Skip (takes precedence):** Any PR touching **only** markdown/prose documentation (e.g., `README.md`, `src/*/README.md`, `AGENTS.md`, `srd/`) and/or `.agents/` workflow/rubric files.
-- **Run:** Initial handoff of any other PR (touching non-doc files under `src/`, tests, or build/CI/package configuration such as `package.json`, `tsconfig*.json`, `vitest.config.ts`, `.github/workflows/*`), strictly **after** `Pre-Handoff Clean-Room PR Review` fixes are complete and CI checks are green on the pinned PR head commit.
-- **Do not re-run** on subsequent review-fix rounds after human feedback unless explicitly asked.
+- **Run:** Initial handoff of any other PR (touching non-doc files under `src/`, tests, or build/CI/package configuration such as `package.json`, `tsconfig*.json`, `vitest.config.ts`, `.github/workflows/*`), strictly **after** `Pre-Handoff Clean-Room PR Review` fixes are complete and CI checks are green on the pinned PR head commit. This includes **newly created PRs resulting from splitting an existing PR** (each new split PR has no prior prediction comment and counts as an initial handoff; skip unchanged rebased replacements of PRs that already received `LGTM`).
+- **Do not re-run** on subsequent review-fix rounds on an existing PR that already has a prediction comment, unless explicitly asked.
 
 ## Observational & Anti-Gaming Rules
 
