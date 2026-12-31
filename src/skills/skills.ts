@@ -7,7 +7,7 @@ import {
   skill,
   type Skill,
   type StandardSkill,
-} from "./skill.js";
+} from "./skill-type.js";
 
 export enum ProficiencyTier {
   NONE = "none",

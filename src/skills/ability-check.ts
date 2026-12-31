@@ -6,7 +6,7 @@ import {
   normalizeAbilityCheckTags,
   type AbilityCheckTag,
 } from "./ability-check-tag.js";
-import { skill, type Skill } from "./skill.js";
+import { skill, type Skill } from "./skill-type.js";
 import { HalfProficiencyScope, ProficiencyTier, type Skills } from "./skills.js";
 
 export interface ToolProficiency {
