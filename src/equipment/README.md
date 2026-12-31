@@ -90,5 +90,5 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 ### `EquipmentProficiencies` & `equipmentProficiencies()`
 - `WeaponTarget`: `Weapon | string` (matched by normalized `baseId`).
 - `equipmentProficiencies(init?: EquipmentProficienciesInit)` / `new EquipmentProficiencies(init?)`: Immutable, JSON-serializable builder tracking `armorCategories`, `shields`, `weaponCategories`, `weapons` (normalized `baseId`s), `weaponMasteries` (normalized `baseId`s), and `tools`.
-- Builder methods (accepting `T | readonly T[]`, returning the same frozen instance on no-op): `withArmorTraining`, `withShieldTraining(trained = true)`, `withWeaponCategory`, `withWeapon`, `withWeaponMastery`, `withTool`.
+- Builder methods (accepting `T | readonly T[]`, returning the same frozen instance on no-op): `withArmorTraining`, `withShieldTraining()`, `withoutShieldTraining()`, `withWeaponCategory`, `withWeapon`, `withWeaponMastery`, `withTool`.
 - Query methods: `hasArmorTraining(target: Armor | ArmorCategory)`, `isProficientWithWeapon(target: WeaponTarget)` (checks `weaponCategories` + `weapons` for `Weapon`, or `weapons` for a `string` ID), `hasWeaponMastery(target: WeaponTarget)`, `hasToolProficiency(target: Tool)`.

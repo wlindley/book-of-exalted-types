@@ -13,11 +13,11 @@ import {
   tool,
 } from "./index.js";
 
-function makeFlameTongue(): Weapon {
+function makeCustomWeapon(options: { readonly id: string; readonly baseId: string }): Weapon {
   return new Weapon({
-    id: "flame-tongue-longsword",
-    baseId: "longsword",
-    name: "Flame Tongue Longsword",
+    id: options.id,
+    baseId: options.baseId,
+    name: "Custom Weapon",
     category: WeaponCategory.MARTIAL,
     rangeKind: WeaponRangeKind.MELEE,
     damage: damage(dice(1, D8), DamageType.SLASHING).plus(dice(2, D6), DamageType.FIRE),
@@ -64,40 +64,51 @@ describe("EquipmentProficiencies", () => {
 
   it("checks armor training by category and by Armor instance", () => {
     const profs = equipmentProficiencies().withArmorTraining([ArmorCategory.LIGHT, ArmorCategory.MEDIUM]);
+    expect(profs.armorCategories).toEqual([ArmorCategory.LIGHT, ArmorCategory.MEDIUM]);
     expect(profs.hasArmorTraining(ArmorCategory.LIGHT)).toBe(true);
     expect(profs.hasArmorTraining(Armor.BREASTPLATE)).toBe(true);
     expect(profs.hasArmorTraining(Armor.CHAIN_MAIL)).toBe(false);
   });
 
-  it("enables shield training by default via withShieldTraining()", () => {
+  it("enables shield training via withShieldTraining()", () => {
     expect(equipmentProficiencies().withShieldTraining().shields).toBe(true);
   });
 
-  it("disables shield training via withShieldTraining(false)", () => {
-    expect(equipmentProficiencies().withShieldTraining(true).withShieldTraining(false).shields).toBe(false);
+  it("disables shield training via withoutShieldTraining()", () => {
+    expect(equipmentProficiencies().withShieldTraining().withoutShieldTraining().shields).toBe(false);
   });
 
-  it("returns the same frozen instance when withShieldTraining does not change state", () => {
-    const trained = equipmentProficiencies().withShieldTraining(true);
-    expect(trained.withShieldTraining(true)).toBe(trained);
+  it("returns the same frozen instance when withShieldTraining is already enabled", () => {
+    const trained = equipmentProficiencies().withShieldTraining();
+    expect(trained.withShieldTraining()).toBe(trained);
+  });
+
+  it("returns the same frozen instance when withoutShieldTraining is already disabled", () => {
+    const untrained = equipmentProficiencies();
+    expect(untrained.withoutShieldTraining()).toBe(untrained);
   });
 
   it("matches weapon proficiency by category", () => {
     const profs = equipmentProficiencies().withWeaponCategory(WeaponCategory.SIMPLE);
+    expect(profs.weaponCategories).toEqual([WeaponCategory.SIMPLE]);
     expect(profs.isProficientWithWeapon(Weapon.DAGGER)).toBe(true);
     expect(profs.isProficientWithWeapon(Weapon.LONGSWORD)).toBe(false);
   });
 
   it("matches weapon proficiency by normalized baseId for magic variants", () => {
     const profs = equipmentProficiencies().withWeapon([Weapon.LONGSWORD, "  Rapier "]);
-    expect(profs.isProficientWithWeapon(makeFlameTongue())).toBe(true);
+    const flameTongue = makeCustomWeapon({ id: "flame-tongue-longsword", baseId: "longsword" });
+    expect(profs.weapons).toEqual(["longsword", "rapier"]);
+    expect(profs.isProficientWithWeapon(flameTongue)).toBe(true);
     expect(profs.isProficientWithWeapon("rapier")).toBe(true);
     expect(profs.isProficientWithWeapon("greataxe")).toBe(false);
   });
 
   it("matches weapon mastery by normalized baseId for magic variants", () => {
     const profs = equipmentProficiencies().withWeaponMastery([Weapon.LONGSWORD, "  Shortbow "]);
-    expect(profs.hasWeaponMastery(makeFlameTongue())).toBe(true);
+    const flameTongue = makeCustomWeapon({ id: "flame-tongue-longsword", baseId: "longsword" });
+    expect(profs.weaponMasteries).toEqual(["longsword", "shortbow"]);
+    expect(profs.hasWeaponMastery(flameTongue)).toBe(true);
     expect(profs.hasWeaponMastery("shortbow")).toBe(true);
     expect(profs.hasWeaponMastery(Weapon.DAGGER)).toBe(false);
   });
@@ -105,7 +116,7 @@ describe("EquipmentProficiencies", () => {
   it("preserves all fields across chained builder updates", () => {
     const profs = equipmentProficiencies()
       .withArmorTraining(ArmorCategory.HEAVY)
-      .withShieldTraining(true)
+      .withShieldTraining()
       .withWeaponCategory(WeaponCategory.MARTIAL)
       .withWeapon(Weapon.DAGGER)
       .withWeaponMastery(Weapon.LONGSWORD)
@@ -146,6 +157,7 @@ describe("EquipmentProficiencies", () => {
 
   it("matches normalized custom tool proficiency", () => {
     const profs = equipmentProficiencies().withTool(tool("  Airship Controls "));
+    expect(profs.tools).toEqual([tool("airship controls")]);
     expect(profs.hasToolProficiency(tool("airship controls"))).toBe(true);
     expect(profs.hasToolProficiency(Tool.THIEVES_TOOLS)).toBe(false);
   });

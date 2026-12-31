@@ -72,8 +72,12 @@ export class EquipmentProficiencies {
     return next === this.armorCategories ? this : this.#with({ armorCategories: next });
   }
 
-  withShieldTraining(trained = true): EquipmentProficiencies {
-    return trained === this.shields ? this : this.#with({ shields: trained });
+  withShieldTraining(): EquipmentProficiencies {
+    return this.shields ? this : this.#with({ shields: true });
+  }
+
+  withoutShieldTraining(): EquipmentProficiencies {
+    return !this.shields ? this : this.#with({ shields: false });
   }
 
   withWeaponCategory(category: WeaponCategory | readonly WeaponCategory[]): EquipmentProficiencies {
