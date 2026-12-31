@@ -40,6 +40,10 @@
     "./conditions": {
       "types": "./dist/conditions/index.d.ts",
       "import": "./dist/conditions/index.js"
+    },
+    "./equipment": {
+      "types": "./dist/equipment/index.d.ts",
+      "import": "./dist/equipment/index.js"
     }
   },
   "engines": {
