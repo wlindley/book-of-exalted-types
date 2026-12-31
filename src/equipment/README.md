@@ -65,7 +65,7 @@ import {
 - `ALL_ARMOR_CATEGORIES`: Frozen tuple of all three `ArmorCategory` values.
 - `new Armor(init: ArmorInit)`: Constructs a frozen `Armor` value object (`id`, `baseId`, `name`, `category`, `baseAc`, optional `maxDexBonus` defaulting to `2` for Medium armor and disallowed on Light/Heavy, optional `strengthRequirement`, `stealthDisadvantage`, `weightLb`, optional `costCp`).
 - `armor.speedPenaltyFor(abilities: AbilityScores): number`: Returns `10` if `strengthRequirement` is set and `abilities.value(Ability.STR) < strengthRequirement`, otherwise `0`.
-- Built-in SRD 5.2.1 presets: `Armor.PADDED`, `Armor.LEATHER`, `Armor.STUDDED_LEATHER`, `Armor.HIDE`, `Armor.CHAIN_SHIRT`, `Armor.SCALE_MAIL`, `Armor.BREASTPLATE`, `Armor.HALF_PLATE`, `Armor.RING_MAIL`, `Armor.CHAIN_MAIL`, `Armor.SPLINT`, `Armor.PLATE`.
+- Built-in SRD 5.2.1 presets: `Armor.PADDED`, `Armor.LEATHER`, `Armor.STUDDED_LEATHER`, `Armor.HIDE`, `Armor.CHAIN_SHIRT`, `Armor.SCALE_MAIL`, `Armor.BREASTPLATE`, `Armor.HALF_PLATE`, `Armor.RING_MAIL`, `Armor.CHAIN_MAIL`, `Armor.SPLINT`, `Armor.PLATE` (and `Armor.SRD_ALL`).
 
 ### `Shield`
 - `new Shield(init: ShieldInit)`: Constructs a frozen `Shield` value object (`id`, `name`, `acBonus`, `weightLb`, optional `costCp`).
@@ -108,7 +108,7 @@ Returns a stateless `D20TestInterceptor<TContext>` accepting either a context ex
   - Lack of armor training on any STR or DEX ability check, saving throw, or attack roll (skipped when `proficiencies` is omitted).
   - `Heavy` weapon Disadvantage on Melee attacks with `STR < 13` or Ranged attacks with `DEX < 13`.
 
-## Usage Example
+## Examples
 
 ```ts
 import { Ability, AbilityScores } from "book-of-exalted-types/abilities";

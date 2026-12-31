@@ -197,4 +197,19 @@ export class Armor {
     weightLb: 65,
     costCp: 150000,
   });
+
+  static readonly SRD_ALL: readonly Armor[] = Object.freeze([
+    Armor.PADDED,
+    Armor.LEATHER,
+    Armor.STUDDED_LEATHER,
+    Armor.HIDE,
+    Armor.CHAIN_SHIRT,
+    Armor.SCALE_MAIL,
+    Armor.BREASTPLATE,
+    Armor.HALF_PLATE,
+    Armor.RING_MAIL,
+    Armor.CHAIN_MAIL,
+    Armor.SPLINT,
+    Armor.PLATE,
+  ]);
 }
