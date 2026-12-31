@@ -7,11 +7,18 @@ Immutable, JSON-serializable D&D 5e (SRD 5.2.1) equipment value objects.
 ```ts
 import {
   ALL_ARMOR_CATEGORIES,
+  ALL_WEAPON_CATEGORIES,
+  ALL_WEAPON_PROPERTIES,
+  ALL_WEAPON_RANGE_KINDS,
   Armor,
   ArmorCategory,
   STANDARD_WEAPON_MASTERIES,
   Shield,
+  Weapon,
+  WeaponCategory,
   WeaponMastery,
+  WeaponProperty,
+  WeaponRangeKind,
   calculateArmorClass,
   isStandardWeaponMastery,
   weaponMastery,
@@ -23,10 +30,13 @@ import {
   type ArmorClassResult,
   type CustomWeaponMastery,
   type StandardWeaponMastery,
+  type TwoHandedMode,
+  type WeaponInit,
+  type WeaponRange,
 } from "book-of-exalted-types/equipment";
 ```
 
-(`AbilityScores` is imported from `book-of-exalted-types/abilities`.)
+(`AbilityScores` is imported from `book-of-exalted-types/abilities`; `DamagePool` is imported from `book-of-exalted-types/damage`.)
 
 ## Public Interface
 
@@ -48,3 +58,8 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - Branded string union (`StandardWeaponMastery | CustomWeaponMastery`) with frozen SRD 5.2.1 constants: `CLEAVE`, `GRAZE`, `NICK`, `PUSH`, `SAP`, `SLOW`, `TOPPLE`, `VEX`.
 - `weaponMastery(name: string): WeaponMastery`: Normalizes whitespace and casing; rejects empty strings.
 - `isStandardWeaponMastery(value: WeaponMastery): value is StandardWeaponMastery`: Type guard for the 8 SRD masteries.
+
+### `Weapon`, `WeaponCategory`, `WeaponRangeKind`, & `WeaponProperty`
+- Closed enums `WeaponCategory` (`SIMPLE`, `MARTIAL`), `WeaponRangeKind` (`MELEE`, `RANGED`), and `WeaponProperty` (all 10 SRD properties), paired with frozen `ALL_WEAPON_CATEGORIES`, `ALL_WEAPON_RANGE_KINDS`, and `ALL_WEAPON_PROPERTIES` tuples.
+- `new Weapon(init: WeaponInit)`: Constructs a frozen `Weapon` value object (`id`, `baseId`, `name`, `category`, `rangeKind`, `damage: DamagePool`, optional `versatileDamage: DamagePool`, `properties`, optional `range: WeaponRange` (`{ normal, long }`), optional `ammunitionType`, optional `twoHanded: TwoHandedMode` (`"always" | "unmounted"`), optional `mastery`, `weightLb`, optional `costCp`).
+- `weapon.hasProperty(property: WeaponProperty): boolean` & `weapon.hasHeavyDisadvantageFor(abilities: AbilityScores): boolean`.
