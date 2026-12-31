@@ -7,21 +7,24 @@ Immutable, JSON-serializable D&D 5e (SRD 5.2.1) creature and object primitives a
 ```ts
 import {
   ALL_SIZES,
+  Creature,
   CreatureType,
   STANDARD_CREATURE_TYPES,
   Size,
+  creature,
   creatureType,
   hitDieOf,
   isStandardCreatureType,
   sizeRank,
   spaceFeetOf,
+  type CreatureInit,
   type CustomCreatureType,
   type Damageable,
   type StandardCreatureType,
 } from "book-of-exalted-types/creatures";
 ```
 
-(`Die` is imported from `book-of-exalted-types/dice`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`.)
+(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills` and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Conditions` and `ConditionSubject` are imported from `book-of-exalted-types/conditions`.)
 
 ## Public Interface
 
@@ -41,21 +44,31 @@ import {
 ### `Damageable`
 - Narrow structural capability interface extending `DefenseSubject` (`book-of-exalted-types/defenses`): `{ readonly size: Size; readonly armorClass: number; readonly hitPoints: HitPoints; readonly damageDefenses: DamageDefenses }`.
 
+### `Creature` & `creature()`
+- `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, and `conditions`.
+- **Derived Properties**: `armorClass` (delegating to `calculateArmorClass` from `book-of-exalted-types/equipment`).
+
 ## Examples
 
 ```ts
-import {
-  CreatureType,
-  Size,
-  creatureType,
-  hitDieOf,
-  sizeRank,
-  spaceFeetOf,
-} from "book-of-exalted-types/creatures";
+import { Ability, AbilityScores, ProficiencyBonus } from "book-of-exalted-types/abilities";
+import { CreatureType, Size, creature } from "book-of-exalted-types/creatures";
+import { hitPoints } from "book-of-exalted-types/defenses";
+import { Skill, skills } from "book-of-exalted-types/skills";
 
-spaceFeetOf(Size.LARGE); // 10
-hitDieOf(Size.MEDIUM); // D8
-sizeRank(Size.HUGE) - sizeRank(Size.MEDIUM); // 2
-const custom = creatureType("Clockwork");
-CreatureType.HUMANOID; // "humanoid"
+const fighter = creature({
+  id: "pc-1",
+  name: "Valeros",
+  size: Size.MEDIUM,
+  type: CreatureType.HUMANOID,
+  abilities: new AbilityScores({
+    [Ability.STR]: 16, [Ability.DEX]: 14, [Ability.CON]: 14,
+    [Ability.INT]: 10, [Ability.WIS]: 11, [Ability.CHA]: 10,
+  }),
+  proficiencyBonus: ProficiencyBonus.fromLevel(3),
+  hitPoints: hitPoints(28),
+  skills: skills().withProficiency(Skill.ATHLETICS),
+});
+
+fighter.armorClass; // 12
 ```

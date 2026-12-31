@@ -8,3 +8,4 @@ export {
   type StandardCreatureType,
 } from "./creature-type.js";
 export type { Damageable } from "./damageable.js";
+export { Creature, creature, type CreatureInit } from "./creature.js";
