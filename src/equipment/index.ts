@@ -36,3 +36,12 @@ export {
   type WeaponInit,
   type WeaponRange,
 } from "./weapon.js";
+export {
+  STANDARD_TOOLS,
+  Tool,
+  isStandardTool,
+  tool,
+  toolAbilityOf,
+  type CustomTool,
+  type StandardTool,
+} from "./tool.js";
