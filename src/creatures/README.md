@@ -80,6 +80,7 @@ import {
 ### `Creature` & `creature()`
 - `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `speed` (`30` ft walking), `senses` (empty), and `loadout` (empty).
 - **Derived Properties**: `armorClassBreakdown`, `armorClass`, `armorSpeedPenalty`, and `effectiveSpeed` (combining `armorSpeedPenalty` and `conditions`).
+- **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withType`, `withTags`, `withAbilities`, `withProficiencyBonus`, `withSkills`, `withSavingThrows`, `withHitPoints`, `withDamageDefenses`, `withDeathSaves`, `withConditions`, `withSpeed`, `withSenses`, `withLoadout`.
 
 ## Examples
 
