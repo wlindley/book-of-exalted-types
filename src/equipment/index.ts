@@ -12,3 +12,11 @@ export {
   type ArmorClassOptions,
   type ArmorClassResult,
 } from "./armor-class.js";
+export {
+  STANDARD_WEAPON_MASTERIES,
+  WeaponMastery,
+  isStandardWeaponMastery,
+  weaponMastery,
+  type CustomWeaponMastery,
+  type StandardWeaponMastery,
+} from "./weapon-mastery.js";
