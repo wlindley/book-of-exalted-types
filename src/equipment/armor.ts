@@ -1,11 +1,7 @@
 import { Ability, type AbilityScores } from "../abilities/index.js";
 import { normalizeName } from "../internal/normalize.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
-import {
-  assertNonEmptyString,
-  assertNonNegativeFinite,
-  validateOptionalCostCp,
-} from "./validation.js";
+import { assertNonNegativeFinite, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonEmptyString, validateOptionalCostCp } from "./validation.js";
 
 export enum ArmorCategory {
   LIGHT = "light",

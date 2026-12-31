@@ -70,18 +70,12 @@ export class D20TestResolver<TContext = unknown> {
     return this.#registry.register(interceptor);
   }
 
-  #snapshotInterceptors(
-    perCall?: readonly D20TestInterceptor<TContext>[],
-  ): readonly D20TestInterceptor<TContext>[] {
-    return this.#registry.snapshot(perCall);
-  }
-
   async resolve(
     test: D20Test<TContext>,
     options?: ResolveOptions<TContext>,
   ): Promise<D20TestResult<TContext>> {
     const rng = options?.rng ?? this.#rng;
-    const interceptors = this.#snapshotInterceptors(options?.interceptors);
+    const interceptors = this.#registry.snapshot(options?.interceptors);
     const before = await runBeforeRoll(test, false, interceptors);
     if (before.test.forcedOutcome !== undefined) {
       throw new TypeError("Cannot short-circuit a standalone D20Test");
@@ -103,7 +97,7 @@ export class D20TestResolver<TContext = unknown> {
   ): Promise<TargetOutcome<TContext>> {
     assertSafeInteger(target, "target");
     const rng = options?.rng ?? this.#rng;
-    const interceptors = this.#snapshotInterceptors(options?.interceptors);
+    const interceptors = this.#registry.snapshot(options?.interceptors);
     const side = await runContestSide(test, interceptors, rng);
     const evaluator = options?.evaluator ?? side.test.evaluator ?? MEET_OR_BEAT_EVALUATOR;
     const initial: TargetOutcome<TContext> = side.rolled
@@ -126,7 +120,7 @@ export class D20TestResolver<TContext = unknown> {
     options?: ResolveOptions<TContext>,
   ): Promise<OpposedOutcome<TContext>> {
     const rng = options?.rng ?? this.#rng;
-    const interceptors = this.#snapshotInterceptors(options?.interceptors);
+    const interceptors = this.#registry.snapshot(options?.interceptors);
     const flags: OpposedOriginFlags = {
       isInitiatorPreRolled: initiator instanceof D20TestResult,
       isOpponentPreRolled: opponent instanceof D20TestResult,

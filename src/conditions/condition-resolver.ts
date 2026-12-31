@@ -7,7 +7,9 @@ import {
   Conditions, sameEntry, type ConditionEntry, type ConditionEntryOptions, type ConditionRemovalFilter,
   type ConditionSubject,
 } from "./conditions.js";
-import { normalizeDuration, type ConditionDuration, type RestType, type TimeDurationSpec, type TurnPhase } from "./duration.js";
+import {
+  UNIT_SECONDS, normalizeDuration, type ConditionDuration, type RestType, type TimeDurationSpec, type TurnPhase,
+} from "./duration.js";
 
 export interface ApplyConditionChange { readonly kind: "apply-condition"; readonly condition: NonExhaustionCondition; readonly options?: ConditionEntryOptions }
 export interface RemoveConditionChange { readonly kind: "remove-condition"; readonly condition: NonExhaustionCondition; readonly filter?: ConditionRemovalFilter }
@@ -39,11 +41,9 @@ function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
   return Object.freeze(result);
 }
 
-const TIME_UNITS: readonly (keyof Omit<TimeDurationSpec, "kind">)[] = ["seconds", "rounds", "minutes", "hours", "days"];
-
 function freezeTimeSpec(spec: TimeDurationSpec): TimeDurationSpec {
   const result: Record<string, number> = {};
-  for (const unit of TIME_UNITS) {
+  for (const [unit] of UNIT_SECONDS) {
     const value = spec[unit];
     if (value !== undefined) result[unit] = value + 0;
   }

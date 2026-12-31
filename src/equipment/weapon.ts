@@ -2,12 +2,8 @@ import { Ability, type AbilityScores } from "../abilities/index.js";
 import { DamageType, damage, type DamagePool } from "../damage/index.js";
 import { D4, D6, D8, D10, D12, dice } from "../dice/index.js";
 import { normalizeName } from "../internal/normalize.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
-import {
-  assertNonEmptyString,
-  assertNonNegativeFinite,
-  validateOptionalCostCp,
-} from "./validation.js";
+import { assertNonNegativeFinite, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonEmptyString, validateOptionalCostCp } from "./validation.js";
 import { WeaponMastery, weaponMastery } from "./weapon-mastery.js";
 
 export enum WeaponCategory {

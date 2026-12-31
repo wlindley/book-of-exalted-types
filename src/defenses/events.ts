@@ -1,12 +1,10 @@
 import type { DamageResult } from "../damage/index.js";
-import type { PrioritizedInterceptor } from "../internal/interceptors.js";
-import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import type { MaybePromise, PrioritizedInterceptor } from "../internal/interceptors.js";
+import { assertIntegerInRange, assertNonNegativeFinite, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { DamageDefenses } from "./damage-defenses.js";
-import { assertValidMultiplier, type DefendedDamage } from "./defended-damage.js";
+import type { DefendedDamage } from "./defended-damage.js";
 import type { HitPoints, ZeroHpRule } from "./hit-points.js";
 import type { DamageResolution, HealResolution, TemporaryHpResolution } from "./defense-resolver.js";
-
-type MaybePromise<T> = T | Promise<T>;
 
 export let createBeforeDefensesEvent!: <TContext>(
   hitPoints: HitPoints, defenses: DamageDefenses, damage: DamageResult, multiplier: number, context: TContext,
@@ -44,7 +42,7 @@ export class BeforeDefensesEvent<TContext = undefined> {
   }
 
   withMultiplier(multiplier: number): BeforeDefensesEvent<TContext> {
-    return this.#with({ multiplier: assertValidMultiplier(multiplier) });
+    return this.#with({ multiplier: assertNonNegativeFinite(multiplier, "multiplier") });
   }
 }
 
