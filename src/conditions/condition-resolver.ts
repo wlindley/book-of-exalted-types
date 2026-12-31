@@ -3,7 +3,7 @@ import {
   type ContextField, type MaybePromise, type OptionsArgs, type PrioritizedInterceptor,
 } from "../internal/interceptors.js";
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
-import type { NonExhaustionCondition } from "./condition.js";
+import type { NonExhaustionCondition } from "./condition-type.js";
 import {
   Conditions, normalizeNonExhaustion, sameEntry, type ConditionEntry, type ConditionEntryOptions,
   type ConditionRemovalFilter, type ConditionSubject,

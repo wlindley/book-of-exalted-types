@@ -2,7 +2,7 @@ import { Ability } from "../abilities/index.js";
 import type { D20Test, D20TestInterceptor } from "../d20-test/index.js";
 import type { SavingThrowContext } from "../saving-throws/index.js";
 import { AbilityCheckTag, type AbilityCheckContext } from "../skills/index.js";
-import { Condition } from "./condition.js";
+import { Condition } from "./condition-type.js";
 import type { ConditionSubject, Conditions } from "./conditions.js";
 
 export interface ConditionAttackContext {

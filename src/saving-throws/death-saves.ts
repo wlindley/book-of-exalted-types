@@ -1,6 +1,6 @@
 import type { TargetOutcome } from "../d20-test/index.js";
 import { assertIntegerInRange } from "../internal/validation.js";
-import { DeathSaveEvaluator } from "./saving-throw.js";
+import { DeathSaveEvaluator } from "./saving-throw-profile.js";
 
 export enum DeathSaveStatus {
   DYING = "dying",

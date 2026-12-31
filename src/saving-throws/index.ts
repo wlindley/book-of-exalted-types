@@ -39,7 +39,7 @@ export {
   type SavingThrowContext,
   type SavingThrowSubject,
   type VoluntaryFailure,
-} from "./saving-throw.js";
+} from "./saving-throw-profile.js";
 export {
   DeathSaveEffect,
   DeathSaveStatus,
