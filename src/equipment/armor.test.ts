@@ -284,4 +284,10 @@ describe("Armor", () => {
       () => new Armor({ id: "test", name: "Test", category: ArmorCategory.LIGHT, baseAc: 11, weightLb: 5, costCp: -1 }),
     ).toThrow(RangeError);
   });
+
+  it("exposes all 12 SRD armor presets in frozen Armor.SRD_ALL", () => {
+    expect(Object.isFrozen(Armor.SRD_ALL)).toBe(true);
+    expect(Armor.SRD_ALL).toHaveLength(12);
+    expect(new Set(Armor.SRD_ALL.map((preset) => preset.id)).size).toBe(12);
+  });
 });
