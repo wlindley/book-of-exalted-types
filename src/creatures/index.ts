@@ -24,4 +24,5 @@ export {
   type StandardSense,
 } from "./sense-type.js";
 export { Senses, senses, type SenseEntry, type SensesInit } from "./senses.js";
+export { Loadout, loadout, type LoadoutInit } from "./loadout.js";
 export { Creature, creature, type CreatureInit } from "./creature.js";
