@@ -17,6 +17,7 @@ import { skills, type AbilityCheckSubject, type Skills } from "../skills/index.j
 import { CreatureType, creatureType } from "./creature-type.js";
 import type { Damageable } from "./damageable.js";
 import { Size } from "./size.js";
+import { DEFAULT_WALK_SPEED, type EffectiveSpeed, type Speed } from "./speed.js";
 import { assertNonEmptyString, normalizeTags } from "./validation.js";
 
 export interface CreatureInit {
@@ -33,6 +34,7 @@ export interface CreatureInit {
   readonly damageDefenses?: DamageDefenses;
   readonly deathSaves?: DeathSaves;
   readonly conditions?: Conditions;
+  readonly speed?: Speed;
 }
 
 export class Creature
@@ -51,6 +53,7 @@ export class Creature
   readonly damageDefenses: DamageDefenses;
   readonly deathSaves: DeathSaves;
   readonly conditions: Conditions;
+  readonly speed: Speed;
 
   constructor(init: CreatureInit) {
     this.id = assertNonEmptyString(init.id, "Creature id");
@@ -66,11 +69,19 @@ export class Creature
     this.damageDefenses = init.damageDefenses ?? damageDefenses();
     this.deathSaves = init.deathSaves ?? deathSaves();
     this.conditions = init.conditions ?? conditions();
+    this.speed = init.speed ?? DEFAULT_WALK_SPEED;
     Object.freeze(this);
   }
 
   get armorClass(): number {
     return calculateArmorClass({ abilities: this.abilities }).total;
+  }
+
+  get effectiveSpeed(): EffectiveSpeed {
+    return this.speed.effective({
+      reduction: this.conditions.speedReduction,
+      zero: this.conditions.isSpeedZero,
+    });
   }
 }
 

@@ -23,6 +23,7 @@ import {
   Size,
   creature,
   creatureType,
+  speed,
   type CreatureInit,
   type Damageable,
 } from "./index.js";
@@ -150,6 +151,40 @@ describe("Creature", () => {
 
   it("rejects an empty name", () => {
     expect(() => makeCreature({ name: "" })).toThrow(RangeError);
+  });
+
+  it("defaults speed to 30 feet walking", () => {
+    expect(makeCreature().speed).toEqual(speed(30));
+  });
+
+  it("reduces effectiveSpeed by Exhaustion penalty across all movement modes", () => {
+    const hero = makeCreature({
+      speed: speed({ walk: 30, fly: 50, hover: true }),
+      conditions: conditions().increaseExhaustionBy(2),
+    });
+    expect(hero.effectiveSpeed).toEqual({
+      walk: 20,
+      burrow: 0,
+      climb: 0,
+      fly: 40,
+      swim: 0,
+      hover: true,
+    });
+  });
+
+  it("zeros effectiveSpeed while preserving hover when Grappled", () => {
+    const specter = makeCreature({
+      speed: speed({ walk: 30, fly: 50, hover: true }),
+      conditions: conditions().withCondition(Condition.GRAPPLED),
+    });
+    expect(specter.effectiveSpeed).toEqual({
+      walk: 0,
+      burrow: 0,
+      climb: 0,
+      fly: 0,
+      swim: 0,
+      hover: true,
+    });
   });
 
   it("rejects an empty tag", () => {
