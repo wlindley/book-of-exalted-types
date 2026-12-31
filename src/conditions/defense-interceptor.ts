@@ -1,5 +1,5 @@
 import { ALL_DAMAGE, type DefenseInterceptor } from "../defenses/index.js";
-import { Condition } from "./condition.js";
+import { Condition } from "./condition-type.js";
 import type { Conditions } from "./conditions.js";
 import type { ConditionInterceptorOptions } from "./d20-interceptor.js";
 

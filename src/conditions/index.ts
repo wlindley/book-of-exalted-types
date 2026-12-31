@@ -6,7 +6,7 @@ export {
   type CustomCondition,
   type NonExhaustionCondition,
   type StandardCondition,
-} from "./condition.js";
+} from "./condition-type.js";
 export {
   ConcentrationDuration,
   INDEFINITE_DURATION,

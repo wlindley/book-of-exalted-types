@@ -1,5 +1,5 @@
 import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
-import { Condition, condition, type NonExhaustionCondition } from "./condition.js";
+import { Condition, condition, type NonExhaustionCondition } from "./condition-type.js";
 import {
   INDEFINITE_DURATION,
   assertNonEmptyId,
