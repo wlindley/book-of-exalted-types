@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
 import { D20TestResolver, SkippedTargetOutcome } from "../d20-test/index.js";
-import { abilityScores } from "../testing/ability-check.js";
+import { abilityScores } from "../testing/ability-scores.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import { AbilitySavingThrow, SavingThrowProfile, savingThrow } from "./index.js";
 

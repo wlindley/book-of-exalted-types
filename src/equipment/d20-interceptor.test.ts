@@ -3,7 +3,8 @@ import { Ability, ProficiencyBonus } from "../abilities/index.js";
 import { D20TestResolver, d20Test } from "../d20-test/index.js";
 import { SavingThrowProfile, savingThrow, savingThrows } from "../saving-throws/index.js";
 import { Skill, skillCheck } from "../skills/index.js";
-import { abilityCheckProfile, abilityScores } from "../testing/ability-check.js";
+import { abilityCheckProfile } from "../testing/ability-check.js";
+import { abilityScores } from "../testing/ability-scores.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import {
   Armor,

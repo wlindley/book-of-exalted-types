@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
 import { DamageType, damage } from "../damage/index.js";
 import { D6, D8, D10, dice } from "../dice/index.js";
-import { abilityScores } from "../testing/ability-check.js";
+import { abilityScores } from "../testing/ability-scores.js";
 import {
   ALL_WEAPON_CATEGORIES,
   ALL_WEAPON_RANGE_KINDS,
