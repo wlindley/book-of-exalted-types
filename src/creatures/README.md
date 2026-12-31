@@ -6,11 +6,15 @@ Immutable, JSON-serializable D&D 5e (SRD 5.2.1) creature and object primitives a
 
 ```ts
 import {
+  ALL_OBJECT_MATERIALS,
+  ALL_OBJECT_RESILIENCES,
   ALL_SIZES,
   Creature,
   CreatureType,
   GameObject,
   Loadout,
+  ObjectMaterial,
+  ObjectResilience,
   STANDARD_CREATURE_TYPES,
   STANDARD_SENSES,
   Sense,
@@ -24,6 +28,9 @@ import {
   isStandardCreatureType,
   isStandardSense,
   loadout,
+  objectArmorClass,
+  objectHitPointDice,
+  objectHitPoints,
   sense,
   senses,
   sizeRank,
@@ -38,6 +45,7 @@ import {
   type EffectiveSpeedOptions,
   type GameObjectInit,
   type LoadoutInit,
+  type ObjectSize,
   type SenseEntry,
   type SensesInit,
   type SpeedInit,
@@ -46,7 +54,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
+(`DicePool` and `Die` are imported from `book-of-exalted-types/dice`; `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -91,6 +99,14 @@ import {
 - `new GameObject(init: GameObjectInit)` / `gameObject(init: GameObjectInit)`: Constructs a frozen, JSON-serializable inanimate or sentient object implementing `Damageable` and `SavingThrowSubject`. Defaults numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH` and `damageDefenses` to `objectDefenses()` (Poison & Psychic immunity, supporting `.withDamageThreshold(...)`), omits `abilities` and `senses` by default, and accepts optional `PartialAbilityScores` and `Senses` for Sentient Magic Items.
 - **Derived Properties**: `isDestroyed` (`hitPoints.current === 0`).
 - **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withArmorClass`, `withHitPoints`, `withDamageDefenses`, `withAbilities`, `withoutAbilities`, `withSenses`, `withoutSenses`.
+
+### `ObjectMaterial`, `ObjectResilience`, `objectArmorClass()`, `objectHitPoints()`, & `objectHitPointDice()`
+- `ObjectMaterial` & `ALL_OBJECT_MATERIALS`: Closed enum and frozen tuple of the 12 SRD 5.2.1 object substances (`CLOTH` through `ADAMANTINE`).
+- `ObjectResilience` & `ALL_OBJECT_RESILIENCES`: Closed enum (`FRAGILE`, `RESILIENT`) and frozen tuple.
+- `ObjectSize`: `Size.TINY | Size.SMALL | Size.MEDIUM | Size.LARGE` (per SRD 5.2.1, Huge and Gargantuan objects are divided into Large or smaller sections).
+- `objectArmorClass(material: ObjectMaterial): number`: Returns SRD 5.2.1 suggested object AC (`11`–`23`).
+- `objectHitPoints(size: ObjectSize, resilience: ObjectResilience): HitPoints`: Returns SRD 5.2.1 average object `HitPoints` (`ZeroHpRule.INSTANT_DEATH`).
+- `objectHitPointDice(size: ObjectSize, resilience: ObjectResilience): DicePool`: Returns SRD 5.2.1 object Hit Point `DicePool`.
 
 ## Examples
 
