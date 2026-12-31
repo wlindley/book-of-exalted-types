@@ -10,22 +10,32 @@ import {
   Creature,
   CreatureType,
   STANDARD_CREATURE_TYPES,
+  STANDARD_SENSES,
+  Sense,
+  Senses,
   Size,
   Speed,
   creature,
   creatureType,
   hitDieOf,
   isStandardCreatureType,
+  isStandardSense,
+  sense,
+  senses,
   sizeRank,
   spaceFeetOf,
   speed,
   type CreatureInit,
   type CustomCreatureType,
+  type CustomSense,
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
+  type SenseEntry,
+  type SensesInit,
   type SpeedInit,
   type StandardCreatureType,
+  type StandardSense,
 } from "book-of-exalted-types/creatures";
 ```
 
@@ -54,8 +64,12 @@ import {
 - Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`/`withoutBurrow()`, `withClimb(feet)`/`withoutClimb()`, `withFly(feet, hover?: boolean)`/`withoutFly()` (clearing `hover`), `withSwim(feet)`/`withoutSwim()`.
 - `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies uniform speed `reduction` across present speeds or `zero: true`, omitting absent special modes and preserving `hover` even when effective `fly` is `0`.
 
+### `Sense`, `STANDARD_SENSES`, `sense()`, `Senses`, & `senses()`
+- Branded string union (`StandardSense | CustomSense`) with frozen SRD 5.2.1 constants (`BLINDSIGHT`, `DARKVISION`, `TREMORSENSE`, `TRUESIGHT`), `STANDARD_SENSES`, `sense(name)`, and `isStandardSense(value)`.
+- `new Senses(init?: SensesInit)` / `senses(init?: SensesInit)`: Immutable, JSON-serializable collection of deduplicated `{ sense, range }` (`SenseEntry`, safe integer `range >= 1` in feet) with `has(target)`, `rangeOf(target)` (`0` when absent), `with(target, range)`, and `without(target)`.
+
 ### `Creature` & `creature()`
-- `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, and `speed` (`30` ft walking).
+- `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `speed` (`30` ft walking), and `senses` (empty).
 - **Derived Properties**: `armorClass` (delegating to `calculateArmorClass` from `book-of-exalted-types/equipment`) and `effectiveSpeed` (`EffectiveSpeed` combining base `speed` with `conditions`).
 
 ## Examples

@@ -16,6 +16,7 @@ import {
 import { skills, type AbilityCheckSubject, type Skills } from "../skills/index.js";
 import { CreatureType, creatureType } from "./creature-type.js";
 import type { Damageable } from "./damageable.js";
+import { senses, type Senses } from "./senses.js";
 import { Size } from "./size.js";
 import { DEFAULT_WALK_SPEED, type EffectiveSpeed, type Speed } from "./speed.js";
 import { assertNonEmptyString, normalizeTags } from "./validation.js";
@@ -35,6 +36,7 @@ export interface CreatureInit {
   readonly deathSaves?: DeathSaves;
   readonly conditions?: Conditions;
   readonly speed?: Speed;
+  readonly senses?: Senses;
 }
 
 export class Creature
@@ -54,6 +56,7 @@ export class Creature
   readonly deathSaves: DeathSaves;
   readonly conditions: Conditions;
   readonly speed: Speed;
+  readonly senses: Senses;
 
   constructor(init: CreatureInit) {
     this.id = assertNonEmptyString(init.id, "Creature id");
@@ -70,6 +73,7 @@ export class Creature
     this.deathSaves = init.deathSaves ?? deathSaves();
     this.conditions = init.conditions ?? conditions();
     this.speed = init.speed ?? DEFAULT_WALK_SPEED;
+    this.senses = init.senses ?? senses();
     Object.freeze(this);
   }
 
