@@ -44,6 +44,10 @@
     "./equipment": {
       "types": "./dist/equipment/index.d.ts",
       "import": "./dist/equipment/index.js"
+    },
+    "./creatures": {
+      "types": "./dist/creatures/index.d.ts",
+      "import": "./dist/creatures/index.js"
     }
   },
   "engines": {
