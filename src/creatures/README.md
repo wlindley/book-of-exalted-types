@@ -9,6 +9,7 @@ import {
   ALL_SIZES,
   Creature,
   CreatureType,
+  Loadout,
   STANDARD_CREATURE_TYPES,
   STANDARD_SENSES,
   Sense,
@@ -20,6 +21,7 @@ import {
   hitDieOf,
   isStandardCreatureType,
   isStandardSense,
+  loadout,
   sense,
   senses,
   sizeRank,
@@ -31,6 +33,7 @@ import {
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
+  type LoadoutInit,
   type SenseEntry,
   type SensesInit,
   type SpeedInit,
@@ -39,7 +42,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills` and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Conditions` and `ConditionSubject` are imported from `book-of-exalted-types/conditions`.)
+(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills` and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Conditions` and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, and `Shield` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -68,9 +71,14 @@ import {
 - Branded string union (`StandardSense | CustomSense`) with frozen SRD 5.2.1 constants (`BLINDSIGHT`, `DARKVISION`, `TREMORSENSE`, `TRUESIGHT`), `STANDARD_SENSES`, `sense(name)`, and `isStandardSense(value)`.
 - `new Senses(init?: SensesInit)` / `senses(init?: SensesInit)`: Immutable, JSON-serializable collection of deduplicated `{ sense, range }` (`SenseEntry`, safe integer `range >= 1` in feet) with `has(target)`, `rangeOf(target)` (`0` when absent), `with(target, range)`, and `without(target)`.
 
+### `Loadout` & `loadout()`
+- `new Loadout(init?: LoadoutInit)` / `loadout(init?: LoadoutInit)`: Immutable, JSON-serializable equipment & AC configuration (`armor?`, `shield?`, `proficiencies`, `armorClassFormulas`, `armorClassBonuses`). Validates formula bounds and bonus integrality eagerly, omitting `0`-value bonuses.
+- `loadout.armorClassBreakdown(abilities: AbilityScores): ArmorClassResult`: Computes full Armor Class breakdown via `calculateArmorClass`.
+- `loadout.speedPenaltyFor(abilities: AbilityScores): number`: Returns heavy armor Strength speed penalty (`0` or `10`).
+
 ### `Creature` & `creature()`
-- `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `speed` (`30` ft walking), and `senses` (empty).
-- **Derived Properties**: `armorClass` (delegating to `calculateArmorClass` from `book-of-exalted-types/equipment`) and `effectiveSpeed` (`EffectiveSpeed` combining base `speed` with `conditions`).
+- `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `speed` (`30` ft walking), `senses` (empty), and `loadout` (empty).
+- **Derived Properties**: `armorClassBreakdown`, `armorClass`, `armorSpeedPenalty`, and `effectiveSpeed` (combining `armorSpeedPenalty` and `conditions`).
 
 ## Examples
 

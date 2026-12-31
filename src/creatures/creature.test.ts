@@ -8,6 +8,7 @@ import {
 } from "../conditions/index.js";
 import { DamageType } from "../damage/index.js";
 import { DefenseResolver, damageDefenses, hitPoints } from "../defenses/index.js";
+import { Armor, Shield, equipmentProficiencies } from "../equipment/index.js";
 import {
   SavingThrowProfile,
   deathSaves,
@@ -24,6 +25,7 @@ import {
   Size,
   creature,
   creatureType,
+  loadout,
   senses,
   speed,
   type CreatureInit,
@@ -182,6 +184,34 @@ describe("Creature", () => {
   it("preserves configured senses", () => {
     const hero = makeCreature({ senses: senses().with(Sense.DARKVISION, 60) });
     expect(hero.senses.rangeOf(Sense.DARKVISION)).toBe(60);
+  });
+
+  it("defaults loadout to empty", () => {
+    expect(makeCreature().loadout).toBe(loadout());
+  });
+
+  it("derives armorClass breakdown from loadout", () => {
+    const fighter = makeCreature({
+      abilities: abilityScores({ [Ability.STR]: 16, [Ability.DEX]: 12 }),
+      loadout: loadout({
+        armor: Armor.CHAIN_MAIL,
+        shield: Shield.STANDARD,
+        proficiencies: equipmentProficiencies().withShieldTraining(),
+      }),
+    });
+    expect(fighter.armorClass).toBe(18);
+    expect(fighter.armorClassBreakdown.source).toBe("Chain Mail");
+  });
+
+  it("combines heavy armor speed penalty with Exhaustion on effectiveSpeed", () => {
+    const weakFighter = makeCreature({
+      abilities: abilityScores({ [Ability.STR]: 10 }),
+      speed: speed(30),
+      loadout: loadout({ armor: Armor.CHAIN_MAIL }),
+      conditions: conditions().increaseExhaustionBy(1),
+    });
+    expect(weakFighter.armorSpeedPenalty).toBe(10);
+    expect(weakFighter.effectiveSpeed.walk).toBe(15);
   });
 
   it("rejects an empty tag", () => {
