@@ -124,4 +124,10 @@ describe("Conditions", () => {
       .withCondition(Condition.UNCONSCIOUS, { source: "Sleep" });
     expect(new Conditions(JSON.parse(JSON.stringify(original)))).toEqual(original);
   });
+
+  it("constructs a populated Conditions instance when conditions() receives init", () => {
+    const populated = conditions({ entries: [{ condition: Condition.BLINDED }], exhaustion: 2 });
+    expect(populated.has(Condition.BLINDED)).toBe(true);
+    expect(populated.exhaustion).toBe(2);
+  });
 });

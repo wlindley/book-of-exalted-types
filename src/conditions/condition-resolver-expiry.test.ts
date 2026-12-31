@@ -161,13 +161,29 @@ describe("ConditionResolver expiry commands", () => {
   it("invokes scoped expiry interceptor only for its registered expiry kind", async () => {
     const seen: string[] = [];
     const resolver = new ConditionResolver();
-    resolver.register("advance-turn", { resolved: (e) => { seen.push(e.transition.change.kind); } });
+    resolver.register("advance-turn", { resolved: (e) => { seen.push(e.outcome.change.kind); } });
     await resolver.resolve({ conditions: conditions() }, advanceTime({ rounds: 1 }));
     await resolver.resolve({ conditions: conditions() }, finishRest("short"));
     await resolver.resolve({ conditions: conditions() }, endConcentration("wizard-1"));
     expect(seen).toEqual([]);
     await resolver.resolve({ conditions: conditions() }, advanceTurn("pc-1", "end"));
     expect(seen).toEqual(["advance-turn"]);
+  });
+
+  it("rejects negative units eagerly in advanceTime", () => {
+    expect(() => advanceTime({ rounds: -1 })).toThrow(RangeError);
+  });
+
+  it("rejects blank actorId eagerly in advanceTurn", () => {
+    expect(() => advanceTurn("   ", "end")).toThrow(RangeError);
+  });
+
+  it("rejects blank casterId eagerly in endConcentration", () => {
+    expect(() => endConcentration("   ")).toThrow(RangeError);
+  });
+
+  it("rejects blank effectId eagerly in endConcentration", () => {
+    expect(() => endConcentration("wizard-1", "  ")).toThrow(RangeError);
   });
 
   it("serializes all expiry transitions cleanly through JSON", async () => {

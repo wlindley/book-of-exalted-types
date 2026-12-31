@@ -100,7 +100,7 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 
 - `MAX_EXHAUSTION`: `6` (lethal Exhaustion threshold in SRD 5.2.1).
 - `ConditionSubject`: Narrow structural interface `{ readonly conditions: Conditions; readonly id?: string }` implemented by higher-level entities (such as `Creature`).
-- `conditions()`: Returns the shared empty frozen `Conditions` instance.
+- `conditions(init?: ConditionsInit)`: Returns the shared empty frozen `Conditions` instance when `init` is omitted, or a new `Conditions(init)`.
 - `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`, `exhaustion` in `0..6`), deduplicating entries (including duration equality), validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring indefinite `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
 - `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, duration, source?, originId? }` entries.
 - `state.immunities: readonly ConditionImmunityEntry[]`: Frozen list of `{ condition, source? }` immunity entries.
@@ -154,7 +154,7 @@ Async priority-ordered resolution pipeline for condition state changes returning
 - **Commands**: `applyCondition(condition, sourceOrOptions?)`, `removeCondition(condition, sourceOrFilter?)`, `increaseExhaustionBy(levels)`, `reduceExhaustionBy(levels)`, `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)` produce serializable `ConditionChange` objects (`ConditionChangeKind`, `ConditionChangeOf<K>`).
 - `new ConditionResolver<TContext>()`: Creates a resolver instance.
 - `resolver.register(interceptor)` / `resolver.register(kind, interceptor)`: Registers a catch-all or change-kind-scoped `ConditionInterceptor<TContext>` (`{ priority?, beforeChange?, resolved? }`), returning an idempotent unsubscribe callback.
-- `await resolver.resolve(subject, change, options?)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `retain(entry)`, `withExhaustionLevel(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent`) observers.
+- `await resolver.resolve(subject, change, options?)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `retain(entry)`, `withExhaustionLevel(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent` with `outcome` and `context`) observers.
 
 ## Examples
 
