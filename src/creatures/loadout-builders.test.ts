@@ -1,55 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
 import { Armor, Shield, Tool, Weapon, equipmentProficiencies, tool } from "../equipment/index.js";
-import { loadout } from "./index.js";
+import { loadout, type Loadout } from "./index.js";
 
 describe("Loadout builders", () => {
-  it("defaults weapons to an empty frozen array", () => {
-    expect(loadout().weapons).toEqual([]);
-    expect(Object.isFrozen(loadout().weapons)).toBe(true);
-  });
-
-  it("defaults tools to an empty frozen array", () => {
-    expect(loadout().tools).toEqual([]);
-    expect(Object.isFrozen(loadout().tools)).toBe(true);
+  it("defaults weapons and tools to empty frozen arrays", () => {
+    const empty = loadout();
+    expect(empty.weapons).toEqual([]);
+    expect(empty.tools).toEqual([]);
+    expect(Object.isFrozen(empty.weapons)).toBe(true);
+    expect(Object.isFrozen(empty.tools)).toBe(true);
   });
 
   it("equips armor while preserving other fields", () => {
-    const base = loadout({ shield: Shield.STANDARD, weapons: [Weapon.LONGSWORD] });
-    const armored = base.withArmor(Armor.PLATE);
+    const armored = loadout({ shield: Shield.STANDARD, weapons: [Weapon.LONGSWORD] }).withArmor(Armor.PLATE);
     expect(armored.armor).toBe(Armor.PLATE);
     expect(armored.shield).toBe(Shield.STANDARD);
     expect(armored.weapons).toEqual([Weapon.LONGSWORD]);
-    expect(armored.withArmor(Armor.PLATE)).toBe(armored);
   });
 
-  it("removes equipped armor as a no-op when unarmored", () => {
-    const base = loadout();
-    expect(base.withoutArmor()).toBe(base);
-    expect(base.withArmor(Armor.PLATE).withoutArmor().armor).toBeUndefined();
+  it("removes equipped armor via withoutArmor", () => {
+    expect(loadout({ armor: Armor.PLATE }).withoutArmor().armor).toBeUndefined();
   });
 
   it("equips a shield while preserving other fields", () => {
-    const base = loadout({ armor: Armor.LEATHER });
-    const shielded = base.withShield(Shield.STANDARD);
+    const shielded = loadout({ armor: Armor.LEATHER }).withShield(Shield.STANDARD);
     expect(shielded.shield).toBe(Shield.STANDARD);
     expect(shielded.armor).toBe(Armor.LEATHER);
-    expect(shielded.withShield(Shield.STANDARD)).toBe(shielded);
   });
 
-  it("removes an equipped shield as a no-op when absent", () => {
-    const base = loadout();
-    expect(base.withoutShield()).toBe(base);
-    expect(base.withShield(Shield.STANDARD).withoutShield().shield).toBeUndefined();
+  it("removes an equipped shield via withoutShield", () => {
+    expect(loadout({ shield: Shield.STANDARD }).withoutShield().shield).toBeUndefined();
   });
 
   it("adds weapons deduplicating repeated ids while preserving other fields", () => {
-    const base = loadout({ armor: Armor.LEATHER });
-    const armed = base.withWeapon(Weapon.LONGSWORD).withWeapon([Weapon.LONGSWORD, Weapon.DAGGER, Weapon.DAGGER]);
+    const armed = loadout({ armor: Armor.LEATHER })
+      .withWeapon(Weapon.LONGSWORD)
+      .withWeapon([Weapon.LONGSWORD, Weapon.DAGGER, Weapon.DAGGER]);
     expect(armed.weapons).toEqual([Weapon.LONGSWORD, Weapon.DAGGER]);
     expect(armed.armor).toBe(Armor.LEATHER);
-    expect(armed.withWeapon(Weapon.DAGGER)).toBe(armed);
-    expect(armed.withWeapon([])).toBe(armed);
   });
 
   it("replaces an existing weapon in place when sharing the same id", () => {
@@ -67,7 +56,6 @@ describe("Loadout builders", () => {
     expect(armed.withoutWeapon(Weapon.LONGSWORD).weapons).toEqual([Weapon.DAGGER]);
     expect(armed.withoutWeapon("  DAGGER ").armor).toBe(Armor.LEATHER);
     expect(armed.withoutWeapon([Weapon.LONGSWORD, "dagger"]).weapons).toEqual([]);
-    expect(armed.withoutWeapon(Weapon.CLUB)).toBe(armed);
   });
 
   it("adds normalized tools deduplicating in order while preserving other fields", () => {
@@ -76,15 +64,12 @@ describe("Loadout builders", () => {
     ]);
     expect(kit.tools).toEqual([Tool.THIEVES_TOOLS, Tool.HERBALISM_KIT]);
     expect(kit.armor).toBe(Armor.LEATHER);
-    expect(kit.withTool(Tool.THIEVES_TOOLS)).toBe(kit);
-    expect(kit.withTool([])).toBe(kit);
   });
 
   it("removes one or more matching tools", () => {
     const kit = loadout({ tools: [Tool.THIEVES_TOOLS, Tool.HERBALISM_KIT] });
     expect(kit.withoutTool(Tool.THIEVES_TOOLS).tools).toEqual([Tool.HERBALISM_KIT]);
     expect(kit.withoutTool([Tool.THIEVES_TOOLS, Tool.HERBALISM_KIT]).tools).toEqual([]);
-    expect(kit.withoutTool(Tool.SMITHS_TOOLS)).toBe(kit);
   });
 
   it("updates proficiencies while preserving other fields", () => {
@@ -92,7 +77,6 @@ describe("Loadout builders", () => {
     const updated = loadout({ weapons: [Weapon.DAGGER] }).withProficiencies(profs);
     expect(updated.proficiencies).toBe(profs);
     expect(updated.weapons).toEqual([Weapon.DAGGER]);
-    expect(updated.withProficiencies(profs)).toBe(updated);
   });
 
   it("appends deeply frozen armor class formulas while preserving other fields", () => {
@@ -105,7 +89,6 @@ describe("Loadout builders", () => {
 
   it("appends positive armor class bonuses via plusArmorClass", () => {
     const base = loadout({ weapons: [Weapon.DAGGER] });
-    expect(base.plusArmorClass(0)).toBe(base);
     const buffed = base.plusArmorClass(2, "Shield of Faith");
     expect(buffed.armorClassBonuses).toEqual([{ value: 2, source: "Shield of Faith" }]);
     expect(buffed.weapons).toEqual([Weapon.DAGGER]);
@@ -114,8 +97,30 @@ describe("Loadout builders", () => {
 
   it("appends negative armor class penalties via minusArmorClass", () => {
     const base = loadout({ weapons: [Weapon.DAGGER] });
-    expect(base.minusArmorClass(0)).toBe(base);
     expect(base.minusArmorClass(1, "Rust").armorClassBonuses).toEqual([{ value: -1, source: "Rust" }]);
+  });
+
+  const armedKit = loadout({
+    armor: Armor.PLATE, shield: Shield.STANDARD,
+    weapons: [Weapon.DAGGER], tools: [Tool.THIEVES_TOOLS],
+    proficiencies: equipmentProficiencies().withShieldTraining(),
+  });
+  it.each<[string, Loadout, (target: Loadout) => Loadout]>([
+    ["withArmor with same armor", armedKit, (l) => l.withArmor(Armor.PLATE)],
+    ["withoutArmor when unarmored", loadout(), (l) => l.withoutArmor()],
+    ["withShield with same shield", armedKit, (l) => l.withShield(Shield.STANDARD)],
+    ["withoutShield when absent", loadout(), (l) => l.withoutShield()],
+    ["withWeapon with existing reference", armedKit, (l) => l.withWeapon(Weapon.DAGGER)],
+    ["withWeapon with empty array", armedKit, (l) => l.withWeapon([])],
+    ["withoutWeapon with absent weapon", armedKit, (l) => l.withoutWeapon(Weapon.CLUB)],
+    ["withTool with existing tool", armedKit, (l) => l.withTool(Tool.THIEVES_TOOLS)],
+    ["withTool with empty array", armedKit, (l) => l.withTool([])],
+    ["withoutTool with absent tool", armedKit, (l) => l.withoutTool(Tool.SMITHS_TOOLS)],
+    ["withProficiencies with same reference", armedKit, (l) => l.withProficiencies(armedKit.proficiencies)],
+    ["plusArmorClass with zero", armedKit, (l) => l.plusArmorClass(0)],
+    ["minusArmorClass with zero", armedKit, (l) => l.minusArmorClass(0)],
+  ])("returns the same instance on no-op %s", (_label, initial, update) => {
+    expect(update(initial)).toBe(initial);
   });
 
   it("serializes weapons and tools via JSON.stringify", () => {
