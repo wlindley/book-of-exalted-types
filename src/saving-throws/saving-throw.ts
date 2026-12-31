@@ -199,7 +199,7 @@ export class SavingThrowProfile implements SavingThrowSubject {
   readonly proficiencyBonus: ProficiencyBonus;
   readonly savingThrows: SavingThrows;
 
-  constructor(subject: SavingThrowSubject) {
+  constructor(subject: SavingThrowSubject = {}) {
     if (subject.abilities !== undefined) {
       this.abilities = subject.abilities;
     }

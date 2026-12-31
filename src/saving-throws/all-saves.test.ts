@@ -40,7 +40,7 @@ describe("ALL_SAVES proficiency", () => {
     expect(granted.allSavesProficient).toBe(true);
     expect(granted.proficiencies).toEqual([Ability.CON]);
 
-    const revoked = granted.withProficiency([Ability.CON, ALL_SAVES], false);
+    const revoked = granted.withoutProficiency([Ability.CON, ALL_SAVES]);
     expect(revoked.allSavesProficient).toBe(false);
     expect(revoked.proficiencies).toEqual([]);
   });
@@ -49,7 +49,7 @@ describe("ALL_SAVES proficiency", () => {
     const base = savingThrows()
       .withProficiency([Ability.WIS, Ability.CHA])
       .withProficiency(ALL_SAVES);
-    const revoked = base.withProficiency(ALL_SAVES, false);
+    const revoked = base.withoutProficiency(ALL_SAVES);
 
     expect(revoked.allSavesProficient).toBe(false);
     expect(revoked.proficiencies).toEqual([Ability.WIS, Ability.CHA]);
@@ -60,7 +60,7 @@ describe("ALL_SAVES proficiency", () => {
   it("returns the same frozen instance when revoking ALL_SAVES while already false", () => {
     const base = savingThrows().withProficiency(Ability.WIS);
     expect(Object.isFrozen(base)).toBe(true);
-    expect(base.withProficiency(ALL_SAVES, false)).toBe(base);
+    expect(base.withoutProficiency(ALL_SAVES)).toBe(base);
   });
 
   it("returns the same frozen instance when granting ALL_SAVES while already true", () => {
@@ -69,8 +69,9 @@ describe("ALL_SAVES proficiency", () => {
     expect(all.withProficiency(ALL_SAVES)).toBe(all);
   });
 
-  it("throws RangeError for duplicate ALL_SAVES in withProficiency array", () => {
-    expect(() => savingThrows().withProficiency([ALL_SAVES, ALL_SAVES])).toThrow(RangeError);
+  it("silently deduplicates repeated ALL_SAVES in withProficiency array", () => {
+    const all = savingThrows().withProficiency([ALL_SAVES, ALL_SAVES]);
+    expect(all.allSavesProficient).toBe(true);
   });
 
   it("round-trips allSavesProficient cleanly through JSON serialization", () => {

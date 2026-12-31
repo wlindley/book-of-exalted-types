@@ -737,13 +737,48 @@ describe("Skills", () => {
     );
   });
 
-  it("throws RangeError on duplicate skills in a batch withProficiency call", () => {
-    expect(() =>
-      skills().withProficiency([Skill.STEALTH, " Stealth " as Skill], ProficiencyTier.PROFICIENT),
-    ).toThrow(RangeError);
+  it("silently deduplicates repeated skills in a batch withProficiency call", () => {
+    const updated = skills().withProficiency([Skill.STEALTH, " Stealth " as Skill], ProficiencyTier.PROFICIENT);
+    expect(updated.proficiencies).toEqual([{ skill: Skill.STEALTH, tier: ProficiencyTier.PROFICIENT }]);
   });
 
   it("throws RangeError when batch withProficiency contains an empty skill name", () => {
     expect(() => skills().withProficiency([Skill.STEALTH, "" as Skill])).toThrow(RangeError);
+  });
+
+  it("adds advantage for an array of skills", () => {
+    const updated = skills().withAdvantage([Skill.STEALTH, Skill.PERCEPTION], "Elven Cloak");
+    expect(updated.advantageSources).toEqual([
+      { skill: Skill.STEALTH, source: "Elven Cloak" },
+      { skill: Skill.PERCEPTION, source: "Elven Cloak" },
+    ]);
+  });
+
+  it("silently deduplicates repeated skills in a batch withAdvantage call", () => {
+    const updated = skills().withAdvantage([Skill.STEALTH, " Stealth " as Skill], "Elven Cloak");
+    expect(updated.advantageSources).toEqual([{ skill: Skill.STEALTH, source: "Elven Cloak" }]);
+  });
+
+  it("returns the same frozen instance when withAdvantage receives an empty array", () => {
+    const base = skills().withProficiency(Skill.STEALTH);
+    expect(base.withAdvantage([], "Unused")).toBe(base);
+  });
+
+  it("adds disadvantage for an array of skills", () => {
+    const updated = skills().withDisadvantage([Skill.STEALTH, Skill.ATHLETICS], "Heavy Armor");
+    expect(updated.disadvantageSources).toEqual([
+      { skill: Skill.STEALTH, source: "Heavy Armor" },
+      { skill: Skill.ATHLETICS, source: "Heavy Armor" },
+    ]);
+  });
+
+  it("silently deduplicates repeated skills in a batch withDisadvantage call", () => {
+    const updated = skills().withDisadvantage([Skill.STEALTH, " Stealth " as Skill], "Heavy Armor");
+    expect(updated.disadvantageSources).toEqual([{ skill: Skill.STEALTH, source: "Heavy Armor" }]);
+  });
+
+  it("returns the same frozen instance when withDisadvantage receives an empty array", () => {
+    const base = skills().withProficiency(Skill.STEALTH);
+    expect(base.withDisadvantage([], "Unused")).toBe(base);
   });
 });
