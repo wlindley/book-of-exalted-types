@@ -52,3 +52,9 @@ export {
   type EquipmentProficienciesInit,
   type WeaponTarget,
 } from "./proficiencies.js";
+export {
+  equipmentD20Interceptor,
+  type EquipmentAttackContext,
+  type EquipmentD20Snapshot,
+  type EquipmentInterceptorOptions,
+} from "./d20-interceptor.js";
