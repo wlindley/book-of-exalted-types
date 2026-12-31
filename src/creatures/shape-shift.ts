@@ -7,7 +7,13 @@ import type { Creature, CreatureInit } from "./creature.js";
 import { creatureType, type CreatureType } from "./creature-type.js";
 import type { Loadout } from "./loadout.js";
 import type { Senses } from "./senses.js";
-import { TemporaryHpChoice, type ShapeShiftRule } from "./shape-shift-rule.js";
+import { mergeAbilities, mergeSavingThrows, mergeSkills } from "./shape-shift-merge.js";
+import {
+  ShapeShiftEquipmentMode,
+  ShapeShiftProficiencyMode,
+  TemporaryHpChoice,
+  type ShapeShiftRule,
+} from "./shape-shift-rule.js";
 import type { Size } from "./size.js";
 import type { Speed } from "./speed.js";
 import { assertNonEmptyString, normalizeTags } from "./validation.js";
@@ -100,10 +106,17 @@ function composeFormInit(
 export function buildShapeShiftedInit(target: Creature, form: Creature, rule: ShapeShiftRule): CreatureInit {
   const baseForm = target.activeForm?.baseForm ?? snapshotForm(target);
   const { hitPoints, clearTemporaryOnRevert } = applyTemporaryHp(target, form, rule);
+  const abilities = mergeAbilities(baseForm.abilities, form.abilities, rule.retainMentalAbilities);
+  const mergeProfs = rule.proficiencyMode === ShapeShiftProficiencyMode.MERGE_HIGHER;
   const effectiveForm: CreatureFormSnapshot = {
     ...snapshotForm(form),
     type: rule.retainCreatureType ? baseForm.type : form.type,
     tags: rule.retainCreatureType ? baseForm.tags : form.tags,
+    abilities,
+    proficiencyBonus: mergeProfs ? baseForm.proficiencyBonus : form.proficiencyBonus,
+    skills: mergeProfs ? mergeSkills(baseForm, form, abilities) : form.skills,
+    savingThrows: mergeProfs ? mergeSavingThrows(baseForm, form, abilities) : form.savingThrows,
+    loadout: rule.equipmentMode === ShapeShiftEquipmentMode.KEEP ? baseForm.loadout : form.loadout,
   };
   const activeForm: ActiveShapeShift = {
     baseForm, formName: form.name, clearTemporaryOnRevert,
