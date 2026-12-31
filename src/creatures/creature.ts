@@ -18,6 +18,12 @@ import { CreatureType, creatureType } from "./creature-type.js";
 import type { Damageable } from "./damageable.js";
 import { loadout, type Loadout } from "./loadout.js";
 import { senses, type Senses } from "./senses.js";
+import type { ShapeShiftRule } from "./shape-shift-rule.js";
+import {
+  buildRevertedInit,
+  buildShapeShiftedInit,
+  type ActiveShapeShift,
+} from "./shape-shift.js";
 import { Size } from "./size.js";
 import { DEFAULT_WALK_SPEED, type EffectiveSpeed, type Speed } from "./speed.js";
 import { buildStatBlockCreatureInit, type CreatureStatBlockInit } from "./stat-block.js";
@@ -40,6 +46,7 @@ export interface CreatureInit {
   readonly speed?: Speed;
   readonly senses?: Senses;
   readonly loadout?: Loadout;
+  readonly activeForm?: ActiveShapeShift;
 }
 
 export class Creature
@@ -61,6 +68,7 @@ export class Creature
   readonly speed: Speed;
   readonly senses: Senses;
   readonly loadout: Loadout;
+  readonly activeForm?: ActiveShapeShift;
 
   constructor(init: CreatureInit) {
     this.id = assertNonEmptyString(init.id, "Creature id");
@@ -79,6 +87,7 @@ export class Creature
     this.speed = init.speed ?? DEFAULT_WALK_SPEED;
     this.senses = init.senses ?? senses();
     this.loadout = init.loadout ?? loadout();
+    if (init.activeForm !== undefined) this.activeForm = init.activeForm;
     Object.freeze(this);
   }
 
@@ -101,6 +110,10 @@ export class Creature
     });
   }
 
+  get isShapeShifted(): boolean {
+    return this.activeForm !== undefined;
+  }
+
   #with(patch: Partial<CreatureInit>): Creature {
     return new Creature({
       id: this.id,
@@ -119,6 +132,7 @@ export class Creature
       speed: patch.speed ?? this.speed,
       senses: patch.senses ?? this.senses,
       loadout: patch.loadout ?? this.loadout,
+      ...(this.activeForm !== undefined ? { activeForm: this.activeForm } : {}),
     });
   }
 
@@ -186,6 +200,16 @@ export class Creature
 
   withLoadout(nextLoadout: Loadout): Creature {
     return nextLoadout === this.loadout ? this : this.#with({ loadout: nextLoadout });
+  }
+
+  shapeShift(form: Creature, rule: ShapeShiftRule): Creature {
+    return new Creature(buildShapeShiftedInit(this, form, rule));
+  }
+
+  revertForm(): Creature {
+    return this.activeForm === undefined
+      ? this
+      : new Creature(buildRevertedInit(this, this.activeForm));
   }
 
   static fromStatBlock(init: CreatureStatBlockInit): Creature {

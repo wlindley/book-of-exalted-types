@@ -44,3 +44,4 @@ export {
   type ShapeShiftRuleInit,
   type ShapeShiftTemporaryHp,
 } from "./shape-shift-rule.js";
+export type { ActiveShapeShift, CreatureFormSnapshot } from "./shape-shift.js";

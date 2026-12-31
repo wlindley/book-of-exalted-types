@@ -38,6 +38,8 @@ import {
   sizeRank,
   spaceFeetOf,
   speed,
+  type ActiveShapeShift,
+  type CreatureFormSnapshot,
   type CreatureInit,
   type CreatureStatBlockInit,
   type CustomCreatureType,
@@ -95,11 +97,12 @@ import {
 
 ### `Creature` & `creature()`
 - `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `speed` (`30` ft walking), `senses` (empty), and `loadout` (empty).
-- **Derived Properties**: `armorClassBreakdown`, `armorClass`, `armorSpeedPenalty`, and `effectiveSpeed` (combining `armorSpeedPenalty` and `conditions`).
+- **Derived Properties**: `armorClassBreakdown`, `armorClass`, `armorSpeedPenalty`, `effectiveSpeed` (combining `armorSpeedPenalty` and `conditions`), and `isShapeShifted`.
 - **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withType`, `withTags`, `withAbilities`, `withProficiencyBonus`, `withSkills`, `withSavingThrows`, `withHitPoints`, `withDamageDefenses`, `withDeathSaves`, `withConditions`, `withSpeed`, `withSenses`, `withLoadout`.
+- `creature.shapeShift(form: Creature, rule: ShapeShiftRule): Creature` & `creature.revertForm(): Creature`: Applies a single-overlay shape-shift storing `baseForm: CreatureFormSnapshot` in `activeForm` (excluding stale live HP/conditions/deathSaves), swapping `conditionImmunities` while keeping active conditions, and restoring `baseForm` on revert while carrying over live HP (optionally clearing Temp HP), conditions, and death saves.
 - `Creature.fromStatBlock(init: CreatureStatBlockInit): Creature`: Constructs a monster/NPC from SRD 5.2.1 stat-block fields—defaulting numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH`, auto-granting equipment proficiencies for listed gear, decomposing `skills` and `savingThrows` via `fromStatBlock`, applying optional `conditionImmunities`, and reconciling `armorClass` via a Natural Armor formula (unarmored with no explicit AC formulas and above base, allowing shields) or a signed residual `ArmorClassBonus` (armored, explicit formulas, or below base).
 
-### `ShapeShiftRule`
+### `ShapeShiftRule`, `ActiveShapeShift`, & `CreatureFormSnapshot`
 - `new ShapeShiftRule(init?: ShapeShiftRuleInit)`: Declarative, JSON-serializable shape-shifting policy (`retainCreatureType`, `temporaryHp: ShapeShiftTemporaryHp` (`"none" | "form-max" | number`), `temporaryHpChoice: TemporaryHpChoice` (`"higher" | "replace" | "keep"`), `clearTemporaryOnRevert`, `endsAtZeroTemporaryHp`, `source?`).
 - Built-in SRD 5.2.1 presets: `ShapeShiftRule.POLYMORPH`, `ShapeShiftRule.TRUE_POLYMORPH`.
 
