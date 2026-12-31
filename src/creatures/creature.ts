@@ -20,6 +20,7 @@ import { loadout, type Loadout } from "./loadout.js";
 import { senses, type Senses } from "./senses.js";
 import { Size } from "./size.js";
 import { DEFAULT_WALK_SPEED, type EffectiveSpeed, type Speed } from "./speed.js";
+import { buildStatBlockCreatureInit, type CreatureStatBlockInit } from "./stat-block.js";
 import { assertNonEmptyString, normalizeTags } from "./validation.js";
 
 export interface CreatureInit {
@@ -185,6 +186,10 @@ export class Creature
 
   withLoadout(nextLoadout: Loadout): Creature {
     return nextLoadout === this.loadout ? this : this.#with({ loadout: nextLoadout });
+  }
+
+  static fromStatBlock(init: CreatureStatBlockInit): Creature {
+    return new Creature(buildStatBlockCreatureInit(init));
   }
 }
 
