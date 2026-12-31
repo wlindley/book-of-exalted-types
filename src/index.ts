@@ -7,3 +7,4 @@ export * from "./saving-throws/index.js";
 export * from "./defenses/index.js";
 export * from "./conditions/index.js";
 export * from "./equipment/index.js";
+export * from "./creatures/index.js";
