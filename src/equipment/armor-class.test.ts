@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
 import { abilityScores } from "../testing/ability-check.js";
-import { Armor, Shield, calculateArmorClass } from "./index.js";
+import { Armor, ArmorCategory, Shield, calculateArmorClass, equipmentProficiencies } from "./index.js";
 
 describe("calculateArmorClass", () => {
   it("computes unarmored base AC as 10 plus Dexterity modifier", () => {
@@ -101,5 +101,42 @@ describe("calculateArmorClass", () => {
       total: 15,
       source: "Leather Armor",
     });
+  });
+
+  it("zeroes shield AC bonus when proficiencies lack shield training", () => {
+    const result = calculateArmorClass({
+      abilities: abilityScores(),
+      // Chain Mail: flat base 16; Standard Shield: +2 ignored without training
+      armor: Armor.CHAIN_MAIL,
+      shield: Shield.STANDARD,
+      proficiencies: equipmentProficiencies().withArmorTraining(ArmorCategory.HEAVY),
+    });
+    expect(result.shieldBonus).toBe(0);
+    expect(result.total).toBe(16);
+  });
+
+  it("adds shield AC bonus when proficiencies include shield training", () => {
+    const result = calculateArmorClass({
+      abilities: abilityScores(),
+      // Chain Mail: flat base 16; Standard Shield: +2
+      armor: Armor.CHAIN_MAIL,
+      shield: Shield.STANDARD,
+      proficiencies: equipmentProficiencies().withArmorTraining(ArmorCategory.HEAVY).withShieldTraining(),
+    });
+    expect(result.shieldBonus).toBe(2);
+    expect(result.total).toBe(18);
+  });
+
+  it("lets explicit hasShieldTraining override proficiencies.shields", () => {
+    const result = calculateArmorClass({
+      abilities: abilityScores(),
+      // Chain Mail: flat base 16; Standard Shield: +2 forced by explicit override
+      armor: Armor.CHAIN_MAIL,
+      shield: Shield.STANDARD,
+      proficiencies: equipmentProficiencies(),
+      hasShieldTraining: true,
+    });
+    expect(result.shieldBonus).toBe(2);
+    expect(result.total).toBe(18);
   });
 });
