@@ -51,20 +51,13 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 48 | 41 | 7 |
-| `Low` (incl. pre-collapse `Medium`) | 40 | 10 | 30 |
+| `High` | 52 | 45 | 7 |
+| `Low` (incl. pre-collapse `Medium`) | 43 | 11 | 32 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #169 | `High` | No-comment (`LGTM`) | Hit | Clean attack-roll condition rules and focused tests merged without comments. |
-| #170 | `Low` | Substantive comments | Hit | Clarifying question on why `passiveScoreWithConditions` returns `undefined` on sight/hearing auto-fail. |
-| #171 | `High` | Substantive comments | Miss | Redundant non-stacking Resistance test (already in `damage-defenses.test.ts`) and unclear extractor test title drew comments. |
-| #175 | `High` | Substantive comments | Miss | Origin-less `Frightened` in `origins.test.ts` surfaced a real semantic question and unclear test title drew comments. |
-| #176 | `High` | No-comment (`LGTM`) | Hit | Clean `IndefiniteDuration`/`TimeDuration` slice; reviewer praised test structure and granularity. |
-| #177 | `Low` | Substantive comments | Hit | Array-packed `expect([...])`, bundled tests, `"all"` testing 1 item, and `ConcentrationDuration` `TimeDurationSpec` ergonomics. |
-| #178 | `Low` | No-comment (`LGTM`) | Over-cautious | Small internal interceptor refactor merged cleanly without comments. |
 | #179 | `Low` | Substantive comments | Hit | Array-packed `expect([...]).toEqual([...])` assertions throughout `condition-resolver.test.ts` drew comments. |
 | #180 | `Low` | Substantive comments | Hit | Array-packed `expect([...]).toEqual([...])` assertions and `"all"` checking only 1 effect drew comments. |
 | #186 | `Low` | Substantive comments | Hit | Oversized PR (split into #186/#193/#194), `>= 1` vs `>= 0` bounds, omitted-field & `maxDexBonus` coverage, and preset AC comments. |
@@ -73,3 +66,10 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 | #189 | `High` | No-comment (`LGTM`, rebased → #199) | Hit | Clean, focused `Tool` & `toolAbilityOf` slice merged without comments. |
 | #190 | `Low` | Substantive comments (closed → #200–#201) | Hit | Oversized PR requested to split; #200 also drew `withoutShieldTraining()`, explicit helper params, and stored-array assertions. |
 | #191 | `Low` | No-comment (`LGTM`, rebased → #202) | Over-cautious | Clean `equipmentD20Interceptor` merged without comments despite ~328 non-doc LOC. |
+| #208 | `High` | No-comment (`/approve`) | Hit | Clean internal helper/interceptor consolidation split into production + test commits merged without comments. |
+| #209 | `High` | No-comment (`/approve`) | Hit | Focused eager-validation, `-0` normalization, and overflow bug fixes with single-behavior tests merged without comments. |
+| #210 | `Low` | No-comment (`/approve`) | Over-cautious | `JSON.parse` boundary tests on typed command factories did not draw comments; derived getters and `outcome` rename merged cleanly. |
+| #211 | `Low` | Substantive comments | Hit | Non-null assertion on optional `ZeroHpDecision.hitPoints` and unnecessary `JSON.parse(JSON.stringify(...))` in a behavioral test drew comments. |
+| #212 | `High` | No-comment (`/approve`) | Hit | `withoutProficiency`, array `Skills.withAdvantage`/`withDisadvantage`, and silent deduplication merged without comments. |
+| #213 | `High` | No-comment (`/approve`) | Hit | Minimal `Armor.SRD_ALL` preset list and README heading alignment merged without comments. |
+| #214 | `Low` | Substantive comments | Hit | Renaming `condition.ts` and `saving-throw.ts` while omitting parallel `skill.ts` drew a cross-module consistency comment. |
