@@ -38,3 +38,9 @@ export {
   objectHitPoints,
   type ObjectSize,
 } from "./object-tables.js";
+export {
+  ShapeShiftRule,
+  type ShapeShiftRuleInit,
+  type ShapeShiftTemporaryHp,
+  type TemporaryHpChoice,
+} from "./shape-shift-rule.js";
