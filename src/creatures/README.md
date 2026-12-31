@@ -42,7 +42,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills` and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Conditions` and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, and `Shield` are imported from `book-of-exalted-types/equipment`.)
+(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills` and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Conditions` and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -72,7 +72,8 @@ import {
 - `new Senses(init?: SensesInit)` / `senses(init?: SensesInit)`: Immutable, JSON-serializable collection of deduplicated `{ sense, range }` (`SenseEntry`, safe integer `range >= 1` in feet) with `has(target)`, `rangeOf(target)` (`0` when absent), `with(target, range)`, and `without(target)`.
 
 ### `Loadout` & `loadout()`
-- `new Loadout(init?: LoadoutInit)` / `loadout(init?: LoadoutInit)`: Immutable, JSON-serializable equipment & AC configuration (`armor?`, `shield?`, `proficiencies`, `armorClassFormulas`, `armorClassBonuses`). Validates formula bounds and bonus integrality eagerly, omitting `0`-value bonuses.
+- `new Loadout(init?: LoadoutInit)` / `loadout(init?: LoadoutInit)`: Immutable, JSON-serializable equipment & AC configuration (`armor?`, `shield?`, `weapons`, `tools`, `proficiencies`, `armorClassFormulas`, `armorClassBonuses`). Validates formula bounds and bonus integrality eagerly, deduplicates weapons by `id` and normalized tools, and omits `0`-value bonuses.
+- Fluent builders returning the same frozen instance on no-op: `withArmor(armor)`, `withoutArmor()`, `withShield(shield)`, `withoutShield()`, `withWeapon(target: Weapon | readonly Weapon[])`, `withoutWeapon(target: WeaponTarget | readonly WeaponTarget[])`, `withTool(target: Tool | readonly Tool[])`, `withoutTool(target: Tool | readonly Tool[])`, `withProficiencies(proficiencies)`, `withArmorClassFormula(formula)`, `plusArmorClass(value, source?)`, `minusArmorClass(value, source?)`.
 - `loadout.armorClassBreakdown(abilities: AbilityScores): ArmorClassResult`: Computes full Armor Class breakdown via `calculateArmorClass`.
 - `loadout.speedPenaltyFor(abilities: AbilityScores): number`: Returns heavy armor Strength speed penalty (`0` or `10`).
 
