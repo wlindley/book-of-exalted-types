@@ -135,8 +135,8 @@ export class Creature
     return normalized === this.type ? this : this.#with({ type: normalized });
   }
 
-  withTags(tags: readonly string[]): Creature {
-    const normalized = normalizeTags(tags);
+  withTags(tags: string | readonly string[]): Creature {
+    const normalized = normalizeTags(typeof tags === "string" ? [tags] : tags);
     const unchanged =
       normalized.length === this.tags.length &&
       normalized.every((tag, index) => tag === this.tags[index]);
