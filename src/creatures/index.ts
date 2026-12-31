@@ -15,4 +15,13 @@ export {
   type EffectiveSpeedOptions,
   type SpeedInit,
 } from "./speed.js";
+export {
+  STANDARD_SENSES,
+  Sense,
+  isStandardSense,
+  sense,
+  type CustomSense,
+  type StandardSense,
+} from "./sense-type.js";
+export { Senses, senses, type SenseEntry, type SensesInit } from "./senses.js";
 export { Creature, creature, type CreatureInit } from "./creature.js";
