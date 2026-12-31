@@ -28,6 +28,7 @@ import {
   spaceFeetOf,
   speed,
   type CreatureInit,
+  type CreatureStatBlockInit,
   type CustomCreatureType,
   type CustomSense,
   type Damageable,
@@ -42,7 +43,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills` and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Conditions` and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
+(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -81,6 +82,7 @@ import {
 - `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `speed` (`30` ft walking), `senses` (empty), and `loadout` (empty).
 - **Derived Properties**: `armorClassBreakdown`, `armorClass`, `armorSpeedPenalty`, and `effectiveSpeed` (combining `armorSpeedPenalty` and `conditions`).
 - **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withType`, `withTags`, `withAbilities`, `withProficiencyBonus`, `withSkills`, `withSavingThrows`, `withHitPoints`, `withDamageDefenses`, `withDeathSaves`, `withConditions`, `withSpeed`, `withSenses`, `withLoadout`.
+- `Creature.fromStatBlock(init: CreatureStatBlockInit): Creature`: Constructs a monster/NPC from SRD 5.2.1 stat-block fields—defaulting numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH`, auto-granting equipment proficiencies for listed gear, decomposing `skills` and `savingThrows` via `fromStatBlock`, applying optional `conditionImmunities`, and reconciling `armorClass` via a Natural Armor formula (unarmored above base) or a signed residual `ArmorClassBonus` (armored or below base).
 
 ## Examples
 
