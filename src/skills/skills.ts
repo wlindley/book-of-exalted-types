@@ -92,16 +92,10 @@ function normalizeProficiencies(
 }
 
 function normalizeTargetSkills(target: Skill | readonly Skill[]): ReadonlySet<Skill> {
-  if (!Array.isArray(target)) {
-    return new Set([skill(target as Skill)]);
-  }
+  const items = typeof target === "string" ? [target] : target;
   const ids = new Set<Skill>();
-  for (const entry of target) {
-    const id = skill(entry);
-    if (ids.has(id)) {
-      throw new RangeError(`Duplicate skill proficiency entry: ${id}`);
-    }
-    ids.add(id);
+  for (const entry of items) {
+    ids.add(skill(entry));
   }
   return ids;
 }
@@ -427,27 +421,31 @@ export class Skills {
     return this.#addFlatBonus(target, value, -1, source);
   }
 
-  withAdvantage(target: Skill, source?: string): Skills {
-    return this.#with({
-      advantageSources: [...this.advantageSources, buildAdvantageEntry(target, source)],
-    });
+  withAdvantage(target: Skill | readonly Skill[], source?: string): Skills {
+    const entries = this.#buildAdvantageEntries(target, source);
+    return entries.length === 0 ? this : this.#with({ advantageSources: [...this.advantageSources, ...entries] });
   }
 
-  withDisadvantage(target: Skill, source?: string): Skills {
-    return this.#with({
-      disadvantageSources: [...this.disadvantageSources, buildAdvantageEntry(target, source)],
-    });
+  withDisadvantage(target: Skill | readonly Skill[], source?: string): Skills {
+    const entries = this.#buildAdvantageEntries(target, source);
+    return entries.length === 0 ? this : this.#with({ disadvantageSources: [...this.disadvantageSources, ...entries] });
+  }
+
+  #buildAdvantageEntries(target: Skill | readonly Skill[], source?: string): readonly SkillAdvantageEntry[] {
+    return [...normalizeTargetSkills(target)].map((entry) =>
+      source !== undefined ? { skill: entry, source } : { skill: entry },
+    );
   }
 
   withFloor(target: Skill, minValue: number, source?: string): Skills {
     return this.#with({
-      floors: [...this.floors, buildSkillFloor(target, minValue, source)],
+      floors: [...this.floors, source !== undefined ? { skill: target, minValue, source } : { skill: target, minValue }],
     });
   }
 
   withProficientFloor(minValue: number, source?: string): Skills {
     return this.#with({
-      proficientFloors: [...this.proficientFloors, buildProficientFloor(minValue, source)],
+      proficientFloors: [...this.proficientFloors, source !== undefined ? { minValue, source } : { minValue }],
     });
   }
 

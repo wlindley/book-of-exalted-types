@@ -90,12 +90,14 @@ describe("SavingThrows advantage and disadvantage", () => {
     expect(base.withDisadvantage([], "Unused")).toBe(base);
   });
 
-  it("throws RangeError for duplicate scopes in withAdvantage array", () => {
-    expect(() => savingThrows().withAdvantage([Ability.WIS, Ability.WIS], "Dup")).toThrow(RangeError);
+  it("silently deduplicates repeated scopes in withAdvantage array", () => {
+    const saves = savingThrows().withAdvantage([Ability.WIS, Ability.WIS], "Dup");
+    expect(saves.advantageSources).toEqual([{ scope: Ability.WIS, source: "Dup" }]);
   });
 
-  it("throws RangeError for duplicate scopes in withDisadvantage array", () => {
-    expect(() => savingThrows().withDisadvantage([ALL_SAVES, ALL_SAVES], "Dup")).toThrow(RangeError);
+  it("silently deduplicates repeated scopes in withDisadvantage array", () => {
+    const saves = savingThrows().withDisadvantage([ALL_SAVES, ALL_SAVES], "Dup");
+    expect(saves.disadvantageSources).toEqual([{ scope: ALL_SAVES, source: "Dup" }]);
   });
 
   it("preserves all other fields across withAdvantage", () => {

@@ -28,10 +28,10 @@ describe("SavingThrows", () => {
     expect(saves.proficient(Ability.DEX)).toBe(false);
   });
 
-  it("revokes proficiencies with proficient = false", () => {
+  it("revokes proficiencies with withoutProficiency", () => {
     const revoked = savingThrows()
       .withProficiency([Ability.STR, Ability.CON, Ability.WIS])
-      .withProficiency([Ability.STR, Ability.DEX], false);
+      .withoutProficiency([Ability.STR, Ability.DEX]);
     expect(revoked.proficiencies).toEqual([Ability.CON, Ability.WIS]);
     expect(revoked.proficient(Ability.STR)).toBe(false);
   });
@@ -44,21 +44,35 @@ describe("SavingThrows", () => {
   it("returns the same frozen instance when withProficiency makes no change", () => {
     const base = savingThrows().withProficiency(Ability.CON);
     expect(base.withProficiency(Ability.CON)).toBe(base);
-    expect(base.withProficiency(Ability.DEX, false)).toBe(base);
+  });
+
+  it("returns the same frozen instance when withoutProficiency makes no change", () => {
+    const base = savingThrows().withProficiency(Ability.CON);
+    expect(base.withoutProficiency(Ability.DEX)).toBe(base);
   });
 
   it("throws RangeError for duplicate proficiencies in init", () => {
     expect(() => new SavingThrows({ proficiencies: [Ability.STR, Ability.STR] })).toThrow(RangeError);
   });
 
-  it("throws RangeError for duplicate proficiencies in withProficiency array", () => {
-    expect(() => savingThrows().withProficiency([Ability.WIS, Ability.WIS])).toThrow(RangeError);
+  it("silently deduplicates repeated proficiencies in withProficiency array", () => {
+    const saves = savingThrows().withProficiency([Ability.WIS, Ability.WIS]);
+    expect(saves.proficiencies).toEqual([Ability.WIS]);
   });
 
   it("round-trips cleanly through JSON serialization", () => {
     const original = savingThrows().withProficiency([Ability.CON, Ability.WIS]);
     const parsed = JSON.parse(JSON.stringify(original)) as SavingThrowsInit;
     expect(new SavingThrows(parsed)).toEqual(original);
+  });
+});
+
+describe("SavingThrowProfile defaults", () => {
+  it("defaults omitted subject in SavingThrowProfile constructor", () => {
+    const profile = new SavingThrowProfile();
+    expect(profile.abilities).toBeUndefined();
+    expect(profile.proficiencyBonus.value).toBe(0);
+    expect(profile.savingThrows).toBe(savingThrows());
   });
 });
 

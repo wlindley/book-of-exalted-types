@@ -70,15 +70,13 @@ function normalizeProficiencies(
 function normalizeProficiencyScopes(
   target: SaveProficiencyScope | readonly SaveProficiencyScope[],
 ): { readonly includeAll: boolean; readonly targets: ReadonlySet<SaveProficiencyTarget> } {
-  const items = Array.isArray(target) ? target : [target as SaveProficiencyScope];
+  const items = typeof target === "string" ? [target] : target;
   let includeAll = false;
   const targets = new Set<SaveProficiencyTarget>();
   for (const item of items) {
     if (item === ALL_SAVES) {
-      if (includeAll) throw new RangeError(`Duplicate saving throw proficiency: ${ALL_SAVES}`);
       includeAll = true;
     } else {
-      if (targets.has(item)) throw new RangeError(`Duplicate saving throw proficiency: ${item}`);
       targets.add(item);
     }
   }
@@ -134,17 +132,8 @@ function buildAdvantageEntry(scope: SaveScope, source?: string): SaveAdvantageEn
 }
 
 function normalizeUniqueScopes(scope: SaveScope | readonly SaveScope[]): readonly SaveScope[] {
-  if (!Array.isArray(scope)) {
-    return [scope as SaveScope];
-  }
-  const seen = new Set<SaveScope>();
-  for (const entry of scope) {
-    if (seen.has(entry)) {
-      throw new RangeError(`Duplicate saving throw scope: ${entry}`);
-    }
-    seen.add(entry);
-  }
-  return scope;
+  const items = typeof scope === "string" ? [scope] : scope;
+  return [...new Set(items)];
 }
 
 function buildFloorEntry(scope: SaveScope, minValue: number, source?: string): SaveFloorEntry {
@@ -268,7 +257,19 @@ export class SavingThrows {
 
   withProficiency(
     target: SaveProficiencyScope | readonly SaveProficiencyScope[],
-    proficient = true,
+  ): SavingThrows {
+    return this.#updateProficiency(target, true);
+  }
+
+  withoutProficiency(
+    target: SaveProficiencyScope | readonly SaveProficiencyScope[],
+  ): SavingThrows {
+    return this.#updateProficiency(target, false);
+  }
+
+  #updateProficiency(
+    target: SaveProficiencyScope | readonly SaveProficiencyScope[],
+    proficient: boolean,
   ): SavingThrows {
     const { includeAll, targets } = normalizeProficiencyScopes(target);
     const nextAll = includeAll ? proficient : this.allSavesProficient;
