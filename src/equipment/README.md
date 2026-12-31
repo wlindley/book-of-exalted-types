@@ -11,6 +11,7 @@ import {
   ALL_WEAPON_RANGE_KINDS,
   Armor,
   ArmorCategory,
+  EquipmentProficiencies,
   STANDARD_TOOLS,
   STANDARD_WEAPON_MASTERIES,
   STANDARD_WEAPON_PROPERTIES,
@@ -22,6 +23,7 @@ import {
   WeaponProperty,
   WeaponRangeKind,
   calculateArmorClass,
+  equipmentProficiencies,
   isStandardTool,
   isStandardWeaponMastery,
   isStandardWeaponProperty,
@@ -38,12 +40,14 @@ import {
   type CustomTool,
   type CustomWeaponMastery,
   type CustomWeaponProperty,
+  type EquipmentProficienciesInit,
   type StandardTool,
   type StandardWeaponMastery,
   type StandardWeaponProperty,
   type TwoHandedMode,
   type WeaponInit,
   type WeaponRange,
+  type WeaponTarget,
 } from "book-of-exalted-types/equipment";
 ```
 
@@ -82,3 +86,9 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - `tool(name: string): Tool`: Normalizes whitespace and casing; rejects empty strings.
 - `isStandardTool(value: Tool): value is StandardTool`: Type guard for SRD 5.2.1 standard tools.
 - `toolAbilityOf(value: Tool): Ability | undefined`: Returns the SRD 5.2.1 default `Ability` for standard tools (narrowed to `Ability` when passed a `StandardTool`), or `undefined` for custom tools.
+
+### `EquipmentProficiencies` & `equipmentProficiencies()`
+- `WeaponTarget`: `Weapon | string` (matched by normalized `baseId`).
+- `equipmentProficiencies(init?: EquipmentProficienciesInit)` / `new EquipmentProficiencies(init?)`: Immutable, JSON-serializable builder tracking `armorCategories`, `shields`, `weaponCategories`, `weapons` (normalized `baseId`s), `weaponMasteries` (normalized `baseId`s), and `tools`.
+- Builder methods (accepting `T | readonly T[]`, returning the same frozen instance on no-op): `withArmorTraining`, `withShieldTraining(trained = true)`, `withWeaponCategory`, `withWeapon`, `withWeaponMastery`, `withTool`.
+- Query methods: `hasArmorTraining(target: Armor | ArmorCategory)`, `isProficientWithWeapon(target: WeaponTarget)` (checks `weaponCategories` + `weapons` for `Weapon`, or `weapons` for a `string` ID), `hasWeaponMastery(target: WeaponTarget)`, `hasToolProficiency(target: Tool)`.
