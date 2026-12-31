@@ -99,6 +99,93 @@ export class Creature
       zero: this.conditions.isSpeedZero,
     });
   }
+
+  #with(patch: Partial<CreatureInit>): Creature {
+    return new Creature({
+      id: this.id,
+      name: patch.name ?? this.name,
+      size: patch.size ?? this.size,
+      type: patch.type ?? this.type,
+      tags: patch.tags ?? this.tags,
+      abilities: patch.abilities ?? this.abilities,
+      proficiencyBonus: patch.proficiencyBonus ?? this.proficiencyBonus,
+      skills: patch.skills ?? this.skills,
+      savingThrows: patch.savingThrows ?? this.savingThrows,
+      hitPoints: patch.hitPoints ?? this.hitPoints,
+      damageDefenses: patch.damageDefenses ?? this.damageDefenses,
+      deathSaves: patch.deathSaves ?? this.deathSaves,
+      conditions: patch.conditions ?? this.conditions,
+      speed: patch.speed ?? this.speed,
+      senses: patch.senses ?? this.senses,
+      loadout: patch.loadout ?? this.loadout,
+    });
+  }
+
+  withName(name: string): Creature {
+    const trimmed = assertNonEmptyString(name, "Creature name");
+    return trimmed === this.name ? this : this.#with({ name: trimmed });
+  }
+
+  withSize(size: Size): Creature {
+    return size === this.size ? this : this.#with({ size });
+  }
+
+  withType(type: CreatureType): Creature {
+    const normalized = creatureType(type);
+    return normalized === this.type ? this : this.#with({ type: normalized });
+  }
+
+  withTags(tags: readonly string[]): Creature {
+    const normalized = normalizeTags(tags);
+    const unchanged =
+      normalized.length === this.tags.length &&
+      normalized.every((tag, index) => tag === this.tags[index]);
+    return unchanged ? this : this.#with({ tags: normalized });
+  }
+
+  withAbilities(abilities: AbilityScores): Creature {
+    return abilities === this.abilities ? this : this.#with({ abilities });
+  }
+
+  withProficiencyBonus(proficiencyBonus: ProficiencyBonus): Creature {
+    return proficiencyBonus === this.proficiencyBonus ? this : this.#with({ proficiencyBonus });
+  }
+
+  withSkills(nextSkills: Skills): Creature {
+    return nextSkills === this.skills ? this : this.#with({ skills: nextSkills });
+  }
+
+  withSavingThrows(nextSaves: SavingThrows): Creature {
+    return nextSaves === this.savingThrows ? this : this.#with({ savingThrows: nextSaves });
+  }
+
+  withHitPoints(nextHitPoints: HitPoints): Creature {
+    return nextHitPoints === this.hitPoints ? this : this.#with({ hitPoints: nextHitPoints });
+  }
+
+  withDamageDefenses(nextDefenses: DamageDefenses): Creature {
+    return nextDefenses === this.damageDefenses ? this : this.#with({ damageDefenses: nextDefenses });
+  }
+
+  withDeathSaves(nextDeathSaves: DeathSaves): Creature {
+    return nextDeathSaves === this.deathSaves ? this : this.#with({ deathSaves: nextDeathSaves });
+  }
+
+  withConditions(nextConditions: Conditions): Creature {
+    return nextConditions === this.conditions ? this : this.#with({ conditions: nextConditions });
+  }
+
+  withSpeed(nextSpeed: Speed): Creature {
+    return nextSpeed === this.speed ? this : this.#with({ speed: nextSpeed });
+  }
+
+  withSenses(nextSenses: Senses): Creature {
+    return nextSenses === this.senses ? this : this.#with({ senses: nextSenses });
+  }
+
+  withLoadout(nextLoadout: Loadout): Creature {
+    return nextLoadout === this.loadout ? this : this.#with({ loadout: nextLoadout });
+  }
 }
 
 export function creature(init: CreatureInit): Creature {
