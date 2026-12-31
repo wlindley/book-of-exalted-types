@@ -134,6 +134,18 @@ describe("TurnDuration, RestDuration, and ConcentrationDuration", () => {
     expect(() => new ConcentrationDuration("wizard-1", { effectId: "  " })).toThrow(RangeError);
   });
 
+  it("rejects blank actorId on TurnDuration.advanceTurn", () => {
+    expect(() => new TurnDuration("monk-1", "end").advanceTurn("   ", "end")).toThrow(RangeError);
+  });
+
+  it("rejects blank casterId on ConcentrationDuration.endConcentration", () => {
+    expect(() => new ConcentrationDuration("wizard-1").endConcentration("   ")).toThrow(RangeError);
+  });
+
+  it("rejects blank effectId on ConcentrationDuration.endConcentration", () => {
+    expect(() => new ConcentrationDuration("wizard-1").endConcentration("wizard-1", "  ")).toThrow(RangeError);
+  });
+
   it("rejects blank casterId on endConcentration", () => {
     expect(() => conditions().endConcentration("   ")).toThrow(RangeError);
   });

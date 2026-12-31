@@ -112,6 +112,7 @@ export class TurnDuration extends ConditionDurationBase {
   }
 
   override advanceTurn(actorId: string, phase: TurnPhase): TurnDuration | undefined {
+    assertNonEmptyId(actorId, "actorId");
     if (actorId !== this.actorId || phase !== this.phase) return this;
     return this.turnsRemaining <= 1 ? undefined : new TurnDuration(this.actorId, this.phase, this.turnsRemaining - 1);
   }
@@ -181,6 +182,8 @@ export class ConcentrationDuration extends ConditionDurationBase {
   }
 
   override endConcentration(casterId: string, effectId?: string): ConcentrationDuration | undefined {
+    assertNonEmptyId(casterId, "casterId");
+    if (effectId !== undefined) assertNonEmptyId(effectId, "effectId");
     if (casterId !== this.casterId) return this;
     return effectId === undefined || this.effectId === effectId ? undefined : this;
   }

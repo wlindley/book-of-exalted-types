@@ -58,7 +58,7 @@ const SPEED_ZERO_CONDITIONS: readonly Condition[] = Object.freeze([
   Condition.GRAPPLED, Condition.PARALYZED, Condition.PETRIFIED, Condition.RESTRAINED, Condition.UNCONSCIOUS,
 ]);
 
-function normalizeNonExhaustion(value: NonExhaustionCondition): NonExhaustionCondition {
+export function normalizeNonExhaustion(value: NonExhaustionCondition): NonExhaustionCondition {
   const normalized = condition(value);
   if (normalized === Condition.EXHAUSTION) {
     throw new RangeError("Exhaustion must be tracked via exhaustion levels, not condition entries");
@@ -329,6 +329,6 @@ export class Conditions {
 
 const EMPTY_CONDITIONS = new Conditions();
 
-export function conditions(): Conditions {
-  return EMPTY_CONDITIONS;
+export function conditions(init?: ConditionsInit): Conditions {
+  return init === undefined ? EMPTY_CONDITIONS : new Conditions(init);
 }

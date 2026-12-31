@@ -66,7 +66,7 @@ describe("ConditionResolver core", () => {
     resolver.register("apply-condition", {
       priority: 10,
       beforeChange: (event) => (event.change.condition === Condition.FRIGHTENED ? event.prevent("Aura of Courage") : undefined),
-      resolved: (event) => { observedReason = event.transition.preventedReason; },
+      resolved: (event) => { observedReason = event.outcome.preventedReason; },
     });
     resolver.register("apply-condition", { priority: 1, beforeChange: (event) => event.prevent() });
     const prev = conditions();
@@ -102,7 +102,7 @@ describe("ConditionResolver core", () => {
   it("invokes scoped interceptors only for their registered change kind", async () => {
     const seen: string[] = [];
     const resolver = new ConditionResolver();
-    resolver.register("remove-condition", { resolved: (e) => { seen.push(e.transition.change.kind); } });
+    resolver.register("remove-condition", { resolved: (e) => { seen.push(e.outcome.change.kind); } });
     await resolver.resolve({ conditions: conditions() }, applyCondition(Condition.BLINDED));
     await resolver.resolve({ conditions: conditions() }, increaseExhaustionBy(1));
     await resolver.resolve({ conditions: conditions().withExhaustion(1) }, reduceExhaustionBy(1));
@@ -131,7 +131,7 @@ describe("ConditionResolver core", () => {
     expect(seen).toEqual([]);
   });
 
-  it("serializes ConditionTransition cleanly to JSON", async () => {
+  it("serializes ConditionTransition source fields cleanly to JSON", async () => {
     const resolver = new ConditionResolver<{ readonly actorId: string }>();
     const transition = await resolver.resolve(
       { conditions: conditions() },
@@ -140,8 +140,42 @@ describe("ConditionResolver core", () => {
     );
     const parsed = JSON.parse(JSON.stringify(transition));
     expect(parsed.prevented).toBe(false);
-    expect(parsed.exhaustionDelta).toBe(0);
-    expect(parsed.added).toHaveLength(1);
+    expect(parsed.next.entries).toHaveLength(1);
     expect(parsed.context).toEqual({ actorId: "pc-1" });
+    expect("added" in parsed).toBe(false);
+    expect("removed" in parsed).toBe(false);
+    expect("exhaustionDelta" in parsed).toBe(false);
+  });
+
+  it("rejects Exhaustion eagerly in applyCondition", () => {
+    expect(() => applyCondition(JSON.parse('"exhaustion"'))).toThrow(RangeError);
+  });
+
+  it("normalizes condition casing and whitespace eagerly in applyCondition", () => {
+    expect(applyCondition(JSON.parse('"  POISONED  "')).condition).toBe(Condition.POISONED);
+  });
+
+  it("rejects Exhaustion eagerly in removeCondition", () => {
+    expect(() => removeCondition(JSON.parse('"exhaustion"'))).toThrow(RangeError);
+  });
+
+  it("normalizes condition casing and whitespace eagerly in removeCondition", () => {
+    expect(removeCondition(JSON.parse('"  POISONED  "')).condition).toBe(Condition.POISONED);
+  });
+
+  it("rejects blank originId eagerly in applyCondition", () => {
+    expect(() => applyCondition(Condition.FRIGHTENED, { originId: "  " })).toThrow(RangeError);
+  });
+
+  it("rejects blank originId eagerly in removeCondition", () => {
+    expect(() => removeCondition(Condition.FRIGHTENED, { originId: "  " })).toThrow(RangeError);
+  });
+
+  it("rejects negative levels eagerly in increaseExhaustionBy", () => {
+    expect(() => increaseExhaustionBy(-1)).toThrow(RangeError);
+  });
+
+  it("rejects negative levels eagerly in reduceExhaustionBy", () => {
+    expect(() => reduceExhaustionBy(-1)).toThrow(RangeError);
   });
 });

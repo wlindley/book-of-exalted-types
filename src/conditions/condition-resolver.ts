@@ -2,13 +2,15 @@ import {
   InterceptorRegistry, runObservers, runTransform,
   type ContextField, type MaybePromise, type OptionsArgs, type PrioritizedInterceptor,
 } from "../internal/interceptors.js";
+import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { NonExhaustionCondition } from "./condition.js";
 import {
-  Conditions, sameEntry, type ConditionEntry, type ConditionEntryOptions, type ConditionRemovalFilter,
-  type ConditionSubject,
+  Conditions, normalizeNonExhaustion, sameEntry, type ConditionEntry, type ConditionEntryOptions,
+  type ConditionRemovalFilter, type ConditionSubject,
 } from "./conditions.js";
 import {
-  UNIT_SECONDS, normalizeDuration, type ConditionDuration, type RestType, type TimeDurationSpec, type TurnPhase,
+  UNIT_SECONDS, assertNonEmptyId, normalizeDuration, resolveTimeSeconds, type ConditionDuration,
+  type RestType, type TimeDurationSpec, type TurnPhase,
 } from "./duration.js";
 
 export interface ApplyConditionChange { readonly kind: "apply-condition"; readonly condition: NonExhaustionCondition; readonly options?: ConditionEntryOptions }
@@ -29,19 +31,20 @@ export type ConditionChangeOf<K extends ConditionChangeKind> = Extract<Condition
 function freezeFilter(filter: ConditionRemovalFilter): ConditionRemovalFilter {
   const result: { source?: string; originId?: string } = {};
   if (filter.source !== undefined) result.source = filter.source;
-  if (filter.originId !== undefined) result.originId = filter.originId;
+  if (filter.originId !== undefined) result.originId = assertNonEmptyId(filter.originId, "originId");
   return Object.freeze(result);
 }
 
 function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
   const result: { source?: string; originId?: string; duration?: ConditionDuration } = {};
   if (options.source !== undefined) result.source = options.source;
-  if (options.originId !== undefined) result.originId = options.originId;
+  if (options.originId !== undefined) result.originId = assertNonEmptyId(options.originId, "originId");
   if (options.duration !== undefined) result.duration = normalizeDuration(options.duration);
   return Object.freeze(result);
 }
 
 function freezeTimeSpec(spec: TimeDurationSpec): TimeDurationSpec {
+  resolveTimeSeconds(spec, 0);
   const result: Record<string, number> = {};
   for (const [unit] of UNIT_SECONDS) {
     const value = spec[unit];
@@ -51,20 +54,31 @@ function freezeTimeSpec(spec: TimeDurationSpec): TimeDurationSpec {
 }
 
 export function applyCondition(condition: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): ApplyConditionChange {
+  const normalized = normalizeNonExhaustion(condition);
   const options = typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
-  return Object.freeze(options !== undefined ? { kind: "apply-condition", condition, options: freezeOptions(options) } : { kind: "apply-condition", condition });
+  return Object.freeze(options !== undefined ? { kind: "apply-condition", condition: normalized, options: freezeOptions(options) } : { kind: "apply-condition", condition: normalized });
 }
 export function removeCondition(condition: NonExhaustionCondition, sourceOrFilter?: string | ConditionRemovalFilter): RemoveConditionChange {
+  const normalized = normalizeNonExhaustion(condition);
   const filter = typeof sourceOrFilter === "string" ? { source: sourceOrFilter } : sourceOrFilter;
-  return Object.freeze(filter !== undefined ? { kind: "remove-condition", condition, filter: freezeFilter(filter) } : { kind: "remove-condition", condition });
+  return Object.freeze(filter !== undefined ? { kind: "remove-condition", condition: normalized, filter: freezeFilter(filter) } : { kind: "remove-condition", condition: normalized });
 }
-export function increaseExhaustionBy(levels: number): IncreaseExhaustionChange { return Object.freeze({ kind: "increase-exhaustion", levels: levels + 0 }); }
-export function reduceExhaustionBy(levels: number): ReduceExhaustionChange { return Object.freeze({ kind: "reduce-exhaustion", levels: levels + 0 }); }
+export function increaseExhaustionBy(levels: number): IncreaseExhaustionChange {
+  assertSafeIntegerAtLeast(levels, 0, "levels");
+  return Object.freeze({ kind: "increase-exhaustion", levels: levels + 0 });
+}
+export function reduceExhaustionBy(levels: number): ReduceExhaustionChange {
+  assertSafeIntegerAtLeast(levels, 0, "levels");
+  return Object.freeze({ kind: "reduce-exhaustion", levels: levels + 0 });
+}
 export function advanceTime(spec: TimeDurationSpec): AdvanceTimeChange { return Object.freeze({ kind: "advance-time", spec: freezeTimeSpec(spec) }); }
-export function advanceTurn(actorId: string, phase: TurnPhase): AdvanceTurnChange { return Object.freeze({ kind: "advance-turn", actorId, phase }); }
+export function advanceTurn(actorId: string, phase: TurnPhase): AdvanceTurnChange {
+  return Object.freeze({ kind: "advance-turn", actorId: assertNonEmptyId(actorId, "actorId"), phase });
+}
 export function finishRest(rest: RestType): FinishRestChange { return Object.freeze({ kind: "finish-rest", rest }); }
 export function endConcentration(casterId: string, effectId?: string): EndConcentrationChange {
-  return Object.freeze(effectId !== undefined ? { kind: "end-concentration", casterId, effectId } : { kind: "end-concentration", casterId });
+  const caster = assertNonEmptyId(casterId, "casterId");
+  return Object.freeze(effectId !== undefined ? { kind: "end-concentration", casterId: caster, effectId: assertNonEmptyId(effectId, "effectId") } : { kind: "end-concentration", casterId: caster });
 }
 
 let createBeforeChangeEvent!: <TContext, TChange extends ConditionChange>(
@@ -81,8 +95,18 @@ export class BeforeConditionChangeEvent<TContext = undefined, TChange extends Co
     Object.freeze(this);
   }
   static { createBeforeChangeEvent = (p, n, c, pr, ctx, r) => new BeforeConditionChangeEvent(p, n, c, pr, ctx, r); }
+  #with(patch: { proposed: Conditions; prevented?: boolean; preventedReason?: string | undefined }): BeforeConditionChangeEvent<TContext, TChange> {
+    return new BeforeConditionChangeEvent(
+      this.previous,
+      patch.proposed,
+      this.change,
+      patch.prevented ?? this.prevented,
+      this.context,
+      patch.preventedReason ?? this.preventedReason,
+    );
+  }
   prevent(reason?: string): BeforeConditionChangeEvent<TContext, TChange> {
-    return new BeforeConditionChangeEvent(this.previous, this.previous, this.change, true, this.context, reason ?? this.preventedReason);
+    return this.#with({ proposed: this.previous, prevented: true, preventedReason: reason });
   }
   retain(entry: ConditionEntry): BeforeConditionChangeEvent<TContext, TChange> {
     if (!this.previous.entries.some((e) => sameEntry(e, entry))) return this;
@@ -92,11 +116,11 @@ export class BeforeConditionChangeEvent<TContext = undefined, TChange extends Co
       immunities: this.proposed.immunities,
       exhaustion: this.proposed.exhaustion,
     });
-    return new BeforeConditionChangeEvent(this.previous, proposed, this.change, this.prevented, this.context, this.preventedReason);
+    return this.#with({ proposed });
   }
   withExhaustionLevel(level: number): BeforeConditionChangeEvent<TContext, TChange> {
     if (this.prevented) return this;
-    return new BeforeConditionChangeEvent(this.previous, this.proposed.withExhaustion(level), this.change, this.prevented, this.context, this.preventedReason);
+    return this.#with({ proposed: this.proposed.withExhaustion(level) });
   }
 }
 
@@ -105,30 +129,36 @@ let createTransition!: <TContext, TChange extends ConditionChange>(
 ) => ConditionTransition<TContext, TChange>;
 
 export class ConditionTransition<TContext = undefined, TChange extends ConditionChange = ConditionChange> {
-  readonly added: readonly ConditionEntry[];
-  readonly removed: readonly ConditionEntry[];
-  readonly exhaustionDelta: number;
   readonly preventedReason?: string;
   private constructor(
     readonly previous: Conditions, readonly next: Conditions, readonly change: TChange,
     readonly prevented: boolean, readonly context: TContext, preventedReason?: string,
   ) {
-    this.added = Object.freeze(next.entries.filter((e) => !previous.entries.some((p) => sameEntry(p, e))));
-    this.removed = Object.freeze(previous.entries.filter((e) => !next.entries.some((n) => sameEntry(n, e))));
-    this.exhaustionDelta = next.exhaustion - previous.exhaustion + 0;
     if (preventedReason !== undefined) this.preventedReason = preventedReason;
     Object.freeze(this);
   }
   static { createTransition = (p, n, c, pr, ctx, r) => new ConditionTransition(p, n, c, pr, ctx, r); }
+
+  get added(): readonly ConditionEntry[] {
+    return Object.freeze(this.next.entries.filter((e) => !this.previous.entries.some((p) => sameEntry(p, e))));
+  }
+
+  get removed(): readonly ConditionEntry[] {
+    return Object.freeze(this.previous.entries.filter((e) => !this.next.entries.some((n) => sameEntry(n, e))));
+  }
+
+  get exhaustionDelta(): number {
+    return this.next.exhaustion - this.previous.exhaustion + 0;
+  }
 }
 
 let createResolvedEvent!: <TContext, TChange extends ConditionChange>(
-  transition: ConditionTransition<TContext, TChange>, context: TContext,
+  outcome: ConditionTransition<TContext, TChange>, context: TContext,
 ) => ConditionResolvedEvent<TContext, TChange>;
 
 export class ConditionResolvedEvent<TContext = undefined, TChange extends ConditionChange = ConditionChange> {
-  private constructor(readonly transition: ConditionTransition<TContext, TChange>, readonly context: TContext) { Object.freeze(this); }
-  static { createResolvedEvent = (transition, context) => new ConditionResolvedEvent(transition, context); }
+  private constructor(readonly outcome: ConditionTransition<TContext, TChange>, readonly context: TContext) { Object.freeze(this); }
+  static { createResolvedEvent = (outcome, context) => new ConditionResolvedEvent(outcome, context); }
 }
 
 export interface ConditionInterceptor<TContext = undefined, TChange extends ConditionChange = ConditionChange> extends PrioritizedInterceptor {
@@ -163,7 +193,7 @@ function scopeInterceptor<TContext, K extends ConditionChangeKind>(
         ? (interceptor.beforeChange?.(event as BeforeConditionChangeEvent<TContext, ConditionChangeOf<K>>) as MaybePromise<BeforeConditionChangeEvent<TContext> | void>)
         : undefined,
     resolved: (event) =>
-      event.transition.change.kind === kind
+      event.outcome.change.kind === kind
         ? interceptor.resolved?.(event as ConditionResolvedEvent<TContext, ConditionChangeOf<K>>)
         : undefined,
   };
