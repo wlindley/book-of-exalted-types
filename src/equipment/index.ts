@@ -7,6 +7,8 @@ export {
 export { Shield, type ShieldInit } from "./shield.js";
 export {
   calculateArmorClass,
+  type ArmorClassBonus,
+  type ArmorClassFormula,
   type ArmorClassOptions,
   type ArmorClassResult,
 } from "./armor-class.js";

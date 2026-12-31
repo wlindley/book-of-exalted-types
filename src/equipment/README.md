@@ -13,6 +13,8 @@ import {
   calculateArmorClass,
   type ArmorInit,
   type ShieldInit,
+  type ArmorClassBonus,
+  type ArmorClassFormula,
   type ArmorClassOptions,
   type ArmorClassResult,
 } from "book-of-exalted-types/equipment";
@@ -34,4 +36,4 @@ import {
 - Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP).
 
 ### `calculateArmorClass(options: ArmorClassOptions): ArmorClassResult`
-Computes Armor Class from `abilities`, optional `armor`, optional `shield`, and optional `hasShieldTraining` (defaults to `true`). Returns a frozen `{ base, shieldBonus, total, source }` result.
+Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `hasShieldTraining` (defaults to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDex?, requiresUnarmored?, allowsShield? }`, choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `{ base, shieldBonus, flatBonus, total, source }` result.
