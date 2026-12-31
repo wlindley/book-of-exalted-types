@@ -20,9 +20,11 @@ import { flatDamage } from "../testing/damage-helpers.js";
 import {
   Creature,
   CreatureType,
+  Sense,
   Size,
   creature,
   creatureType,
+  senses,
   speed,
   type CreatureInit,
   type Damageable,
@@ -171,6 +173,15 @@ describe("Creature", () => {
       conditions: conditions().withCondition(Condition.GRAPPLED),
     });
     expect(specter.effectiveSpeed).toEqual({ walk: 0, fly: 0, hover: true });
+  });
+
+  it("defaults senses to empty", () => {
+    expect(makeCreature().senses).toBe(senses());
+  });
+
+  it("preserves configured senses", () => {
+    const hero = makeCreature({ senses: senses().with(Sense.DARKVISION, 60) });
+    expect(hero.senses.rangeOf(Sense.DARKVISION)).toBe(60);
   });
 
   it("rejects an empty tag", () => {
