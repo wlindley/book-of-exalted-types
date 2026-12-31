@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
-import { abilityScores } from "../testing/ability-check.js";
+import { abilityScores } from "../testing/ability-scores.js";
 import {
   Armor,
   Shield,

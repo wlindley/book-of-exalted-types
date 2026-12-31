@@ -5,7 +5,8 @@ import {
   DEATH_SAVE_DC, SavingThrowProfile, concentrationSavingThrow, deathSavingThrow, savingThrow,
 } from "../saving-throws/index.js";
 import { AbilityCheckTag, Skill, abilityCheck, skillCheck } from "../skills/index.js";
-import { abilityCheckProfile, abilityScores } from "../testing/ability-check.js";
+import { abilityCheckProfile } from "../testing/ability-check.js";
+import { abilityScores } from "../testing/ability-scores.js";
 import { sequenceRng } from "../testing/sequence-rng.js";
 import { Condition, type ConditionD20Snapshot, conditionD20Interceptor, conditions } from "./index.js";
 
