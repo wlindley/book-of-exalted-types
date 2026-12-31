@@ -9,10 +9,6 @@ export interface SpeedInit {
   readonly hover?: boolean;
 }
 
-export interface FlySpeedOptions {
-  readonly hover?: boolean;
-}
-
 export interface EffectiveSpeedOptions {
   readonly reduction?: number;
   readonly zero?: boolean;
@@ -84,10 +80,12 @@ export class Speed {
     return next === this.climb ? this : this.#with({ climb: next });
   }
 
-  withFly(feet: number, options?: FlySpeedOptions): Speed {
+  withFly(feet: number, hover?: boolean): Speed {
     const next = normalizeSpeed(feet, "fly");
-    const hover = options?.hover !== undefined ? options.hover : next === 0 ? false : this.hover;
-    return next === this.fly && hover === this.hover ? this : this.#with({ fly: next, hover });
+    const nextHover = hover !== undefined ? hover : next === 0 ? false : this.hover;
+    return next === this.fly && nextHover === this.hover
+      ? this
+      : this.#with({ fly: next, hover: nextHover });
   }
 
   withSwim(feet: number): Speed {
