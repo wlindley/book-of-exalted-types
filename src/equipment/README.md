@@ -1,0 +1,25 @@
+# `book-of-exalted-types/equipment`
+
+Immutable, JSON-serializable D&D 5e (SRD 5.2.1) equipment value objects.
+
+## Imports
+
+```ts
+import {
+  ALL_ARMOR_CATEGORIES,
+  Armor,
+  ArmorCategory,
+  type ArmorInit,
+} from "book-of-exalted-types/equipment";
+```
+
+(`AbilityScores` is imported from `book-of-exalted-types/abilities`.)
+
+## Public Interface
+
+### `ArmorCategory`, `ALL_ARMOR_CATEGORIES`, & `Armor`
+- `ArmorCategory`: Closed enum with `LIGHT` (`"light"`), `MEDIUM` (`"medium"`), and `HEAVY` (`"heavy"`).
+- `ALL_ARMOR_CATEGORIES`: Frozen tuple of all three `ArmorCategory` values.
+- `new Armor(init: ArmorInit)`: Constructs a frozen `Armor` value object (`id`, `baseId`, `name`, `category`, `baseAc`, optional `maxDexBonus` defaulting to `2` for Medium armor and disallowed on Light/Heavy, optional `strengthRequirement`, `stealthDisadvantage`, `weightLb`, optional `costCp`).
+- `armor.speedPenaltyFor(abilities: AbilityScores): number`: Returns `10` if `strengthRequirement` is set and `abilities.value(Ability.STR) < strengthRequirement`, otherwise `0`.
+- Built-in SRD 5.2.1 presets: `Armor.PADDED`, `Armor.LEATHER`, `Armor.STUDDED_LEATHER`, `Armor.HIDE`, `Armor.CHAIN_SHIRT`, `Armor.SCALE_MAIL`, `Armor.BREASTPLATE`, `Armor.HALF_PLATE`, `Armor.RING_MAIL`, `Armor.CHAIN_MAIL`, `Armor.SPLINT`, `Armor.PLATE`.
