@@ -9,6 +9,7 @@ import {
   ALL_SIZES,
   Creature,
   CreatureType,
+  GameObject,
   Loadout,
   STANDARD_CREATURE_TYPES,
   STANDARD_SENSES,
@@ -18,6 +19,7 @@ import {
   Speed,
   creature,
   creatureType,
+  gameObject,
   hitDieOf,
   isStandardCreatureType,
   isStandardSense,
@@ -34,6 +36,7 @@ import {
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
+  type GameObjectInit,
   type LoadoutInit,
   type SenseEntry,
   type SensesInit,
@@ -43,7 +46,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores` and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
+(`Die` is imported from `book-of-exalted-types/dice`; `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -83,6 +86,11 @@ import {
 - **Derived Properties**: `armorClassBreakdown`, `armorClass`, `armorSpeedPenalty`, and `effectiveSpeed` (combining `armorSpeedPenalty` and `conditions`).
 - **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withType`, `withTags`, `withAbilities`, `withProficiencyBonus`, `withSkills`, `withSavingThrows`, `withHitPoints`, `withDamageDefenses`, `withDeathSaves`, `withConditions`, `withSpeed`, `withSenses`, `withLoadout`.
 - `Creature.fromStatBlock(init: CreatureStatBlockInit): Creature`: Constructs a monster/NPC from SRD 5.2.1 stat-block fields—defaulting numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH`, auto-granting equipment proficiencies for listed gear, decomposing `skills` and `savingThrows` via `fromStatBlock`, applying optional `conditionImmunities`, and reconciling `armorClass` via a Natural Armor formula (unarmored with no explicit AC formulas and above base, allowing shields) or a signed residual `ArmorClassBonus` (armored, explicit formulas, or below base).
+
+### `GameObject` & `gameObject()`
+- `new GameObject(init: GameObjectInit)` / `gameObject(init: GameObjectInit)`: Constructs a frozen, JSON-serializable inanimate or sentient object implementing `Damageable` and `SavingThrowSubject`. Defaults numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH` and `damageDefenses` to `objectDefenses()` (Poison & Psychic immunity, supporting `.withDamageThreshold(...)`), omits `abilities` and `senses` by default, and accepts optional `PartialAbilityScores` and `Senses` for Sentient Magic Items.
+- **Derived Properties**: `isDestroyed` (`hitPoints.current === 0`).
+- **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withArmorClass`, `withHitPoints`, `withDamageDefenses`, `withAbilities`, `withoutAbilities`, `withSenses`, `withoutSenses`.
 
 ## Examples
 

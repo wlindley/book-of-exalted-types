@@ -27,3 +27,4 @@ export { Senses, senses, type SenseEntry, type SensesInit } from "./senses.js";
 export { Loadout, loadout, type LoadoutInit } from "./loadout.js";
 export type { CreatureStatBlockInit } from "./stat-block.js";
 export { Creature, creature, type CreatureInit } from "./creature.js";
+export { GameObject, gameObject, type GameObjectInit } from "./game-object.js";
