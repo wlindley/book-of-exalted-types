@@ -22,7 +22,8 @@ import {
   BeforeDefensesEvent,
   BeforeDamageEvent,
   BeforeZeroHpEvent,
-  ZeroHpDecision,
+  LeaveAtZeroHpDecision,
+  KnockOutZeroHpDecision,
   DamageResolvedEvent,
   BeforeHealEvent,
   HealResolvedEvent,
@@ -44,6 +45,7 @@ import {
   type ResolveTemporaryHpOptions,
   type DefenseInterceptor,
   type TemporaryHpDecision,
+  type ZeroHpDecision,
 } from "book-of-exalted-types/defenses";
 ```
 
@@ -54,7 +56,7 @@ Immutable, JSON-serializable damage defense configuration (using `DamageType` an
 
 - `ALL_DAMAGE`: Scope constant `"all"` applying to every damage type.
 - `DamageDefenseScope`: `DamageType | typeof ALL_DAMAGE`.
-- `damageDefenses()`: Returns the shared empty frozen `DamageDefenses` instance.
+- `damageDefenses(init?: DamageDefensesInit)`: Returns the shared empty frozen `DamageDefenses` instance when `init` is omitted, or a new `DamageDefenses(init)`.
 - `objectDefenses()`: Returns the shared frozen `DamageDefenses` instance with Immunity to Poison and Psychic damage.
 - `new DamageDefenses(init?: DamageDefensesInit)`: Constructs a deeply frozen `DamageDefenses` (`immunities`, `resistances`, `vulnerabilities`, `adjustments`, `damageThreshold`).
 - `DamageDefenseOptions`: `{ readonly requireTags?: readonly DamageTag[]; readonly excludeTags?: readonly DamageTag[]; readonly source?: string }` (`requireTags` = AND, `excludeTags` = NOR; overlapping tags throw `RangeError`).
@@ -95,7 +97,7 @@ Async resolution pipeline for evaluating `DamageDefenses` and applying `DamageRe
 ### Lifecycle Events & `DefenseInterceptor<TContext>`
 - `BeforeDefensesEvent<TContext>`: `hitPoints`, `defenses`, `damage`, `multiplier`, `context`, with immutable `withDefenses`, `withDamage`, and `withMultiplier`.
 - `BeforeDamageEvent<TContext>`: `hitPoints`, `defended`, `amount`, `context`, with immutable `withAmount`.
-- `BeforeZeroHpEvent<TContext>` & `ZeroHpDecision`: `hitPoints`, `damage`, `overflow`, `massiveDamage`, `zeroHpRule`, `context`, with `leaveAt(hitPoints, source?)` and `knockOut(source?)`.
+- `BeforeZeroHpEvent<TContext>` & `ZeroHpDecision`: `hitPoints`, `damage`, `overflow`, `massiveDamage`, `zeroHpRule`, `context`, with `leaveAt(hitPoints, source?)` producing a `LeaveAtZeroHpDecision` (`kind: "leave-at"`, `hitPoints`, `source?`) and `knockOut(source?)` producing a `KnockOutZeroHpDecision` (`kind: "knock-out"`, `source?`), combined as `ZeroHpDecision = LeaveAtZeroHpDecision | KnockOutZeroHpDecision`.
 - `DamageResolvedEvent<TContext>`: `outcome` (`DamageResolution<TContext>`) and `context`.
 - `BeforeHealEvent<TContext>` & `HealResolvedEvent<TContext>`: `withAmount(amount, source?)` before healing and `outcome` (`HealResolution<TContext>`) after.
 - `BeforeTemporaryHpEvent<TContext>` & `TemporaryHpResolvedEvent<TContext>`: `decision` (`TemporaryHpDecision`: `"keep" | "replace"`), `withAmount(amount, source?)`, `replace(source?)`, `keep(source?)`, and `outcome` (`TemporaryHpResolution<TContext>`).
@@ -111,7 +113,6 @@ import {
   DefenseResolver,
   damageDefenses,
   hitPoints,
-  objectDefenses,
 } from "book-of-exalted-types/defenses";
 
 const resolver = new DefenseResolver<{ readonly actorId: string }>();

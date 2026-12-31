@@ -150,8 +150,8 @@ export class DamageDefenses {
 const EMPTY_DAMAGE_DEFENSES = new DamageDefenses();
 const OBJECT_DEFAULT_DEFENSES = EMPTY_DAMAGE_DEFENSES.withImmunity([DamageType.POISON, DamageType.PSYCHIC]);
 
-export function damageDefenses(): DamageDefenses {
-  return EMPTY_DAMAGE_DEFENSES;
+export function damageDefenses(init?: DamageDefensesInit): DamageDefenses {
+  return init === undefined ? EMPTY_DAMAGE_DEFENSES : new DamageDefenses(init);
 }
 
 export function objectDefenses(): DamageDefenses {

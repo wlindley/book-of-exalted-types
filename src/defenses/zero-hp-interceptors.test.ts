@@ -5,8 +5,10 @@ import {
   BeforeZeroHpEvent,
   DefenseResolver,
   HitPointDamageEffect,
-  ZeroHpDecision,
+  KnockOutZeroHpDecision,
+  LeaveAtZeroHpDecision,
   hitPoints,
+  type ZeroHpDecision,
 } from "./index.js";
 
 describe("DefenseResolver beforeZeroHp interceptor", () => {
@@ -18,7 +20,7 @@ describe("DefenseResolver beforeZeroHp interceptor", () => {
           beforeZeroHp: async (event) => {
             expect(event).toBeInstanceOf(BeforeZeroHpEvent);
             const decision = event.leaveAt(1, "Relentless Endurance");
-            expect(decision).toBeInstanceOf(ZeroHpDecision);
+            expect(decision).toBeInstanceOf(LeaveAtZeroHpDecision);
             expect(decision.source).toBe("Relentless Endurance");
             return decision;
           },
@@ -117,5 +119,22 @@ describe("DefenseResolver beforeZeroHp interceptor", () => {
         interceptors: [{ beforeZeroHp: (e) => e.leaveAt(11) }],
       }),
     ).rejects.toThrow(RangeError);
+  });
+
+  it("omits hitPoints on a knockOut decision", async () => {
+    let observedDecision: ZeroHpDecision | undefined;
+    await new DefenseResolver().resolveDamage({ hitPoints: hitPoints(10) }, flatDamage(15, DamageType.SLASHING), {
+      interceptors: [{
+        beforeZeroHp: (e) => {
+          const decision = e.knockOut("Merciful Strike");
+          observedDecision = decision;
+          return decision;
+        },
+      }],
+    });
+    expect(observedDecision).toBeInstanceOf(KnockOutZeroHpDecision);
+    expect(observedDecision?.kind).toBe("knock-out");
+    expect(observedDecision?.source).toBe("Merciful Strike");
+    expect("hitPoints" in (observedDecision as object)).toBe(false);
   });
 });

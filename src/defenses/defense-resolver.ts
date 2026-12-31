@@ -10,16 +10,23 @@ import {
   BeforeDefensesEvent,
   BeforeHealEvent,
   BeforeTemporaryHpEvent,
-  ZeroHpDecision,
   createBeforeDamageEvent,
   createBeforeDefensesEvent,
   createBeforeHealEvent,
   createBeforeTemporaryHpEvent,
   createBeforeZeroHpEvent,
+  createDamageResolution,
   createDamageResolvedEvent,
+  createHealResolution,
   createHealResolvedEvent,
+  createTemporaryHpResolution,
   createTemporaryHpResolvedEvent,
+  isZeroHpDecision,
+  type DamageResolution,
   type DefenseInterceptor,
+  type HealResolution,
+  type TemporaryHpResolution,
+  type ZeroHpDecision,
 } from "./events.js";
 import { HitPointDamageEffect, HitPoints, ZeroHpRule } from "./hit-points.js";
 
@@ -35,24 +42,6 @@ export type ResolveDamageOptions<TContext = undefined> = ContextField<TContext> 
   readonly interceptors?: readonly DefenseInterceptor<TContext>[];
 };
 
-let createDamageResolution!: <TContext>(
-  defended: DefendedDamage, previous: HitPoints, next: HitPoints, damage: number,
-  temporaryAbsorbed: number, hitPointsLost: number, overflow: number, effect: HitPointDamageEffect, context: TContext,
-) => DamageResolution<TContext>;
-
-export class DamageResolution<TContext = undefined> {
-  private constructor(
-    readonly defended: DefendedDamage, readonly previous: HitPoints, readonly next: HitPoints, readonly damage: number,
-    readonly temporaryAbsorbed: number, readonly hitPointsLost: number, readonly overflow: number,
-    readonly effect: HitPointDamageEffect, readonly context: TContext,
-  ) { Object.freeze(this); }
-
-  static {
-    createDamageResolution = (defended, previous, next, damage, temporaryAbsorbed, hitPointsLost, overflow, effect, context) =>
-      new DamageResolution(defended, previous, next, damage, temporaryAbsorbed, hitPointsLost, overflow, effect, context);
-  }
-}
-
 async function runBeforeZeroHp<TContext>(
   previous: HitPoints, amount: number, overflow: number, zeroHpRule: ZeroHpRule, context: TContext,
   interceptors: readonly DefenseInterceptor<TContext>[],
@@ -60,7 +49,7 @@ async function runBeforeZeroHp<TContext>(
   const event = createBeforeZeroHpEvent(previous, amount, overflow, overflow >= previous.max, zeroHpRule, context);
   for (const interceptor of interceptors) {
     const decision = await interceptor.beforeZeroHp?.(event);
-    if (decision instanceof ZeroHpDecision) return decision;
+    if (isZeroHpDecision(decision)) return decision;
   }
   return undefined;
 }
@@ -130,38 +119,6 @@ export type ResolveHealOptions<TContext = undefined> = ContextField<TContext> & 
 export type ResolveTemporaryHpOptions<TContext = undefined> = ResolveHealOptions<TContext> & {
   readonly replace?: boolean;
 };
-
-let createHealResolution!: <TContext>(
-  previous: HitPoints, next: HitPoints, amount: number, healed: number, revived: boolean, context: TContext,
-) => HealResolution<TContext>;
-
-export class HealResolution<TContext = undefined> {
-  private constructor(
-    readonly previous: HitPoints, readonly next: HitPoints, readonly amount: number,
-    readonly healed: number, readonly revived: boolean, readonly context: TContext,
-  ) { Object.freeze(this); }
-
-  static {
-    createHealResolution = (previous, next, amount, healed, revived, context) =>
-      new HealResolution(previous, next, amount, healed, revived, context);
-  }
-}
-
-let createTemporaryHpResolution!: <TContext>(
-  previous: HitPoints, next: HitPoints, amount: number, replaced: boolean, context: TContext,
-) => TemporaryHpResolution<TContext>;
-
-export class TemporaryHpResolution<TContext = undefined> {
-  private constructor(
-    readonly previous: HitPoints, readonly next: HitPoints, readonly amount: number,
-    readonly replaced: boolean, readonly context: TContext,
-  ) { Object.freeze(this); }
-
-  static {
-    createTemporaryHpResolution = (previous, next, amount, replaced, context) =>
-      new TemporaryHpResolution(previous, next, amount, replaced, context);
-  }
-}
 
 export class DefenseResolver<TContext = undefined> {
   readonly #registry = new InterceptorRegistry<DefenseInterceptor<TContext>>();
