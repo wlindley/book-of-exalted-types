@@ -8,8 +8,27 @@ export enum TemporaryHpChoice {
   KEEP = "keep",
 }
 
+export enum ShapeShiftProficiencyMode {
+  REPLACE = "replace",
+  MERGE_HIGHER = "merge-higher",
+}
+
+export enum ShapeShiftEquipmentMode {
+  REPLACE = "replace",
+  KEEP = "keep",
+}
+
+export interface WildShapeOptions {
+  readonly temporaryHp?: number;
+  readonly temporaryHpChoice?: TemporaryHpChoice;
+  readonly equipmentMode?: ShapeShiftEquipmentMode;
+}
+
 export interface ShapeShiftRuleInit {
   readonly retainCreatureType?: boolean;
+  readonly retainMentalAbilities?: boolean;
+  readonly proficiencyMode?: ShapeShiftProficiencyMode;
+  readonly equipmentMode?: ShapeShiftEquipmentMode;
   readonly temporaryHp?: ShapeShiftTemporaryHp;
   readonly temporaryHpChoice?: TemporaryHpChoice;
   readonly clearTemporaryOnRevert?: boolean;
@@ -26,6 +45,9 @@ function normalizeTemporaryHp(value: ShapeShiftTemporaryHp | undefined): ShapeSh
 
 export class ShapeShiftRule {
   readonly retainCreatureType: boolean;
+  readonly retainMentalAbilities: boolean;
+  readonly proficiencyMode: ShapeShiftProficiencyMode;
+  readonly equipmentMode: ShapeShiftEquipmentMode;
   readonly temporaryHp: ShapeShiftTemporaryHp;
   readonly temporaryHpChoice: TemporaryHpChoice;
   readonly clearTemporaryOnRevert: boolean;
@@ -34,6 +56,9 @@ export class ShapeShiftRule {
 
   constructor(init: ShapeShiftRuleInit = {}) {
     this.retainCreatureType = init.retainCreatureType ?? true;
+    this.retainMentalAbilities = init.retainMentalAbilities ?? false;
+    this.proficiencyMode = init.proficiencyMode ?? ShapeShiftProficiencyMode.REPLACE;
+    this.equipmentMode = init.equipmentMode ?? ShapeShiftEquipmentMode.REPLACE;
     this.temporaryHp = normalizeTemporaryHp(init.temporaryHp);
     this.temporaryHpChoice = init.temporaryHpChoice ?? TemporaryHpChoice.HIGHER;
     this.clearTemporaryOnRevert = init.clearTemporaryOnRevert ?? false;
@@ -57,4 +82,18 @@ export class ShapeShiftRule {
     endsAtZeroTemporaryHp: false,
     source: "True Polymorph",
   });
+
+  static wildShape(options: WildShapeOptions = {}): ShapeShiftRule {
+    return new ShapeShiftRule({
+      retainCreatureType: true,
+      retainMentalAbilities: true,
+      proficiencyMode: ShapeShiftProficiencyMode.MERGE_HIGHER,
+      equipmentMode: options.equipmentMode ?? ShapeShiftEquipmentMode.REPLACE,
+      temporaryHp: options.temporaryHp ?? 0,
+      temporaryHpChoice: options.temporaryHpChoice ?? TemporaryHpChoice.HIGHER,
+      clearTemporaryOnRevert: false,
+      endsAtZeroTemporaryHp: false,
+      source: "Wild Shape",
+    });
+  }
 }

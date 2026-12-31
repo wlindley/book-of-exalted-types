@@ -39,9 +39,12 @@ export {
   type ObjectSize,
 } from "./object-tables.js";
 export {
+  ShapeShiftEquipmentMode,
+  ShapeShiftProficiencyMode,
   ShapeShiftRule,
   TemporaryHpChoice,
   type ShapeShiftRuleInit,
   type ShapeShiftTemporaryHp,
+  type WildShapeOptions,
 } from "./shape-shift-rule.js";
 export type { ActiveShapeShift, CreatureFormSnapshot } from "./shape-shift.js";
