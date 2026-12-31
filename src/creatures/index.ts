@@ -28,3 +28,13 @@ export { Loadout, loadout, type LoadoutInit } from "./loadout.js";
 export type { CreatureStatBlockInit } from "./stat-block.js";
 export { Creature, creature, type CreatureInit } from "./creature.js";
 export { GameObject, gameObject, type GameObjectInit } from "./game-object.js";
+export {
+  ALL_OBJECT_MATERIALS,
+  ALL_OBJECT_RESILIENCES,
+  ObjectMaterial,
+  ObjectResilience,
+  objectArmorClass,
+  objectHitPointDice,
+  objectHitPoints,
+  type ObjectSize,
+} from "./object-tables.js";
