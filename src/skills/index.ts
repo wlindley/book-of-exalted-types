@@ -6,7 +6,7 @@ export {
   skill,
   type CustomSkill,
   type StandardSkill,
-} from "./skill.js";
+} from "./skill-type.js";
 export {
   HalfProficiencyScope,
   ProficiencyTier,
