@@ -1,4 +1,5 @@
 import { normalizeName } from "../internal/normalize.js";
+import type { AbilityCheck } from "../skills/index.js";
 import { Armor, type ArmorCategory } from "./armor.js";
 import { tool, type Tool } from "./tool.js";
 import { Weapon, type WeaponCategory } from "./weapon.js";
@@ -127,4 +128,13 @@ export function equipmentProficiencies(
   init?: EquipmentProficienciesInit,
 ): EquipmentProficiencies {
   return init === undefined ? EMPTY_PROFICIENCIES : new EquipmentProficiencies(init);
+}
+
+export function applyToolProficiency<TCheck extends AbilityCheck>(
+  check: TCheck,
+  targetTool: Tool,
+  proficiencies: EquipmentProficiencies,
+): TCheck {
+  if (!proficiencies.hasToolProficiency(targetTool)) return check;
+  return check.withToolProficiency(tool(targetTool)) as TCheck;
 }

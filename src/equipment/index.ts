@@ -47,6 +47,7 @@ export {
 } from "./tool.js";
 export {
   EquipmentProficiencies,
+  applyToolProficiency,
   equipmentProficiencies,
   type EquipmentProficienciesInit,
   type WeaponTarget,

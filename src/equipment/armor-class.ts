@@ -1,6 +1,7 @@
 import { Ability, type AbilityScores } from "../abilities/index.js";
 import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { Armor, ArmorCategory } from "./armor.js";
+import type { EquipmentProficiencies } from "./proficiencies.js";
 import type { Shield } from "./shield.js";
 
 export interface ArmorClassFormula {
@@ -21,6 +22,7 @@ export interface ArmorClassOptions {
   readonly abilities: AbilityScores;
   readonly armor?: Armor;
   readonly shield?: Shield;
+  readonly proficiencies?: EquipmentProficiencies;
   readonly hasShieldTraining?: boolean;
   readonly formulas?: readonly ArmorClassFormula[];
   readonly bonuses?: readonly ArmorClassBonus[];
@@ -86,8 +88,8 @@ function sumBonuses(bonuses: readonly ArmorClassBonus[] | undefined): number {
 
 export function calculateArmorClass(options: ArmorClassOptions): ArmorClassResult {
   const dexMod = options.abilities.modifier(Ability.DEX);
-  const trainedShieldBonus =
-    options.shield !== undefined && options.hasShieldTraining !== false ? options.shield.acBonus : 0;
+  const shieldTrained = options.hasShieldTraining ?? options.proficiencies?.shields ?? true;
+  const trainedShieldBonus = options.shield !== undefined && shieldTrained ? options.shield.acBonus : 0;
   let best: AcCandidate = {
     base: options.armor !== undefined ? armorBaseAc(options.armor, dexMod) : UNARMORED_BASE_AC + dexMod,
     shieldBonus: trainedShieldBonus,
