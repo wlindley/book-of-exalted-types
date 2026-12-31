@@ -31,6 +31,7 @@ export interface ShapeShiftRuleInit {
   readonly equipmentMode?: ShapeShiftEquipmentMode;
   readonly temporaryHp?: ShapeShiftTemporaryHp;
   readonly temporaryHpChoice?: TemporaryHpChoice;
+  readonly grantTemporaryHpOnReshift?: boolean;
   readonly clearTemporaryOnRevert?: boolean;
   readonly endsAtZeroTemporaryHp?: boolean;
   readonly source?: string;
@@ -50,6 +51,7 @@ export class ShapeShiftRule {
   readonly equipmentMode: ShapeShiftEquipmentMode;
   readonly temporaryHp: ShapeShiftTemporaryHp;
   readonly temporaryHpChoice: TemporaryHpChoice;
+  readonly grantTemporaryHpOnReshift: boolean;
   readonly clearTemporaryOnRevert: boolean;
   readonly endsAtZeroTemporaryHp: boolean;
   readonly source?: string;
@@ -61,6 +63,7 @@ export class ShapeShiftRule {
     this.equipmentMode = init.equipmentMode ?? ShapeShiftEquipmentMode.REPLACE;
     this.temporaryHp = normalizeTemporaryHp(init.temporaryHp);
     this.temporaryHpChoice = init.temporaryHpChoice ?? TemporaryHpChoice.HIGHER;
+    this.grantTemporaryHpOnReshift = init.grantTemporaryHpOnReshift ?? true;
     this.clearTemporaryOnRevert = init.clearTemporaryOnRevert ?? false;
     this.endsAtZeroTemporaryHp = init.endsAtZeroTemporaryHp ?? false;
     if (init.source !== undefined) this.source = init.source;
@@ -81,6 +84,17 @@ export class ShapeShiftRule {
     clearTemporaryOnRevert: true,
     endsAtZeroTemporaryHp: false,
     source: "True Polymorph",
+  });
+
+  static readonly SHAPECHANGE = new ShapeShiftRule({
+    retainCreatureType: true,
+    retainMentalAbilities: true,
+    proficiencyMode: ShapeShiftProficiencyMode.MERGE_HIGHER,
+    temporaryHp: "form-max",
+    grantTemporaryHpOnReshift: false,
+    clearTemporaryOnRevert: true,
+    endsAtZeroTemporaryHp: false,
+    source: "Shapechange",
   });
 
   static wildShape(options: WildShapeOptions = {}): ShapeShiftRule {

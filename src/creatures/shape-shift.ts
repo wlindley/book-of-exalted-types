@@ -73,6 +73,12 @@ function snapshotForm(target: Creature): CreatureFormSnapshot {
 function applyTemporaryHp(
   target: Creature, form: Creature, rule: ShapeShiftRule,
 ): { readonly hitPoints: HitPoints; readonly clearTemporaryOnRevert: boolean } {
+  if (target.activeForm !== undefined && !rule.grantTemporaryHpOnReshift) {
+    return {
+      hitPoints: target.hitPoints,
+      clearTemporaryOnRevert: target.activeForm.clearTemporaryOnRevert,
+    };
+  }
   const current = target.hitPoints;
   const granted = rule.temporaryHp === "form-max" ? form.hitPoints.max : rule.temporaryHp;
   const take =
