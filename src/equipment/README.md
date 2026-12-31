@@ -10,8 +10,11 @@ import {
   Armor,
   ArmorCategory,
   Shield,
+  calculateArmorClass,
   type ArmorInit,
   type ShieldInit,
+  type ArmorClassOptions,
+  type ArmorClassResult,
 } from "book-of-exalted-types/equipment";
 ```
 
@@ -29,3 +32,6 @@ import {
 ### `Shield`
 - `new Shield(init: ShieldInit)`: Constructs a frozen `Shield` value object (`id`, `name`, `acBonus`, `weightLb`, optional `costCp`).
 - Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP).
+
+### `calculateArmorClass(options: ArmorClassOptions): ArmorClassResult`
+Computes Armor Class from `abilities`, optional `armor`, optional `shield`, and optional `hasShieldTraining` (defaults to `true`). Returns a frozen `{ base, shieldBonus, total, source }` result.
