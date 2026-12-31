@@ -3,8 +3,57 @@ import type { MaybePromise, PrioritizedInterceptor } from "../internal/intercept
 import { assertIntegerInRange, assertNonNegativeFinite, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { DamageDefenses } from "./damage-defenses.js";
 import type { DefendedDamage } from "./defended-damage.js";
-import type { HitPoints, ZeroHpRule } from "./hit-points.js";
-import type { DamageResolution, HealResolution, TemporaryHpResolution } from "./defense-resolver.js";
+import type { HitPointDamageEffect, HitPoints, ZeroHpRule } from "./hit-points.js";
+
+export let createDamageResolution!: <TContext>(
+  defended: DefendedDamage, previous: HitPoints, next: HitPoints, damage: number,
+  temporaryAbsorbed: number, hitPointsLost: number, overflow: number, effect: HitPointDamageEffect, context: TContext,
+) => DamageResolution<TContext>;
+
+export class DamageResolution<TContext = undefined> {
+  private constructor(
+    readonly defended: DefendedDamage, readonly previous: HitPoints, readonly next: HitPoints, readonly damage: number,
+    readonly temporaryAbsorbed: number, readonly hitPointsLost: number, readonly overflow: number,
+    readonly effect: HitPointDamageEffect, readonly context: TContext,
+  ) { Object.freeze(this); }
+
+  static {
+    createDamageResolution = (defended, previous, next, damage, temporaryAbsorbed, hitPointsLost, overflow, effect, context) =>
+      new DamageResolution(defended, previous, next, damage, temporaryAbsorbed, hitPointsLost, overflow, effect, context);
+  }
+}
+
+export let createHealResolution!: <TContext>(
+  previous: HitPoints, next: HitPoints, amount: number, healed: number, revived: boolean, context: TContext,
+) => HealResolution<TContext>;
+
+export class HealResolution<TContext = undefined> {
+  private constructor(
+    readonly previous: HitPoints, readonly next: HitPoints, readonly amount: number,
+    readonly healed: number, readonly revived: boolean, readonly context: TContext,
+  ) { Object.freeze(this); }
+
+  static {
+    createHealResolution = (previous, next, amount, healed, revived, context) =>
+      new HealResolution(previous, next, amount, healed, revived, context);
+  }
+}
+
+export let createTemporaryHpResolution!: <TContext>(
+  previous: HitPoints, next: HitPoints, amount: number, replaced: boolean, context: TContext,
+) => TemporaryHpResolution<TContext>;
+
+export class TemporaryHpResolution<TContext = undefined> {
+  private constructor(
+    readonly previous: HitPoints, readonly next: HitPoints, readonly amount: number,
+    readonly replaced: boolean, readonly context: TContext,
+  ) { Object.freeze(this); }
+
+  static {
+    createTemporaryHpResolution = (previous, next, amount, replaced, context) =>
+      new TemporaryHpResolution(previous, next, amount, replaced, context);
+  }
+}
 
 export let createBeforeDefensesEvent!: <TContext>(
   hitPoints: HitPoints, defenses: DamageDefenses, damage: DamageResult, multiplier: number, context: TContext,
@@ -66,23 +115,49 @@ export class BeforeDamageEvent<TContext = undefined> {
   }
 }
 
-let createZeroHpDecision!: (kind: "leave-at" | "knock-out", hitPoints: number, source?: string) => ZeroHpDecision;
-
-export class ZeroHpDecision {
-  readonly kind: "leave-at" | "knock-out";
-  readonly hitPoints: number;
+abstract class ZeroHpDecisionBase {
+  abstract readonly kind: "leave-at" | "knock-out";
   readonly source?: string;
 
-  private constructor(kind: "leave-at" | "knock-out", hitPoints: number, source?: string) {
-    this.kind = kind;
-    this.hitPoints = hitPoints;
+  protected constructor(source?: string) {
     if (source !== undefined) this.source = source;
+  }
+}
+
+let createLeaveAtDecision!: (hitPoints: number, source?: string) => LeaveAtZeroHpDecision;
+
+export class LeaveAtZeroHpDecision extends ZeroHpDecisionBase {
+  readonly kind = "leave-at" as const;
+
+  private constructor(readonly hitPoints: number, source?: string) {
+    super(source);
     Object.freeze(this);
   }
 
   static {
-    createZeroHpDecision = (kind, hitPoints, source) => new ZeroHpDecision(kind, hitPoints, source);
+    createLeaveAtDecision = (hitPoints, source) => new LeaveAtZeroHpDecision(hitPoints, source);
   }
+}
+
+let createKnockOutDecision!: (source?: string) => KnockOutZeroHpDecision;
+
+export class KnockOutZeroHpDecision extends ZeroHpDecisionBase {
+  readonly kind = "knock-out" as const;
+
+  private constructor(source?: string) {
+    super(source);
+    Object.freeze(this);
+  }
+
+  static {
+    createKnockOutDecision = (source) => new KnockOutZeroHpDecision(source);
+  }
+}
+
+export type ZeroHpDecision = LeaveAtZeroHpDecision | KnockOutZeroHpDecision;
+
+export function isZeroHpDecision(value: unknown): value is ZeroHpDecision {
+  return value instanceof ZeroHpDecisionBase;
 }
 
 export let createBeforeZeroHpEvent!: <TContext>(
@@ -100,13 +175,13 @@ export class BeforeZeroHpEvent<TContext = undefined> {
       new BeforeZeroHpEvent(hitPoints, damage, overflow, massiveDamage, zeroHpRule, context);
   }
 
-  leaveAt(hitPoints: number, source?: string): ZeroHpDecision {
+  leaveAt(hitPoints: number, source?: string): LeaveAtZeroHpDecision {
     assertIntegerInRange(hitPoints, 1, this.hitPoints.max, "hitPoints");
-    return createZeroHpDecision("leave-at", hitPoints, source);
+    return createLeaveAtDecision(hitPoints, source);
   }
 
-  knockOut(source?: string): ZeroHpDecision {
-    return createZeroHpDecision("knock-out", 1, source);
+  knockOut(source?: string): KnockOutZeroHpDecision {
+    return createKnockOutDecision(source);
   }
 }
 
@@ -183,8 +258,16 @@ export class BeforeTemporaryHpEvent<TContext = undefined> {
       new BeforeTemporaryHpEvent(hitPoints, amount, decision, context, source);
   }
 
-  #with(amount: number, decision: TemporaryHpDecision, source: string | undefined): BeforeTemporaryHpEvent<TContext> {
-    return new BeforeTemporaryHpEvent(this.hitPoints, amount, decision, this.context, source ?? this.source);
+  #with(patch: {
+    amount?: number; decision: TemporaryHpDecision; source?: string | undefined;
+  }): BeforeTemporaryHpEvent<TContext> {
+    return new BeforeTemporaryHpEvent(
+      this.hitPoints,
+      patch.amount ?? this.amount,
+      patch.decision,
+      this.context,
+      patch.source ?? this.source,
+    );
   }
 
   withAmount(amount: number, source?: string): BeforeTemporaryHpEvent<TContext> {
@@ -192,15 +275,15 @@ export class BeforeTemporaryHpEvent<TContext = undefined> {
     const normalized = amount + 0;
     const decision: TemporaryHpDecision =
       normalized === 0 ? "keep" : normalized > this.hitPoints.temporary ? "replace" : "keep";
-    return this.#with(normalized, decision, source);
+    return this.#with({ amount: normalized, decision, source });
   }
 
   replace(source?: string): BeforeTemporaryHpEvent<TContext> {
-    return this.#with(this.amount, "replace", source);
+    return this.#with({ decision: "replace", source });
   }
 
   keep(source?: string): BeforeTemporaryHpEvent<TContext> {
-    return this.#with(this.amount, "keep", source);
+    return this.#with({ decision: "keep", source });
   }
 }
 

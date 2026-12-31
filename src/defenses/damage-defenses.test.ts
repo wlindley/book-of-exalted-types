@@ -195,4 +195,11 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     });
     expect(new DamageDefenses(parsed)).toEqual(defenses);
   });
+
+  it("constructs a populated DamageDefenses instance when damageDefenses() receives init", () => {
+    const defenses = damageDefenses({
+      resistances: [{ scope: DamageType.FIRE }],
+    });
+    expect(defenses.resistances).toEqual([{ scope: DamageType.FIRE }]);
+  });
 });
