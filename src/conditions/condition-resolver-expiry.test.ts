@@ -186,6 +186,18 @@ describe("ConditionResolver expiry commands", () => {
     expect(() => endConcentration("wizard-1", "  ")).toThrow(RangeError);
   });
 
+  it("trims actorId in advanceTurn command", () => {
+    expect(advanceTurn("  pc-1  ", "end").actorId).toBe("pc-1");
+  });
+
+  it("trims casterId in endConcentration command", () => {
+    expect(endConcentration("  wizard-1  ").casterId).toBe("wizard-1");
+  });
+
+  it("trims effectId in endConcentration command", () => {
+    expect(endConcentration("wizard-1", "  fear  ").effectId).toBe("fear");
+  });
+
   it("serializes all expiry transitions cleanly through JSON", async () => {
     const resolver = new ConditionResolver();
     const t1 = await resolver.resolve({ conditions: conditions() }, advanceTime({ rounds: 1 }));
