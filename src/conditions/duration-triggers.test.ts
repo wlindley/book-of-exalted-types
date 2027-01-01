@@ -211,4 +211,46 @@ describe("TurnDuration, RestDuration, and ConcentrationDuration", () => {
     });
     expect(restored.entries[0]!.duration).toEqual(new TurnDuration("m", "end", 1));
   });
+
+  it("trims actorId on TurnDuration constructor", () => {
+    expect(new TurnDuration("  monk-1  ", "end").actorId).toBe("monk-1");
+  });
+
+  it("trims actorId when matching TurnDuration.advanceTurn", () => {
+    expect(new TurnDuration("monk-1", "end").advanceTurn("  monk-1  ", "end")).toBeUndefined();
+  });
+
+  it("trims actorId when matching Conditions.advanceTurn", () => {
+    const state = conditions().withCondition(Condition.STUNNED, { duration: new TurnDuration("monk-1", "end") });
+    expect(state.advanceTurn("  monk-1  ", "end").has(Condition.STUNNED)).toBe(false);
+  });
+
+  it("trims casterId on ConcentrationDuration constructor", () => {
+    expect(new ConcentrationDuration("  wizard-1  ").casterId).toBe("wizard-1");
+  });
+
+  it("trims effectId on ConcentrationDuration constructor", () => {
+    expect(new ConcentrationDuration("wizard-1", { effectId: "  fear  " }).effectId).toBe("fear");
+  });
+
+  it("trims casterId when matching ConcentrationDuration.endConcentration", () => {
+    expect(new ConcentrationDuration("wizard-1").endConcentration("  wizard-1  ")).toBeUndefined();
+  });
+
+  it("trims effectId when matching ConcentrationDuration.endConcentration", () => {
+    const duration = new ConcentrationDuration("wizard-1", { effectId: "fear" });
+    expect(duration.endConcentration("wizard-1", "  fear  ")).toBeUndefined();
+  });
+
+  it("trims casterId when matching Conditions.endConcentration", () => {
+    const state = conditions().withCondition(Condition.FRIGHTENED, { duration: new ConcentrationDuration("wizard-1") });
+    expect(state.endConcentration("  wizard-1  ").has(Condition.FRIGHTENED)).toBe(false);
+  });
+
+  it("trims effectId when matching Conditions.endConcentration", () => {
+    const state = conditions().withCondition(Condition.FRIGHTENED, {
+      duration: new ConcentrationDuration("wizard-1", { effectId: "fear" }),
+    });
+    expect(state.endConcentration("wizard-1", "  fear  ").has(Condition.FRIGHTENED)).toBe(false);
+  });
 });

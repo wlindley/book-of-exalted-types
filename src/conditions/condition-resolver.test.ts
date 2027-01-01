@@ -99,6 +99,14 @@ describe("ConditionResolver core", () => {
     ).rejects.toThrow(RangeError);
   });
 
+  it("rejects above-maximum level in withExhaustion even when prevented", async () => {
+    const resolver = new ConditionResolver();
+    resolver.register("increase-exhaustion", { beforeChange: (event) => event.prevent().withExhaustion(7) });
+    await expect(
+      resolver.resolve({ conditions: conditions() }, increaseExhaustionBy(1)),
+    ).rejects.toThrow(RangeError);
+  });
+
   it("allows beforeChange to override proposed exhaustion with withExhaustion", async () => {
     const resolver = new ConditionResolver();
     resolver.register("increase-exhaustion", { beforeChange: (event) => event.withExhaustion(event.previous.exhaustion) });
