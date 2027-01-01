@@ -7,10 +7,7 @@ import { flatDamage } from "../testing/damage-helpers.js";
 import { GameObject, Sense, Size, gameObject, senses, type Damageable, type GameObjectInit } from "./index.js";
 
 function makeDoor(overrides: Partial<GameObjectInit> = {}): GameObject {
-  return gameObject({
-    id: "door-1", name: "Oak Door", size: Size.LARGE, armorClass: 15, hitPoints: 27,
-    ...overrides,
-  });
+  return gameObject({ id: "door-1", name: "Oak Door", size: Size.LARGE, armorClass: 15, hitPoints: 27, ...overrides });
 }
 
 describe("GameObject", () => {
@@ -35,9 +32,7 @@ describe("GameObject", () => {
   });
 
   it("satisfies Damageable with DefenseResolver including damage threshold", async () => {
-    const wall: Damageable = makeDoor({
-      hitPoints: 27, damageDefenses: objectDefenses().withDamageThreshold(15, "Stone Masonry"),
-    });
+    const wall: Damageable = makeDoor({ hitPoints: 27, damageDefenses: objectDefenses().withDamageThreshold(15, "Stone Masonry") });
     const resolver = new DefenseResolver();
     expect((await resolver.resolveDamage(wall, flatDamage(20, DamageType.POISON))).defended.total).toBe(0);
     expect((await resolver.resolveDamage(wall, flatDamage(14, DamageType.BLUDGEONING))).defended.thresholdBlocked).toBe(true);
@@ -73,38 +68,31 @@ describe("GameObject", () => {
   });
 
   it("updates name while preserving other fields", () => {
-    const base = makeDoor({ name: "Oak Door", size: Size.LARGE });
-    const renamed = base.withName("Iron Door");
+    const renamed = makeDoor({ name: "Oak Door", size: Size.LARGE }).withName("Iron Door");
     expect(renamed.name).toBe("Iron Door");
     expect(renamed.size).toBe(Size.LARGE);
   });
-
   it("updates size", () => {
     expect(makeDoor({ size: Size.LARGE }).withSize(Size.HUGE).size).toBe(Size.HUGE);
   });
-
   it("updates armorClass and normalizes -0 to +0", () => {
     expect(makeDoor({ armorClass: 15 }).withArmorClass(19).armorClass).toBe(19);
     expect(Object.is(makeDoor({ armorClass: 15 }).withArmorClass(-0).armorClass, 0)).toBe(true);
   });
-
   it("updates hitPoints", () => {
     const next = hitPoints(40, { zeroHpRule: ZeroHpRule.INSTANT_DEATH });
     expect(makeDoor().withHitPoints(next).hitPoints).toBe(next);
   });
-
   it("updates damageDefenses", () => {
     const next = objectDefenses().withDamageThreshold(10);
     expect(makeDoor().withDamageDefenses(next).damageDefenses).toBe(next);
   });
-
   it("sets and clears optional abilities", () => {
     const mental = new PartialAbilityScores({ [Ability.CHA]: 16 });
     const sentient = makeDoor().withAbilities(mental);
     expect(sentient.abilities).toBe(mental);
     expect(sentient.withoutAbilities().abilities).toBeUndefined();
   });
-
   it("sets and clears optional senses", () => {
     const dark = senses().with(Sense.DARKVISION, 60);
     const sentient = makeDoor().withSenses(dark);
@@ -112,21 +100,39 @@ describe("GameObject", () => {
     expect(sentient.withoutSenses().senses).toBeUndefined();
   });
 
-  const sentientAbilities = new PartialAbilityScores({ [Ability.CHA]: 16 });
-  const sentientSenses = senses().with(Sense.DARKVISION, 60);
-  const sentientDoor = makeDoor({ abilities: sentientAbilities, senses: sentientSenses });
-  it.each<[string, GameObject, (o: GameObject) => GameObject]>([
-    ["withName with same trimmed name", sentientDoor, (o) => o.withName("  Oak Door  ")],
-    ["withSize with same size", sentientDoor, (o) => o.withSize(Size.LARGE)],
-    ["withArmorClass with same AC", sentientDoor, (o) => o.withArmorClass(15)],
-    ["withHitPoints with same reference", sentientDoor, (o) => o.withHitPoints(sentientDoor.hitPoints)],
-    ["withDamageDefenses with same reference", sentientDoor, (o) => o.withDamageDefenses(sentientDoor.damageDefenses)],
-    ["withAbilities with same reference", sentientDoor, (o) => o.withAbilities(sentientAbilities)],
-    ["withoutAbilities when absent", makeDoor(), (o) => o.withoutAbilities()],
-    ["withSenses with same reference", sentientDoor, (o) => o.withSenses(sentientSenses)],
-    ["withoutSenses when absent", makeDoor(), (o) => o.withoutSenses()],
-  ])("returns the same instance on no-op %s", (_label, initial, update) => {
-    expect(update(initial)).toBe(initial);
+  it("returns the same instance when withName receives the current trimmed name", () => {
+    const door = makeDoor({ name: "Oak Door" });
+    expect(door.withName("  Oak Door  ")).toBe(door);
+  });
+  it("returns the same instance when withSize receives the current size", () => {
+    const door = makeDoor({ size: Size.LARGE });
+    expect(door.withSize(Size.LARGE)).toBe(door);
+  });
+  it("returns the same instance when withArmorClass receives the current armorClass", () => {
+    const door = makeDoor({ armorClass: 15 });
+    expect(door.withArmorClass(15)).toBe(door);
+  });
+  it("returns the same instance when withHitPoints receives the current HitPoints", () => {
+    const door = makeDoor();
+    expect(door.withHitPoints(door.hitPoints)).toBe(door);
+  });
+  it("returns the same instance when withDamageDefenses receives the current DamageDefenses", () => {
+    const door = makeDoor();
+    expect(door.withDamageDefenses(door.damageDefenses)).toBe(door);
+  });
+  it("returns the same instance on no-op withAbilities or withoutAbilities", () => {
+    const abilities = new PartialAbilityScores({ [Ability.CHA]: 16 });
+    const sentient = makeDoor({ abilities });
+    expect(sentient.withAbilities(abilities)).toBe(sentient);
+    const plain = makeDoor();
+    expect(plain.withoutAbilities()).toBe(plain);
+  });
+  it("returns the same instance on no-op withSenses or withoutSenses", () => {
+    const dark = senses().with(Sense.DARKVISION, 60);
+    const sentient = makeDoor({ senses: dark });
+    expect(sentient.withSenses(dark)).toBe(sentient);
+    const plain = makeDoor();
+    expect(plain.withoutSenses()).toBe(plain);
   });
 
   it("serializes inanimate objects omitting absent optional fields via JSON.stringify", () => {
@@ -140,7 +146,11 @@ describe("GameObject", () => {
   });
 
   it("serializes sentient objects with abilities and senses via JSON.stringify", () => {
-    const json = JSON.parse(JSON.stringify(sentientDoor));
+    const sword = makeDoor({
+      abilities: new PartialAbilityScores({ [Ability.CHA]: 16 }),
+      senses: senses().with(Sense.DARKVISION, 60),
+    });
+    const json = JSON.parse(JSON.stringify(sword));
     expect(json.abilities.charisma).toBe(16);
     expect(json.senses.entries).toEqual([{ sense: Sense.DARKVISION, range: 60 }]);
   });
