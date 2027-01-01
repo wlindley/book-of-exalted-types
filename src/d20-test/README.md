@@ -99,8 +99,8 @@ Immutable, JSON-serializable D20 Test specification.
 - `D20RollSlot`: Represents a single rolled d20 die within `result.slots`, storing a frozen non-empty `steps` audit history (`D20RollStep`: `InitialD20Step` with `kind: "initial"`, `RerollD20Step` with `kind: "reroll"`, `ReplacedD20Step` with `kind: "replaced"`) along with `initialValue`, `value`, `wasRerolled`, and `wasReplaced`.
 - **Properties**: `slots`, `selectionPolicy`, `floor`, `selectedSlotIndex`, `selectedSlot`, `rawD20`, `effectiveD20`, `isFloorApplied`, `isNatural1`, `isNatural20`, `modifiers`, `modifierTotal`, `total`, `context`.
 - `result.plus(modifier, source?)` / `result.minus(modifier, source?)`: Returns a new result with a flat post-roll modifier.
-- `result.plus(count, die, options?)` / `result.minus(count, die, options?)`: Rolls and appends a post-roll dice modifier (`options?: RollActionOptions` — `{ rng?, source? }`).
-- `result.rerollDie(slotIndex, options?)` / `result.replaceDie(slotIndex, value, source?)` / `result.rerollAll(options?)`: Post-roll immutable d20 transforms preserving audit history.
+- `result.plus(count, die, sourceOrOptions?)` / `result.minus(count, die, sourceOrOptions?)`: Rolls and appends a post-roll dice modifier (`sourceOrOptions?: string | RollActionOptions` where `RollActionOptions` is `{ rng?, source? }`).
+- `result.rerollDie(slotIndex, sourceOrOptions?)` / `result.replaceDie(slotIndex, value, source?)` / `result.rerollAll(sourceOrOptions?)`: Post-roll immutable d20 transforms preserving audit history.
 
 ### Outcomes (`D20TestOutcome`)
 Concrete outcome classes narrowed via `instanceof` (`D20TestOutcome`, `TargetTestOutcome`, `OpposedTestOutcome`), `outcome.kind` (`"target" | "opposed"` on `ContestOutcome`), and boolean `outcome.rolled`. All outcomes expose `kind`, `rolled`, `naturalSucceeded`, `succeeded`, `override` (`OutcomeOverride | undefined`), and `withOverride(succeeded, source?)`.

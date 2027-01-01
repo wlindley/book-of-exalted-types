@@ -83,9 +83,12 @@ describe("DamageResult", () => {
     expect(result).toBeInstanceOf(DamageResult);
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.components)).toBe(true);
+    expect(result.components[0]).toBeDefined();
     expect(Object.isFrozen(result.components[0])).toBe(true);
+    expect(result.components[0]?.tags).toBeDefined();
     expect(Object.isFrozen(result.components[0]?.tags)).toBe(true);
     expect(Object.isFrozen(result.reductions)).toBe(true);
+    expect(result.reductions[0]).toBeDefined();
     expect(Object.isFrozen(result.reductions[0])).toBe(true);
   });
 

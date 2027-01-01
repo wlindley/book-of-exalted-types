@@ -226,7 +226,9 @@ export class D20Test<TContext = undefined> {
   }
 
   withForcedOutcome(succeeded: boolean, source?: string): D20Test<TContext> {
-    return this.#with({ forcedOutcome: createOutcomeOverride(succeeded, source) });
+    const forcedOutcome: OutcomeOverride =
+      source !== undefined ? { succeeded, source } : { succeeded };
+    return this.#with({ forcedOutcome });
   }
 
   withEvaluator(evaluator: TargetOutcomeEvaluator): D20Test<TContext> {

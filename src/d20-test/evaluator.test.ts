@@ -110,4 +110,10 @@ describe("D20Test evaluator", () => {
     expect(test.evaluator).toBe(evaluator);
     expect(JSON.parse(JSON.stringify(test)).evaluator).toEqual({ kind: "meet-or-beat" });
   });
+
+  it("rejects non-integer target in MeetOrBeatEvaluator.evaluate", () => {
+    expect(() => new MeetOrBeatEvaluator().evaluate({ rawD20: 15, total: 15 }, 12.5)).toThrow(
+      RangeError,
+    );
+  });
 });

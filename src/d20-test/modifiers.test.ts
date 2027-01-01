@@ -42,22 +42,22 @@ describe("d20-test modifiers end-to-end", () => {
   });
 
   it("treats pre-roll plus(0) as a no-op", () => {
-    const base = d20Test();
+    const base = d20Test().plus(2);
     expect(base.plus(0, "Ignored")).toBe(base);
   });
 
   it("treats pre-roll minus(0) as a no-op", () => {
-    const base = d20Test();
+    const base = d20Test().plus(2);
     expect(base.minus(0, "Ignored")).toBe(base);
   });
 
   it("treats pre-roll plus(0, die) as a no-op", () => {
-    const base = d20Test();
+    const base = d20Test().plus(2);
     expect(base.plus(0, D4, "Ignored")).toBe(base);
   });
 
   it("treats pre-roll minus(0, die) as a no-op", () => {
-    const base = d20Test();
+    const base = d20Test().plus(2);
     expect(base.minus(0, D4, "Ignored")).toBe(base);
   });
 
@@ -88,23 +88,35 @@ describe("d20-test modifiers end-to-end", () => {
     expect(updated.total).toBe(18);
   });
 
-  it("treats post-roll plus(0) as a no-op", async () => {
+  it("accepts a source string shorthand for post-roll plus dice", async () => {
     const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const updated = base.plus(1, D4, "Guidance");
+    expect(updated.modifiers[0]?.source).toBe("Guidance");
+  });
+
+  it("accepts a source string shorthand for post-roll minus dice", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const updated = base.minus(1, D4, "Bane");
+    expect(updated.modifiers[0]?.source).toBe("Bane");
+  });
+
+  it("treats post-roll plus(0) as a no-op", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test().plus(2));
     expect(base.plus(0)).toBe(base);
   });
 
   it("treats post-roll minus(0) as a no-op", async () => {
-    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test().plus(2));
     expect(base.minus(0)).toBe(base);
   });
 
   it("treats post-roll plus(0, die) as a no-op", async () => {
-    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test().plus(2));
     expect(base.plus(0, D8)).toBe(base);
   });
 
   it("treats post-roll minus(0, die) as a no-op", async () => {
-    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test().plus(2));
     expect(base.minus(0, D8)).toBe(base);
   });
 

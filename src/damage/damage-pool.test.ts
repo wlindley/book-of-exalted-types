@@ -17,9 +17,12 @@ describe("DamagePool and damage()", () => {
     expect(pool).toBeInstanceOf(DamagePool);
     expect(Object.isFrozen(pool)).toBe(true);
     expect(Object.isFrozen(pool.components)).toBe(true);
+    expect(pool.components[0]).toBeDefined();
     expect(Object.isFrozen(pool.components[0])).toBe(true);
+    expect(pool.components[0]?.tags).toBeDefined();
     expect(Object.isFrozen(pool.components[0]?.tags)).toBe(true);
     expect(Object.isFrozen(pool.reductions)).toBe(true);
+    expect(pool.reductions[0]).toBeDefined();
     expect(Object.isFrozen(pool.reductions[0])).toBe(true);
   });
 
