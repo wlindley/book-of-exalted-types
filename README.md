@@ -9,6 +9,7 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 - **Async Interceptor-Driven Resolvers**: Resolution pipelines (`D20TestResolver`, `DefenseResolver`, and higher-level `CombatResolver` / `TrapResolver`) use priority-ordered async interceptors so reactions, spells, conditions, and class features plug in cleanly without hardcoded `switch` chains. Stateless resolvers return frozen audit outcomes, while stateful resolvers return frozen `{ previous, next, ... }` transition records for logging and animation.
 - **Effects & Conditions as Composable Interceptors**: Conditions (e.g., `Prone`, `Poisoned`, `Paralyzed`, `Exhaustion`), Weapon Masteries (`Sap`, `Vex`), and temporary buffs express their rules via composable interceptor factories and serializable duration/expiry triggers.
 - **Optional Spatial Seam**: Rules that depend on distance, reach, cover, or visibility (e.g., Opportunity Attacks, 5-ft auto-crits on Paralyzed/Unconscious targets, ranged attacks in close combat) query a narrow, optional spatial interface so both grid-based engines and theater-of-the-mind callers are supported without hardcoding a map representation.
+- **Content Pack Config vs. Runtime Save Serialization**: Classes, subclasses, spells, monsters, and features are data-driven using a versioned, authoring-friendly **Content Pack Config** format decoupled from runtime save serialization. External rules sources (SRD 5.2.1, homebrew, 3rd-party compendiums) convert to this pack format so callers can load whichever packs they want into a layered registry (with namespaced IDs and override semantics), while bespoke rules (~5% of mechanics such as *Shield*, *Counterspell*, or *Portent*) bind stateless code handlers by ID so saved state stores only canonical IDs and serializable instance data.
 
 ## Modules
 
@@ -27,7 +28,8 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 ### Planned Roadmap (DAG Order)
 1. **`combat`** — Initiative/Surprise, turn/round order, action economy (Action, Bonus Action, Reaction, Movement), attacks, and `Encounter` + `CombatResolver`.
 2. **`exploration`** — Reusable `Trap` and `Hazard` specs, `TrapResolver`, and Short/Long Rest orchestration.
-3. **`spells` & `srd`** — Spell specs, spell slots, Concentration, casting rules, and typed SRD 5.2.1 catalog presets (spells, monsters, magic items).
+3. **`spells`** — Spell definitions, spell slots, Concentration, casting rules, and Areas of Effect.
+4. **`packs`** — Versioned Content Pack config schema, pack loader/compiler, layered `RulesRegistry` (namespaced IDs, overrides, stateless handler bindings), and loadable rules packs (e.g., SRD 5.2.1 classes, subclasses, spells, and monsters).
 
 ## Directional API Vision
 
