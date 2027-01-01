@@ -22,6 +22,7 @@ import type { ShapeShiftRule } from "./shape-shift-rule.js";
 import {
   buildRevertedInit,
   buildShapeShiftedInit,
+  normalizeActiveShapeShift,
   type ActiveShapeShift,
 } from "./shape-shift.js";
 import { Size } from "./size.js";
@@ -87,7 +88,9 @@ export class Creature
     this.speed = init.speed ?? DEFAULT_WALK_SPEED;
     this.senses = init.senses ?? senses();
     this.loadout = init.loadout ?? loadout();
-    if (init.activeForm !== undefined) this.activeForm = init.activeForm;
+    if (init.activeForm !== undefined) {
+      this.activeForm = normalizeActiveShapeShift(init.activeForm);
+    }
     Object.freeze(this);
   }
 
