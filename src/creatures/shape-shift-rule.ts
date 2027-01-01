@@ -1,4 +1,4 @@
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export type ShapeShiftTemporaryHp = "none" | "form-max" | number;
 
@@ -66,7 +66,14 @@ export class ShapeShiftRule {
     this.grantTemporaryHpOnReshift = init.grantTemporaryHpOnReshift ?? true;
     this.clearTemporaryOnRevert = init.clearTemporaryOnRevert ?? false;
     this.endsAtZeroTemporaryHp = init.endsAtZeroTemporaryHp ?? false;
-    if (init.source !== undefined) this.source = init.source;
+    if (!this.grantTemporaryHpOnReshift) {
+      if (init.source === undefined) {
+        throw new RangeError("grantTemporaryHpOnReshift: false requires a non-empty source");
+      }
+      this.source = assertNonEmptyString(init.source, "source");
+    } else if (init.source !== undefined) {
+      this.source = init.source;
+    }
     Object.freeze(this);
   }
 
@@ -103,7 +110,7 @@ export class ShapeShiftRule {
       retainMentalAbilities: true,
       proficiencyMode: ShapeShiftProficiencyMode.MERGE_HIGHER,
       equipmentMode: options.equipmentMode ?? ShapeShiftEquipmentMode.REPLACE,
-      temporaryHp: options.temporaryHp ?? 0,
+      temporaryHp: options.temporaryHp ?? "none",
       temporaryHpChoice: options.temporaryHpChoice ?? TemporaryHpChoice.HIGHER,
       clearTemporaryOnRevert: false,
       endsAtZeroTemporaryHp: false,

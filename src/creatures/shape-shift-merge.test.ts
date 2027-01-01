@@ -37,11 +37,20 @@ describe("Creature shape-shifting (merge mode)", () => {
     expect(rule.retainMentalAbilities).toBe(true);
     expect(rule.proficiencyMode).toBe(ShapeShiftProficiencyMode.MERGE_HIGHER);
     expect(rule.equipmentMode).toBe(ShapeShiftEquipmentMode.REPLACE);
-    expect(rule.temporaryHp).toBe(0);
+    expect(rule.temporaryHp).toBe("none");
     expect(rule.temporaryHpChoice).toBe(TemporaryHpChoice.HIGHER);
+    expect(rule.grantTemporaryHpOnReshift).toBe(true);
     expect(rule.clearTemporaryOnRevert).toBe(false);
     expect(rule.endsAtZeroTemporaryHp).toBe(false);
     expect(rule.source).toBe("Wild Shape");
+  });
+  it("preserves existing Temp HP under Wild Shape with REPLACE when temporaryHp is omitted", () => {
+    const druid = baseHero({ hitPoints: hitPoints(38, { temporary: 12 }) });
+    const shifted = druid.shapeShift(
+      beastForm(),
+      ShapeShiftRule.wildShape({ temporaryHpChoice: TemporaryHpChoice.REPLACE }),
+    );
+    expect(shifted.hitPoints.temporary).toBe(12);
   });
   it("retains mental abilities, creature type, and proficiency bonus while taking form physical abilities", () => {
     const druid = baseHero({

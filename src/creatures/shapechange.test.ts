@@ -6,7 +6,7 @@ import { savingThrows } from "../saving-throws/index.js";
 import { abilityScores } from "../testing/ability-scores.js";
 import {
   Creature, CreatureType, ShapeShiftEquipmentMode, ShapeShiftProficiencyMode,
-  ShapeShiftRule, Size, creature, type CreatureInit, type CreatureStatBlockInit,
+  ShapeShiftRule, Size, TemporaryHpChoice, creature, type CreatureInit, type CreatureStatBlockInit,
 } from "./index.js";
 
 function baseHero(overrides: Partial<CreatureInit> = {}): Creature {
@@ -32,6 +32,7 @@ describe("ShapeShiftRule.SHAPECHANGE", () => {
     expect(ShapeShiftRule.SHAPECHANGE.proficiencyMode).toBe(ShapeShiftProficiencyMode.MERGE_HIGHER);
     expect(ShapeShiftRule.SHAPECHANGE.equipmentMode).toBe(ShapeShiftEquipmentMode.REPLACE);
     expect(ShapeShiftRule.SHAPECHANGE.temporaryHp).toBe("form-max");
+    expect(ShapeShiftRule.SHAPECHANGE.temporaryHpChoice).toBe(TemporaryHpChoice.HIGHER);
     expect(ShapeShiftRule.SHAPECHANGE.grantTemporaryHpOnReshift).toBe(false);
     expect(ShapeShiftRule.SHAPECHANGE.clearTemporaryOnRevert).toBe(true);
     expect(ShapeShiftRule.SHAPECHANGE.endsAtZeroTemporaryHp).toBe(false);

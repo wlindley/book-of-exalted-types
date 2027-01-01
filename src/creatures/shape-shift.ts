@@ -47,7 +47,7 @@ function freezeSnapshot(form: CreatureFormSnapshot): CreatureFormSnapshot {
     size: form.size, type: creatureType(form.type), tags: normalizeTags(form.tags),
     abilities: form.abilities, proficiencyBonus: form.proficiencyBonus, skills: form.skills,
     savingThrows: form.savingThrows, damageDefenses: form.damageDefenses,
-    conditionImmunities: Object.freeze([...form.conditionImmunities]),
+    conditionImmunities: new Conditions({ immunities: form.conditionImmunities }).immunities,
     speed: form.speed, senses: form.senses, loadout: form.loadout,
   });
 }
