@@ -163,7 +163,7 @@ describe("Creature", () => {
 
   it("reduces effectiveSpeed by Exhaustion penalty across present movement modes", () => {
     const hero = makeCreature({
-      speed: speed({ walk: 30, fly: 50, hover: true }),
+      speed: speed(30).withFly(50, true),
       conditions: conditions().increaseExhaustionBy(2),
     });
     expect(hero.effectiveSpeed).toEqual({ walk: 20, fly: 40, hover: true });
@@ -171,7 +171,7 @@ describe("Creature", () => {
 
   it("zeros effectiveSpeed while preserving hover when Grappled", () => {
     const specter = makeCreature({
-      speed: speed({ walk: 30, fly: 50, hover: true }),
+      speed: speed(30).withFly(50, true),
       conditions: conditions().withCondition(Condition.GRAPPLED),
     });
     expect(specter.effectiveSpeed).toEqual({ walk: 0, fly: 0, hover: true });

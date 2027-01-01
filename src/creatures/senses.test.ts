@@ -13,7 +13,7 @@ describe("Senses", () => {
 
   it("stores standard or custom senses as deeply frozen entries", () => {
     const custom = sense("Lifesense");
-    const vision = senses({ entries: [{ sense: Sense.DARKVISION, range: 60 }] }).with(custom, 30);
+    const vision = senses().with(Sense.DARKVISION, 60).with(custom, 30);
     expect(vision.entries).toEqual([
       { sense: Sense.DARKVISION, range: 60 },
       { sense: custom, range: 30 },
