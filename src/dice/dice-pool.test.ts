@@ -9,6 +9,7 @@ describe("DicePool and dice()", () => {
     expect(pool).toBeInstanceOf(DicePool);
     expect(Object.isFrozen(pool)).toBe(true);
     expect(Object.isFrozen(pool.groups)).toBe(true);
+    expect(pool.groups[0]).toBeDefined();
     expect(Object.isFrozen(pool.groups[0])).toBe(true);
     expect(Object.isFrozen(pool.modifiers)).toBe(true);
   });

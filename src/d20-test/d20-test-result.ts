@@ -22,6 +22,12 @@ export interface RollActionOptions {
   readonly source?: string;
 }
 
+function normalizeRollActionOptions(
+  sourceOrOptions?: string | RollActionOptions,
+): RollActionOptions | undefined {
+  return typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
+}
+
 export interface D20TestResultInit<TContext = undefined> {
   readonly slots: readonly D20RollSlot[];
   readonly selectionPolicy: D20SelectionPolicy;
@@ -59,7 +65,7 @@ export class D20TestResult<TContext = undefined> {
     const values = this.slots.map((slot) => slot.value);
     const index = this.selectionPolicy.selectSlot(values);
     assertSlotIndex(index, this.slots.length);
-    return index;
+    return index + 0;
   }
 
   get selectedSlot(): D20RollSlot {
@@ -116,12 +122,13 @@ export class D20TestResult<TContext = undefined> {
   #addModifier(
     countOrModifier: number,
     dieOrSource: Die | string | undefined,
-    options: RollActionOptions | undefined,
+    sourceOrOptions: string | RollActionOptions | undefined,
     sign: 1 | -1,
   ): D20TestResult<TContext> {
     if (dieOrSource instanceof Die) {
       assertSafeIntegerAtLeast(countOrModifier, 0, "count");
       if (countOrModifier === 0) return this;
+      const options = normalizeRollActionOptions(sourceOrOptions);
       const spec = new DiceModifierSpec(countOrModifier, dieOrSource, sign, options?.source);
       const applied = spec.roll(options?.rng ?? defaultRandom);
       return this.#with({ modifiers: [...this.modifiers, applied] });
@@ -133,27 +140,28 @@ export class D20TestResult<TContext = undefined> {
   }
 
   plus(modifier: number, source?: string): D20TestResult<TContext>;
-  plus(count: number, die: Die, options?: RollActionOptions): D20TestResult<TContext>;
+  plus(count: number, die: Die, sourceOrOptions?: string | RollActionOptions): D20TestResult<TContext>;
   plus(
     countOrModifier: number,
     dieOrSource?: Die | string,
-    options?: RollActionOptions,
+    sourceOrOptions?: string | RollActionOptions,
   ): D20TestResult<TContext> {
-    return this.#addModifier(countOrModifier, dieOrSource, options, 1);
+    return this.#addModifier(countOrModifier, dieOrSource, sourceOrOptions, 1);
   }
 
   minus(modifier: number, source?: string): D20TestResult<TContext>;
-  minus(count: number, die: Die, options?: RollActionOptions): D20TestResult<TContext>;
+  minus(count: number, die: Die, sourceOrOptions?: string | RollActionOptions): D20TestResult<TContext>;
   minus(
     countOrModifier: number,
     dieOrSource?: Die | string,
-    options?: RollActionOptions,
+    sourceOrOptions?: string | RollActionOptions,
   ): D20TestResult<TContext> {
-    return this.#addModifier(countOrModifier, dieOrSource, options, -1);
+    return this.#addModifier(countOrModifier, dieOrSource, sourceOrOptions, -1);
   }
 
-  rerollDie(slotIndex: number, options?: RollActionOptions): D20TestResult<TContext> {
+  rerollDie(slotIndex: number, sourceOrOptions?: string | RollActionOptions): D20TestResult<TContext> {
     assertSlotIndex(slotIndex, this.slots.length);
+    const options = normalizeRollActionOptions(sourceOrOptions);
     const rng = options?.rng ?? defaultRandom;
     const step = createRerollD20Step(D20.roll(rng), options?.source);
     const slots = this.slots.map((slot, index) =>
@@ -172,7 +180,8 @@ export class D20TestResult<TContext = undefined> {
     return this.#with({ slots });
   }
 
-  rerollAll(options?: RollActionOptions): D20TestResult<TContext> {
+  rerollAll(sourceOrOptions?: string | RollActionOptions): D20TestResult<TContext> {
+    const options = normalizeRollActionOptions(sourceOrOptions);
     const rng = options?.rng ?? defaultRandom;
     const slots = this.slots.map((slot) =>
       appendRollStep(slot, createRerollD20Step(D20.roll(rng), options?.source)),

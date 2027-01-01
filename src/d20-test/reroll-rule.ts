@@ -1,4 +1,5 @@
 import { assertD20Face, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertSlotIndex } from "./validation.js";
 
 export interface D20RerollRule {
   readonly kind?: string;
@@ -45,6 +46,7 @@ export class RerollFacesRule implements D20RerollRule {
     values: readonly number[],
     selectedSlotIndex: number,
   ): readonly number[] {
+    assertSlotIndex(selectedSlotIndex, values.length);
     const matching: number[] = [];
     for (let i = 0; i < values.length; i++) {
       if (this.faces.includes(values[i]!)) {

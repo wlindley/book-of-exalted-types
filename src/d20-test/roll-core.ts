@@ -34,6 +34,8 @@ function applyRerollRules<TContext>(
     const toReroll = new Set(rule.selectSlotsToReroll(values, selectedIndex));
     for (const slotIndex of toReroll) {
       assertSlotIndex(slotIndex, current.length);
+    }
+    for (const slotIndex of toReroll) {
       current[slotIndex] = appendRollStep(
         current[slotIndex]!,
         createRerollD20Step(D20.roll(rng), rule.source),

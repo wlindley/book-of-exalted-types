@@ -1,3 +1,4 @@
+import { assertSafeInteger } from "../internal/validation.js";
 import type { D20Test } from "./d20-test.js";
 import type { D20TestResult } from "./d20-test-result.js";
 import {
@@ -24,6 +25,7 @@ export class MeetOrBeatEvaluator implements TargetOutcomeEvaluator {
   }
 
   evaluate(roll: TargetRollSnapshot, target: number): boolean {
+    assertSafeInteger(target, "target");
     return roll.total >= target;
   }
 }

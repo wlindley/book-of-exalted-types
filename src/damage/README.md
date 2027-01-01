@@ -80,7 +80,7 @@ Immutable result representing rolled damage components and untyped roll-level re
 ## Examples
 
 ```ts
-import { D4, D6, D8, D10, dice } from "book-of-exalted-types/dice";
+import { D6, D8, D10, dice } from "book-of-exalted-types/dice";
 import {
   DamageType,
   DamageTag,

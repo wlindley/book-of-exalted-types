@@ -49,7 +49,9 @@ describe("RollResult", () => {
     expect(result).toBeInstanceOf(RollResult);
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.groups)).toBe(true);
+    expect(result.groups[0]).toBeDefined();
     expect(Object.isFrozen(result.groups[0])).toBe(true);
+    expect(result.groups[0]?.rolls).toBeDefined();
     expect(Object.isFrozen(result.groups[0]?.rolls)).toBe(true);
     expect(Object.isFrozen(result.modifiers)).toBe(true);
   });

@@ -204,4 +204,12 @@ describe("d20-test advantage, disadvantage, and custom selection end-to-end", ()
   it("rejects empty values array in LowestDiePolicy.selectSlot", () => {
     expect(() => new LowestDiePolicy(2).selectSlot([])).toThrow(RangeError);
   });
+
+  it("normalizes negative zero returned by a custom selection policy", async () => {
+    const negZeroPolicy = { dieCount: 1, selectSlot: () => -0 };
+    const result = await new D20TestResolver(sequenceRng([12])).resolve(
+      d20Test().withSelectionPolicy(negZeroPolicy),
+    );
+    expect(Object.is(result.selectedSlotIndex, 0)).toBe(true);
+  });
 });

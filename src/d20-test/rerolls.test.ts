@@ -157,4 +157,39 @@ describe("d20-test automatic and post-roll rerolls end-to-end", () => {
       source: "Halfling Luck",
     });
   });
+
+  it("does not consume RNG when a reroll rule returns an out-of-range slot index", async () => {
+    let calls = 0;
+    const countingRng = {
+      nextInt: () => {
+        calls += 1;
+        return 10;
+      },
+    };
+    const badRule = { selectSlotsToReroll: () => [0, 99] };
+    await expect(
+      new D20TestResolver(countingRng).resolve(d20Test().withRerollRule(badRule)),
+    ).rejects.toThrow(RangeError);
+    expect(calls).toBe(1);
+  });
+
+  it("rejects empty values in RerollFacesRule.selectSlotsToReroll", () => {
+    expect(() => new RerollFacesRule([1]).selectSlotsToReroll([], 0)).toThrow(RangeError);
+  });
+
+  it("rejects out-of-range selectedSlotIndex in RerollFacesRule.selectSlotsToReroll", () => {
+    expect(() => new RerollFacesRule([1]).selectSlotsToReroll([1], 2)).toThrow(RangeError);
+  });
+
+  it("accepts a source string shorthand in rerollDie", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const rerolled = base.rerollDie(0, "Heroic Inspiration");
+    expect(rerolled.slots[0]?.steps[1]?.source).toBe("Heroic Inspiration");
+  });
+
+  it("accepts a source string shorthand in rerollAll", async () => {
+    const base = await new D20TestResolver(sequenceRng([10])).resolve(d20Test());
+    const rerolled = base.rerollAll("Indomitable");
+    expect(rerolled.slots[0]?.steps[1]?.source).toBe("Indomitable");
+  });
 });
