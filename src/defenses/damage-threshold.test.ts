@@ -76,6 +76,11 @@ describe("DamageThreshold", () => {
     expect(withThreshold.withoutDamageThreshold().damageThreshold).toBeUndefined();
   });
 
+  it("returns the same instance when withDamageThreshold receives the current value and source", () => {
+    const wall = objectDefenses().withDamageThreshold(15, "Stone Wall");
+    expect(wall.withDamageThreshold(15, "Stone Wall")).toBe(wall);
+  });
+
   it("treats withoutDamageThreshold() as a no-op returning the same frozen instance when unset", () => {
     const base = damageDefenses();
     expect(base.withoutDamageThreshold()).toBe(base);

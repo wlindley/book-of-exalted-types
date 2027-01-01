@@ -39,8 +39,14 @@ function normalizeDefenseScope(scope: DamageDefenseScope): DamageDefenseScope {
 function normalizeUniqueDefenseScopes(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
 ): readonly DamageDefenseScope[] {
-  if (!Array.isArray(scope)) return [normalizeDefenseScope(scope as DamageDefenseScope)];
+  if (typeof scope === "string") return [normalizeDefenseScope(scope)];
   return [...new Set(scope.map(normalizeDefenseScope))];
+}
+
+function normalizeDefenseOptions(
+  sourceOrOptions?: string | DamageDefenseOptions,
+): DamageDefenseOptions | undefined {
+  return typeof sourceOrOptions === "string" ? { source: sourceOrOptions } : sourceOrOptions;
 }
 
 function normalizeTagOptions(options?: DamageDefenseOptions): DamageDefenseOptions {
@@ -64,9 +70,10 @@ function freezeEntry(entry: DamageDefenseEntry): DamageDefenseEntry {
 
 function freezeAdjustment(entry: DamageAdjustmentEntry): DamageAdjustmentEntry | undefined {
   assertSafeInteger(entry.value, "value");
-  const scopes = Object.freeze([...normalizeUniqueDefenseScopes(entry.scopes)]);
+  const scopes = Object.freeze(normalizeUniqueDefenseScopes(entry.scopes));
+  const tagOpts = normalizeTagOptions(entry);
   if (scopes.length === 0 || entry.value === 0) return undefined;
-  return Object.freeze({ scopes, value: entry.value + 0, ...normalizeTagOptions(entry) });
+  return Object.freeze({ scopes, value: entry.value, ...tagOpts });
 }
 
 function freezeThreshold(threshold: DamageThreshold | undefined): DamageThreshold | undefined {
@@ -77,10 +84,10 @@ function freezeThreshold(threshold: DamageThreshold | undefined): DamageThreshol
 
 function buildEntries(
   scope: DamageDefenseScope | readonly DamageDefenseScope[],
-  options?: DamageDefenseOptions,
+  sourceOrOptions?: string | DamageDefenseOptions,
 ): readonly DamageDefenseEntry[] {
-  const opts = normalizeTagOptions(options);
-  return normalizeUniqueDefenseScopes(scope).map((item) => Object.freeze({ scope: item, ...opts }));
+  const opts = normalizeTagOptions(normalizeDefenseOptions(sourceOrOptions));
+  return normalizeUniqueDefenseScopes(scope).map((item) => ({ scope: item, ...opts }));
 }
 
 export class DamageDefenses {
@@ -90,7 +97,7 @@ export class DamageDefenses {
   readonly adjustments: readonly DamageAdjustmentEntry[];
   readonly damageThreshold: DamageThreshold | undefined;
 
-  constructor(init: DamageDefensesInit = {}) {
+  constructor(init: DamageDefensesInit) {
     this.immunities = Object.freeze((init.immunities ?? []).map(freezeEntry));
     this.resistances = Object.freeze((init.resistances ?? []).map(freezeEntry));
     this.vulnerabilities = Object.freeze((init.vulnerabilities ?? []).map(freezeEntry));
@@ -109,36 +116,36 @@ export class DamageDefenses {
     });
   }
 
-  withImmunity(scope: DamageDefenseScope | readonly DamageDefenseScope[], options?: DamageDefenseOptions): DamageDefenses {
-    const additions = buildEntries(scope, options);
+  withImmunity(scope: DamageDefenseScope | readonly DamageDefenseScope[], sourceOrOptions?: string | DamageDefenseOptions): DamageDefenses {
+    const additions = buildEntries(scope, sourceOrOptions);
     return additions.length === 0 ? this : this.#with({ immunities: [...this.immunities, ...additions] });
   }
 
-  withResistance(scope: DamageDefenseScope | readonly DamageDefenseScope[], options?: DamageDefenseOptions): DamageDefenses {
-    const additions = buildEntries(scope, options);
+  withResistance(scope: DamageDefenseScope | readonly DamageDefenseScope[], sourceOrOptions?: string | DamageDefenseOptions): DamageDefenses {
+    const additions = buildEntries(scope, sourceOrOptions);
     return additions.length === 0 ? this : this.#with({ resistances: [...this.resistances, ...additions] });
   }
 
-  withVulnerability(scope: DamageDefenseScope | readonly DamageDefenseScope[], options?: DamageDefenseOptions): DamageDefenses {
-    const additions = buildEntries(scope, options);
+  withVulnerability(scope: DamageDefenseScope | readonly DamageDefenseScope[], sourceOrOptions?: string | DamageDefenseOptions): DamageDefenses {
+    const additions = buildEntries(scope, sourceOrOptions);
     return additions.length === 0 ? this : this.#with({ vulnerabilities: [...this.vulnerabilities, ...additions] });
   }
 
-  plus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
+  plus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, sourceOrOptions?: string | DamageDefenseOptions): DamageDefenses {
     assertSafeInteger(value, "value");
     const scopes = normalizeUniqueDefenseScopes(scope);
-    const tagOpts = normalizeTagOptions(options);
+    const tagOpts = normalizeTagOptions(normalizeDefenseOptions(sourceOrOptions));
     if (scopes.length === 0 || value === 0) return this;
-    const entry = Object.freeze({ scopes: Object.freeze([...scopes]), value: value + 0, ...tagOpts });
-    return this.#with({ adjustments: [...this.adjustments, entry] });
+    return this.#with({ adjustments: [...this.adjustments, { scopes, value, ...tagOpts }] });
   }
 
-  minus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, options?: DamageDefenseOptions): DamageDefenses {
+  minus(scope: DamageDefenseScope | readonly DamageDefenseScope[], value: number, sourceOrOptions?: string | DamageDefenseOptions): DamageDefenses {
     assertSafeInteger(value, "value");
-    return this.plus(scope, -value, options);
+    return this.plus(scope, -value, sourceOrOptions);
   }
 
   withDamageThreshold(value: number, source?: string): DamageDefenses {
+    if (this.damageThreshold?.value === value && this.damageThreshold.source === source) return this;
     return this.#with({ damageThreshold: source !== undefined ? { value, source } : { value } });
   }
 
@@ -147,11 +154,11 @@ export class DamageDefenses {
   }
 }
 
-const EMPTY_DAMAGE_DEFENSES = new DamageDefenses();
+const EMPTY_DAMAGE_DEFENSES = new DamageDefenses({});
 const OBJECT_DEFAULT_DEFENSES = EMPTY_DAMAGE_DEFENSES.withImmunity([DamageType.POISON, DamageType.PSYCHIC]);
 
-export function damageDefenses(init?: DamageDefensesInit): DamageDefenses {
-  return init === undefined ? EMPTY_DAMAGE_DEFENSES : new DamageDefenses(init);
+export function damageDefenses(): DamageDefenses {
+  return EMPTY_DAMAGE_DEFENSES;
 }
 
 export function objectDefenses(): DamageDefenses {

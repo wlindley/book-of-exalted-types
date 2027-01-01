@@ -148,6 +148,34 @@ describe("DamageDefenses tag-scoping and flat adjustments", () => {
     ).toThrow(RangeError);
   });
 
+  it("rejects overlapping tags in constructor adjustments even when value is 0", () => {
+    expect(() =>
+      new DamageDefenses({
+        adjustments: [{ scopes: [DamageType.FIRE], value: 0, requireTags: [DamageTag.MAGICAL], excludeTags: [DamageTag.MAGICAL] }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects overlapping tags in constructor adjustments even when scopes are empty", () => {
+    expect(() =>
+      new DamageDefenses({
+        adjustments: [{ scopes: [], value: 5, requireTags: [DamageTag.MAGICAL], excludeTags: [DamageTag.MAGICAL] }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("accepts a source string shorthand in plus", () => {
+    const defenses = damageDefenses().plus(DamageType.FIRE, 2, "Hex");
+    expect(defenses.adjustments).toEqual([{ scopes: [DamageType.FIRE], value: 2, source: "Hex" }]);
+  });
+
+  it("accepts a source string shorthand in minus", () => {
+    const defenses = damageDefenses().minus(DamageType.SLASHING, 3, "Heavy Armor Master");
+    expect(defenses.adjustments).toEqual([
+      { scopes: [DamageType.SLASHING], value: -3, source: "Heavy Armor Master" },
+    ]);
+  });
+
   it("skips a defense when its required tags are absent", async () => {
     const defenses = damageDefenses().withResistance(DamageType.SLASHING, { requireTags: [DamageTag.WEAPON] });
     const spellHit = damage(dice().plus(8), DamageType.SLASHING, { tags: [DamageTag.SPELL] }).roll(sequenceRng([]));
