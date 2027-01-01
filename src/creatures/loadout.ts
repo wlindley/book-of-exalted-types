@@ -13,7 +13,7 @@ import {
   type Tool,
   type WeaponTarget,
 } from "../equipment/index.js";
-import { normalizeName } from "../internal/normalize.js";
+import { normalizeName, toArray } from "../internal/normalize.js";
 import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export interface LoadoutInit {
@@ -40,14 +40,6 @@ const EMPTY_WEAPONS: readonly Weapon[] = Object.freeze([]);
 const EMPTY_TOOLS: readonly Tool[] = Object.freeze([]);
 const EMPTY_FORMULAS: readonly ArmorClassFormula[] = Object.freeze([]);
 const EMPTY_BONUSES: readonly ArmorClassBonus[] = Object.freeze([]);
-
-function isReadonlyArray<T>(value: T | readonly T[]): value is readonly T[] {
-  return Array.isArray(value);
-}
-
-function toArray<T>(value: T | readonly T[]): readonly T[] {
-  return isReadonlyArray(value) ? value : [value];
-}
 
 function weaponIdOf(target: WeaponTarget): string {
   return target instanceof Weapon ? target.id : normalizeName(target, "Weapon id");

@@ -35,3 +35,15 @@ export function assertNonNegativeFinite(value: number, name: string): number {
   }
   return value + 0;
 }
+
+export function assertD20Face(value: number, name: string): void {
+  assertIntegerInRange(value, 1, 20, name);
+}
+
+export function assertNonEmptyString(value: string, name: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new RangeError(`${name} must be a non-empty string`);
+  }
+  return trimmed;
+}

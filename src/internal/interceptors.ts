@@ -18,6 +18,24 @@ function assertValidPriority(priority: number): void {
   }
 }
 
+export function parseInterceptorArgs<TContext, TSnapshot, TOptions extends PrioritizedInterceptor>(
+  extractOrOptions: ((context: TContext) => TSnapshot | undefined) | TOptions | undefined,
+  maybeOptions: TOptions | undefined,
+  defaultExtract: (context: TContext) => TSnapshot | undefined,
+): {
+  readonly extract: (context: TContext) => TSnapshot | undefined;
+  readonly priorityField: PrioritizedInterceptor;
+} {
+  const isFn = typeof extractOrOptions === "function";
+  const extract = isFn ? extractOrOptions : defaultExtract;
+  const options = isFn ? maybeOptions : extractOrOptions;
+  if (options?.priority !== undefined) {
+    assertValidPriority(options.priority);
+    return { extract, priorityField: { priority: options.priority } };
+  }
+  return { extract, priorityField: {} };
+}
+
 function createEntry<TInterceptor extends PrioritizedInterceptor>(
   interceptor: TInterceptor,
   order: number,

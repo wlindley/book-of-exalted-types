@@ -1,5 +1,6 @@
 import { Ability } from "../abilities/index.js";
 import type { D20Test, D20TestInterceptor } from "../d20-test/index.js";
+import { parseInterceptorArgs } from "../internal/interceptors.js";
 import type { SavingThrowContext } from "../saving-throws/index.js";
 import { AbilityCheckTag, type AbilityCheckContext } from "../skills/index.js";
 import { Condition } from "./condition-type.js";
@@ -180,13 +181,13 @@ export function conditionD20Interceptor<TContext>(
   extractOrOptions?: ((context: TContext) => ConditionD20Snapshot | undefined) | ConditionInterceptorOptions,
   maybeOptions?: ConditionInterceptorOptions,
 ): D20TestInterceptor<TContext> {
-  const extract =
-    typeof extractOrOptions === "function"
-      ? extractOrOptions
-      : (context: TContext) => context as unknown as ConditionD20Snapshot;
-  const options = typeof extractOrOptions === "function" ? maybeOptions : extractOrOptions;
+  const { extract, priorityField } = parseInterceptorArgs(
+    extractOrOptions,
+    maybeOptions,
+    (context: TContext) => context as unknown as ConditionD20Snapshot,
+  );
   const interceptor: D20TestInterceptor<TContext> = {
-    ...(options?.priority !== undefined ? { priority: options.priority } : {}),
+    ...priorityField,
     beforeRoll(event) {
       const snapshot = extract(event.test.context);
       if (snapshot === undefined) return;

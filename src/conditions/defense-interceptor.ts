@@ -1,4 +1,5 @@
 import { ALL_DAMAGE, type DefenseInterceptor } from "../defenses/index.js";
+import { parseInterceptorArgs } from "../internal/interceptors.js";
 import { Condition } from "./condition-type.js";
 import type { Conditions } from "./conditions.js";
 import type { ConditionInterceptorOptions } from "./d20-interceptor.js";
@@ -18,13 +19,13 @@ export function conditionDefenseInterceptor<TContext>(
   extractOrOptions?: ((context: TContext) => Conditions | undefined) | ConditionInterceptorOptions,
   maybeOptions?: ConditionInterceptorOptions,
 ): DefenseInterceptor<TContext> {
-  const extract =
-    typeof extractOrOptions === "function"
-      ? extractOrOptions
-      : (context: TContext) => (context as unknown as ConditionDefenseContext).conditions;
-  const options = typeof extractOrOptions === "function" ? maybeOptions : extractOrOptions;
+  const { extract, priorityField } = parseInterceptorArgs(
+    extractOrOptions,
+    maybeOptions,
+    (context: TContext) => (context as unknown as ConditionDefenseContext).conditions,
+  );
   return {
-    ...(options?.priority !== undefined ? { priority: options.priority } : {}),
+    ...priorityField,
     beforeDefenses(event) {
       const state = extract(event.context);
       if (state?.has(Condition.PETRIFIED)) {

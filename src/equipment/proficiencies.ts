@@ -1,4 +1,4 @@
-import { normalizeName } from "../internal/normalize.js";
+import { normalizeName, toArray } from "../internal/normalize.js";
 import type { AbilityCheck } from "../skills/index.js";
 import { Armor, type ArmorCategory } from "./armor.js";
 import { tool, type Tool } from "./tool.js";
@@ -13,10 +13,6 @@ export interface EquipmentProficienciesInit {
   readonly weapons?: readonly WeaponTarget[];
   readonly weaponMasteries?: readonly WeaponTarget[];
   readonly tools?: readonly Tool[];
-}
-
-function toArray<T>(value: T | readonly T[]): readonly T[] {
-  return Array.isArray(value) ? value : [value as T];
 }
 
 function normalizeWeaponId(target: WeaponTarget): string {

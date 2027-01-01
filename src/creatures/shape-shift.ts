@@ -16,7 +16,8 @@ import {
 } from "./shape-shift-rule.js";
 import type { Size } from "./size.js";
 import type { Speed } from "./speed.js";
-import { assertNonEmptyString, normalizeTags } from "./validation.js";
+import { assertNonEmptyString } from "../internal/validation.js";
+import { normalizeTags } from "./validation.js";
 
 export interface CreatureFormSnapshot {
   readonly size: Size;
