@@ -196,10 +196,18 @@ describe("DamageDefenses core (Immunity, Resistance, Vulnerability)", () => {
     expect(new DamageDefenses(parsed)).toEqual(defenses);
   });
 
-  it("constructs a populated DamageDefenses instance when damageDefenses() receives init", () => {
-    const defenses = damageDefenses({
-      resistances: [{ scope: DamageType.FIRE }],
-    });
-    expect(defenses.resistances).toEqual([{ scope: DamageType.FIRE }]);
+  it("accepts a source string shorthand in withImmunity", () => {
+    const defenses = damageDefenses().withImmunity(DamageType.POISON, "Construct");
+    expect(defenses.immunities).toEqual([{ scope: DamageType.POISON, source: "Construct" }]);
+  });
+
+  it("accepts a source string shorthand in withResistance", () => {
+    const defenses = damageDefenses().withResistance(DamageType.FIRE, "Infernal Ward");
+    expect(defenses.resistances).toEqual([{ scope: DamageType.FIRE, source: "Infernal Ward" }]);
+  });
+
+  it("accepts a source string shorthand in withVulnerability", () => {
+    const defenses = damageDefenses().withVulnerability(DamageType.COLD, "Frost Curse");
+    expect(defenses.vulnerabilities).toEqual([{ scope: DamageType.COLD, source: "Frost Curse" }]);
   });
 });

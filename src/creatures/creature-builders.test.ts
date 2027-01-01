@@ -153,7 +153,7 @@ describe("Creature builders", () => {
   });
 
   it("updates damageDefenses", () => {
-    const next = new DamageDefenses();
+    const next = new DamageDefenses({});
     expect(makeHero().withDamageDefenses(next).damageDefenses).toBe(next);
   });
   it("returns the same instance when withDamageDefenses is unchanged", () => {

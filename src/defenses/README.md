@@ -56,13 +56,13 @@ Immutable, JSON-serializable damage defense configuration (using `DamageType` an
 
 - `ALL_DAMAGE`: Scope constant `"all"` applying to every damage type.
 - `DamageDefenseScope`: `DamageType | typeof ALL_DAMAGE`.
-- `damageDefenses(init?: DamageDefensesInit)`: Returns the shared empty frozen `DamageDefenses` instance when `init` is omitted, or a new `DamageDefenses(init)`.
+- `damageDefenses()`: Returns the shared empty frozen `DamageDefenses` instance.
 - `objectDefenses()`: Returns the shared frozen `DamageDefenses` instance with Immunity to Poison and Psychic damage.
-- `new DamageDefenses(init?: DamageDefensesInit)`: Constructs a deeply frozen `DamageDefenses` (`immunities`, `resistances`, `vulnerabilities`, `adjustments`, `damageThreshold`).
+- `new DamageDefenses(init: DamageDefensesInit)`: Constructs a deeply frozen `DamageDefenses` (`immunities`, `resistances`, `vulnerabilities`, `adjustments`, `damageThreshold`).
 - `DamageDefenseOptions`: `{ readonly requireTags?: readonly DamageTag[]; readonly excludeTags?: readonly DamageTag[]; readonly source?: string }` (`requireTags` = AND, `excludeTags` = NOR; overlapping tags throw `RangeError`).
-- `defenses.withImmunity(scope, options?)` / `withResistance(scope, options?)` / `withVulnerability(scope, options?)`: Appends entries for a single `DamageDefenseScope` or array of scopes (duplicate scopes are deduplicated; empty arrays return the same frozen instance).
-- `defenses.plus(scope, value, options?)` / `defenses.minus(scope, value, options?)`: Appends a single-pool flat adjustment (`value` is a signed safe integer; `0` or empty scope array returns the same frozen instance).
-- `defenses.withDamageThreshold(value, source?)` / `withoutDamageThreshold()`: Sets (safe integer `>= 1`) or clears an instance-level Damage Threshold.
+- `defenses.withImmunity(scope, sourceOrOptions?)` / `withResistance(scope, sourceOrOptions?)` / `withVulnerability(scope, sourceOrOptions?)`: Appends entries for a single `DamageDefenseScope` or array of scopes (`sourceOrOptions?: string | DamageDefenseOptions`; duplicate scopes are deduplicated; empty arrays return the same frozen instance).
+- `defenses.plus(scope, value, sourceOrOptions?)` / `defenses.minus(scope, value, sourceOrOptions?)`: Appends a single-pool flat adjustment (`value` is a signed safe integer; `0` or empty scope array returns the same frozen instance).
+- `defenses.withDamageThreshold(value, source?)` / `withoutDamageThreshold()`: Sets (safe integer `>= 1`; returns the same instance if unchanged) or clears an instance-level Damage Threshold.
 
 ### `DefendedDamage`
 Library-produced frozen breakdown of a `DamageResult` after applying `DamageDefenses` in strict SRD 5.2.1 order: Stage 1 (`multiplier` per bucket → single-pool persistent `adjustments` and untyped `DamageResult.reductions` across non-immune buckets in insertion order, clamped `>= 0`) → Stage 2 Resistance (`Math.floor(n / 2)`) → Stage 3 Vulnerability (`n * 2`), with Immunity forcing `0` and Damage Threshold blocking when `0 < preThresholdTotal < threshold`.

@@ -115,22 +115,14 @@ export class BeforeDamageEvent<TContext = undefined> {
   }
 }
 
-abstract class ZeroHpDecisionBase {
-  abstract readonly kind: "leave-at" | "knock-out";
-  readonly source?: string;
-
-  protected constructor(source?: string) {
-    if (source !== undefined) this.source = source;
-  }
-}
-
 let createLeaveAtDecision!: (hitPoints: number, source?: string) => LeaveAtZeroHpDecision;
 
-export class LeaveAtZeroHpDecision extends ZeroHpDecisionBase {
+export class LeaveAtZeroHpDecision {
   readonly kind = "leave-at" as const;
+  readonly source?: string;
 
   private constructor(readonly hitPoints: number, source?: string) {
-    super(source);
+    if (source !== undefined) this.source = source;
     Object.freeze(this);
   }
 
@@ -141,11 +133,12 @@ export class LeaveAtZeroHpDecision extends ZeroHpDecisionBase {
 
 let createKnockOutDecision!: (source?: string) => KnockOutZeroHpDecision;
 
-export class KnockOutZeroHpDecision extends ZeroHpDecisionBase {
+export class KnockOutZeroHpDecision {
   readonly kind = "knock-out" as const;
+  readonly source?: string;
 
   private constructor(source?: string) {
-    super(source);
+    if (source !== undefined) this.source = source;
     Object.freeze(this);
   }
 
@@ -157,7 +150,7 @@ export class KnockOutZeroHpDecision extends ZeroHpDecisionBase {
 export type ZeroHpDecision = LeaveAtZeroHpDecision | KnockOutZeroHpDecision;
 
 export function isZeroHpDecision(value: unknown): value is ZeroHpDecision {
-  return value instanceof ZeroHpDecisionBase;
+  return value instanceof LeaveAtZeroHpDecision || value instanceof KnockOutZeroHpDecision;
 }
 
 export let createBeforeZeroHpEvent!: <TContext>(
