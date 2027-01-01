@@ -154,6 +154,18 @@ describe("TurnDuration, RestDuration, and ConcentrationDuration", () => {
     expect(() => conditions().endConcentration("wizard-1", "  ")).toThrow(RangeError);
   });
 
+  it("rejects blank actorId on RestDuration.advanceTurn", () => {
+    expect(() => new RestDuration("short").advanceTurn("   ", "end")).toThrow(RangeError);
+  });
+
+  it("rejects blank casterId on RestDuration.endConcentration", () => {
+    expect(() => new RestDuration("short").endConcentration("   ")).toThrow(RangeError);
+  });
+
+  it("rejects blank effectId on RestDuration.endConcentration", () => {
+    expect(() => new RestDuration("short").endConcentration("wizard-1", "   ")).toThrow(RangeError);
+  });
+
   it("deduplicates identical TurnDuration entries", () => {
     const turn = conditions().withCondition(Condition.STUNNED, { duration: new TurnDuration("monk-1", "end") });
     expect(turn.withCondition(Condition.STUNNED, { duration: new TurnDuration("monk-1", "end") })).toBe(turn);

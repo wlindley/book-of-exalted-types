@@ -1,4 +1,4 @@
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export type TurnPhase = "start" | "end";
 export type RestType = "short" | "long";
@@ -23,16 +23,27 @@ export interface ConditionDuration {
 }
 
 export function assertNonEmptyId(value: string, label: string): string {
-  if (value.trim().length === 0) throw new RangeError(`${label} must be a non-empty string`);
-  return value;
+  return assertNonEmptyString(value, label);
 }
 
 abstract class ConditionDurationBase implements ConditionDuration {
   abstract readonly kind: string;
-  advanceTime(_seconds: number): ConditionDuration | undefined { return this; }
-  advanceTurn(_actorId: string, _phase: TurnPhase): ConditionDuration | undefined { return this; }
-  finishRest(_rest: RestType): ConditionDuration | undefined { return this; }
-  endConcentration(_casterId: string, _effectId?: string): ConditionDuration | undefined { return this; }
+  advanceTime(seconds: number): ConditionDuration | undefined {
+    assertSafeIntegerAtLeast(seconds, 0, "seconds");
+    return this;
+  }
+  advanceTurn(actorId: string, _phase: TurnPhase): ConditionDuration | undefined {
+    assertNonEmptyId(actorId, "actorId");
+    return this;
+  }
+  finishRest(_rest: RestType): ConditionDuration | undefined {
+    return this;
+  }
+  endConcentration(casterId: string, effectId?: string): ConditionDuration | undefined {
+    assertNonEmptyId(casterId, "casterId");
+    if (effectId !== undefined) assertNonEmptyId(effectId, "effectId");
+    return this;
+  }
   abstract equals(other: ConditionDuration): boolean;
 }
 
@@ -70,19 +81,26 @@ export function resolveTimeSeconds(spec: TimeDurationSpec, minTotal: 0 | 1): num
   return Number(total);
 }
 
+function resolvePositiveSeconds(duration: TimeDurationSpec | number, label: string): number {
+  if (typeof duration === "number") {
+    assertSafeIntegerAtLeast(duration, 1, label);
+    return duration;
+  }
+  return resolveTimeSeconds(duration, 1);
+}
+
 export class TimeDuration extends ConditionDurationBase {
   readonly kind = "time" as const;
   readonly remainingSeconds: number;
 
-  constructor(remainingSeconds: number) {
+  constructor(duration: TimeDurationSpec | number) {
     super();
-    assertSafeIntegerAtLeast(remainingSeconds, 1, "remainingSeconds");
-    this.remainingSeconds = remainingSeconds + 0;
+    this.remainingSeconds = resolvePositiveSeconds(duration, "remainingSeconds");
     Object.freeze(this);
   }
 
   static from(spec: TimeDurationSpec): TimeDuration {
-    return new TimeDuration(resolveTimeSeconds(spec, 1));
+    return new TimeDuration(spec);
   }
 
   override advanceTime(seconds: number): TimeDuration | undefined {
@@ -107,13 +125,13 @@ export class TurnDuration extends ConditionDurationBase {
     assertSafeIntegerAtLeast(turnsRemaining, 1, "turnsRemaining");
     this.actorId = assertNonEmptyId(actorId, "actorId");
     this.phase = phase;
-    this.turnsRemaining = turnsRemaining + 0;
+    this.turnsRemaining = turnsRemaining;
     Object.freeze(this);
   }
 
   override advanceTurn(actorId: string, phase: TurnPhase): TurnDuration | undefined {
-    assertNonEmptyId(actorId, "actorId");
-    if (actorId !== this.actorId || phase !== this.phase) return this;
+    const trimmed = assertNonEmptyId(actorId, "actorId");
+    if (trimmed !== this.actorId || phase !== this.phase) return this;
     return this.turnsRemaining <= 1 ? undefined : new TurnDuration(this.actorId, this.phase, this.turnsRemaining - 1);
   }
 
@@ -162,10 +180,7 @@ export class ConcentrationDuration extends ConditionDurationBase {
     this.casterId = assertNonEmptyId(casterId, "casterId");
     if (options?.effectId !== undefined) this.effectId = assertNonEmptyId(options.effectId, "effectId");
     if (options?.duration !== undefined) {
-      this.remainingSeconds =
-        typeof options.duration === "number"
-          ? (assertSafeIntegerAtLeast(options.duration, 1, "duration"), options.duration + 0)
-          : resolveTimeSeconds(options.duration, 1);
+      this.remainingSeconds = resolvePositiveSeconds(options.duration, "duration");
     }
     Object.freeze(this);
   }
@@ -182,10 +197,10 @@ export class ConcentrationDuration extends ConditionDurationBase {
   }
 
   override endConcentration(casterId: string, effectId?: string): ConcentrationDuration | undefined {
-    assertNonEmptyId(casterId, "casterId");
-    if (effectId !== undefined) assertNonEmptyId(effectId, "effectId");
-    if (casterId !== this.casterId) return this;
-    return effectId === undefined || this.effectId === effectId ? undefined : this;
+    const trimmedCaster = assertNonEmptyId(casterId, "casterId");
+    const trimmedEffect = effectId !== undefined ? assertNonEmptyId(effectId, "effectId") : undefined;
+    if (trimmedCaster !== this.casterId) return this;
+    return trimmedEffect === undefined || this.effectId === trimmedEffect ? undefined : this;
   }
 
   override equals(other: ConditionDuration): boolean {
@@ -222,5 +237,5 @@ export function normalizeDuration(input?: ConditionDurationInput): ConditionDura
       }
     }
   }
-  return TimeDuration.from(input);
+  return new TimeDuration(input);
 }

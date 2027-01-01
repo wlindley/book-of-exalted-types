@@ -81,19 +81,27 @@ describe("ConditionResolver core", () => {
     expect(transition.next).toBe(prev);
   });
 
-  it("keeps withExhaustionLevel a no-op once a transition is prevented", async () => {
+  it("keeps withExhaustion a no-op once a transition is prevented", async () => {
     const resolver = new ConditionResolver();
     resolver.register("increase-exhaustion", { priority: 10, beforeChange: (event) => event.prevent() });
-    resolver.register("increase-exhaustion", { priority: 1, beforeChange: (event) => event.withExhaustionLevel(5) });
+    resolver.register("increase-exhaustion", { priority: 1, beforeChange: (event) => event.withExhaustion(5) });
     const transition = await resolver.resolve({ conditions: conditions().withExhaustion(1) }, increaseExhaustionBy(2));
     expect(transition.prevented).toBe(true);
     expect(transition.preventedReason).toBeUndefined();
     expect(transition.next.exhaustion).toBe(1);
   });
 
-  it("allows beforeChange to override proposed exhaustion with withExhaustionLevel", async () => {
+  it("rejects out-of-range level in withExhaustion even when prevented", async () => {
     const resolver = new ConditionResolver();
-    resolver.register("increase-exhaustion", { beforeChange: (event) => event.withExhaustionLevel(event.previous.exhaustion) });
+    resolver.register("increase-exhaustion", { beforeChange: (event) => event.prevent().withExhaustion(-1) });
+    await expect(
+      resolver.resolve({ conditions: conditions() }, increaseExhaustionBy(1)),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it("allows beforeChange to override proposed exhaustion with withExhaustion", async () => {
+    const resolver = new ConditionResolver();
+    resolver.register("increase-exhaustion", { beforeChange: (event) => event.withExhaustion(event.previous.exhaustion) });
     const transition = await resolver.resolve({ conditions: conditions().withExhaustion(1) }, increaseExhaustionBy(2));
     expect(transition.next.exhaustion).toBe(1);
     expect(transition.exhaustionDelta).toBe(0);

@@ -125,9 +125,20 @@ describe("Conditions", () => {
     expect(new Conditions(JSON.parse(JSON.stringify(original)))).toEqual(original);
   });
 
-  it("constructs a populated Conditions instance when conditions() receives init", () => {
-    const populated = conditions({ entries: [{ condition: Condition.BLINDED }], exhaustion: 2 });
-    expect(populated.has(Condition.BLINDED)).toBe(true);
-    expect(populated.exhaustion).toBe(2);
+  it("rejects blank originId in withoutCondition", () => {
+    const state = conditions().withCondition(Condition.FRIGHTENED, { originId: "dragon-1" });
+    expect(() => state.withoutCondition(Condition.FRIGHTENED, { originId: "   " })).toThrow(RangeError);
+  });
+
+  it("trims originId when adding a condition", () => {
+    const state = conditions().withCondition(Condition.FRIGHTENED, { originId: "  dragon-1 " });
+    expect(state.originsOf(Condition.FRIGHTENED)).toEqual(["dragon-1"]);
+  });
+
+  it("trims originId when removing a condition", () => {
+    const state = conditions().withCondition(Condition.FRIGHTENED, { originId: "dragon-1" });
+    expect(state.withoutCondition(Condition.FRIGHTENED, { originId: " dragon-1  " }).has(Condition.FRIGHTENED)).toBe(
+      false,
+    );
   });
 });

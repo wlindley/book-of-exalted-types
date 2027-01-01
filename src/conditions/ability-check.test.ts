@@ -164,4 +164,25 @@ describe("abilityCheckWithConditions", () => {
     });
     expect(() => passiveScoreWithConditions(profile, skillCheck(Skill.PERCEPTION), {})).toThrow(RangeError);
   });
+
+  it("forwards visibleOriginIds so Frightened imposes Disadvantage when the origin is visible", () => {
+    const test = abilityCheckWithConditions(abilityCheckProfile(), skillCheck(Skill.ATHLETICS), {
+      actor: { conditions: conditions().withCondition(Condition.FRIGHTENED, { originId: "dragon-1" }) },
+      visibleOriginIds: ["dragon-1"],
+    });
+    expect(test.hasDisadvantage).toBe(true);
+  });
+
+  it("ignores extra test property on wider snapshot objects", () => {
+    const widerSnapshot = {
+      test: { kind: "attack-roll" as const },
+      actor: { conditions: conditions().withCondition(Condition.BLINDED) },
+    };
+    const test = abilityCheckWithConditions(
+      abilityCheckProfile(),
+      skillCheck(Skill.PERCEPTION).withTag(AbilityCheckTag.SIGHT),
+      widerSnapshot,
+    );
+    expect(test.forcedOutcome).toEqual({ succeeded: false, source: "Blinded" });
+  });
 });
