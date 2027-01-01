@@ -23,13 +23,6 @@ describe("PartialAbilityScores", () => {
     expect(partialAbilityScores()).toBe(partialAbilityScores());
   });
 
-  it("constructs an empty frozen instance when init is omitted", () => {
-    const empty = new PartialAbilityScores();
-
-    expect(Object.isFrozen(empty)).toBe(true);
-    expect(Object.keys(empty)).toEqual([]);
-  });
-
   it("stores only provided ability scores as readonly properties", () => {
     const scores = new PartialAbilityScores({
       [Ability.INT]: 16,

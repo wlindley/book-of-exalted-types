@@ -40,7 +40,7 @@ Immutable, JSON-serializable collection of all six ability scores.
 Immutable, JSON-serializable collection of zero or more ability scores (e.g., inanimate objects with no scores or Sentient Magic Items with only Intelligence, Wisdom, and Charisma).
 
 - `partialAbilityScores()`: Returns an empty frozen `PartialAbilityScores` instance.
-- `new PartialAbilityScores(init?: PartialAbilityScoresInit)`: Validates every present score is a safe integer `>= 1` (throwing `RangeError` if invalid), stores only present abilities, and freezes the instance (`PartialAbilityScoresInit`: `Readonly<Partial<Record<Ability, number>>>`).
+- `new PartialAbilityScores(init: PartialAbilityScoresInit)`: Validates every present score is a safe integer `>= 1` (throwing `RangeError` if invalid), stores only present abilities, and freezes the instance (`PartialAbilityScoresInit`: `Readonly<Partial<Record<Ability, number>>>`).
 - **Properties**: optional `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`.
 - `scores.has(ability: Ability): boolean`: Returns `true` if `ability` has a score.
 - `scores.value(ability: Ability): number | undefined`: Returns the score for `ability`, or `undefined` if absent.

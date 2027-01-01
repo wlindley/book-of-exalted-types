@@ -23,7 +23,7 @@ export class PartialAbilityScores implements AbilityScoreLookup {
   declare readonly wisdom?: number;
   declare readonly charisma?: number;
 
-  constructor(init: PartialAbilityScoresInit = {}) {
+  constructor(init: PartialAbilityScoresInit) {
     const str = validateOptionalScore(init, Ability.STR);
     if (str !== undefined) this.strength = str;
     const dex = validateOptionalScore(init, Ability.DEX);
@@ -81,7 +81,7 @@ export class PartialAbilityScores implements AbilityScoreLookup {
   }
 }
 
-const EMPTY_PARTIAL_ABILITY_SCORES = new PartialAbilityScores();
+const EMPTY_PARTIAL_ABILITY_SCORES = new PartialAbilityScores({});
 
 export function partialAbilityScores(): PartialAbilityScores {
   return EMPTY_PARTIAL_ABILITY_SCORES;
