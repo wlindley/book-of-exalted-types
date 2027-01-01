@@ -91,14 +91,14 @@ describe("Creature.fromStatBlock", () => {
     expect(dragon.loadout.armorClassFormulas[0]?.allowsShield).toBe(true);
   });
 
-  it("keeps allowsShield false on synthesized Natural Armor when a no-shield formula wins with a shield", () => {
+  it("sets allowsShield false on synthesized Natural Armor when a no-shield formula beats base+shield", () => {
     const monk = statBlock({
       armorClass: 18, abilities: abilityScores({ [Ability.DEX]: 14, [Ability.WIS]: 16 }),
       shield: Shield.STANDARD,
       armorClassFormulas: [{ label: "Unarmored", base: 10, abilities: [Ability.DEX, Ability.WIS], requiresUnarmored: true, allowsShield: false }],
     });
     expect(monk.armorClass).toBe(18);
-    expect(monk.loadout.armorClassFormulas[1]?.allowsShield).toBe(false);
+    expect(monk.loadout.armorClassFormulas.find((f) => f.label === "Natural Armor")).toEqual({ label: "Natural Armor", base: 16, abilities: [Ability.DEX], requiresUnarmored: true, allowsShield: false });
   });
 
   it("adds a positive residual AC bonus when armored stat block exceeds armor AC", () => {
