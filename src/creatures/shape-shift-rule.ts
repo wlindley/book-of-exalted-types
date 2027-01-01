@@ -1,7 +1,12 @@
 import { assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export type ShapeShiftTemporaryHp = "none" | "form-max" | number;
-export type TemporaryHpChoice = "higher" | "replace" | "keep";
+
+export enum TemporaryHpChoice {
+  HIGHER = "higher",
+  REPLACE = "replace",
+  KEEP = "keep",
+}
 
 export interface ShapeShiftRuleInit {
   readonly retainCreatureType?: boolean;
@@ -30,7 +35,7 @@ export class ShapeShiftRule {
   constructor(init: ShapeShiftRuleInit = {}) {
     this.retainCreatureType = init.retainCreatureType ?? true;
     this.temporaryHp = normalizeTemporaryHp(init.temporaryHp);
-    this.temporaryHpChoice = init.temporaryHpChoice ?? "higher";
+    this.temporaryHpChoice = init.temporaryHpChoice ?? TemporaryHpChoice.HIGHER;
     this.clearTemporaryOnRevert = init.clearTemporaryOnRevert ?? false;
     this.endsAtZeroTemporaryHp = init.endsAtZeroTemporaryHp ?? false;
     if (init.source !== undefined) this.source = init.source;
