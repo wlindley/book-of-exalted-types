@@ -162,6 +162,27 @@ export class Weapon {
     return abilities.value(ability) < HEAVY_ABILITY_THRESHOLD;
   }
 
+  withId(id: string): Weapon {
+    const normalized = normalizeName(id, "Weapon id");
+    if (normalized === this.id) return this;
+    return new Weapon({
+      id: normalized,
+      baseId: this.baseId,
+      name: this.name,
+      category: this.category,
+      rangeKind: this.rangeKind,
+      damage: this.damage,
+      ...(this.versatileDamage !== undefined ? { versatileDamage: this.versatileDamage } : {}),
+      properties: this.properties,
+      ...(this.range !== undefined ? { range: this.range } : {}),
+      ...(this.ammunitionType !== undefined ? { ammunitionType: this.ammunitionType } : {}),
+      ...(this.twoHanded !== undefined ? { twoHanded: this.twoHanded } : {}),
+      ...(this.mastery !== undefined ? { mastery: this.mastery } : {}),
+      weightLb: this.weightLb,
+      ...(this.costCp !== undefined ? { costCp: this.costCp } : {}),
+    });
+  }
+
   static readonly CLUB = new Weapon({
     id: "club",
     name: "Club",

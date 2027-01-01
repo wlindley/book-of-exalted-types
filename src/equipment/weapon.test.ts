@@ -12,6 +12,7 @@ import {
   WeaponMastery,
   WeaponProperty,
   WeaponRangeKind,
+  equipmentProficiencies,
   isStandardWeaponProperty,
   weaponMastery,
   weaponProperty,
@@ -264,5 +265,93 @@ describe("Weapon", () => {
           weightLb: 0,
         }),
     ).toThrow(RangeError);
+  });
+
+  it("returns a frozen copy with normalized id while preserving baseId via withId", () => {
+    const copy = Weapon.DAGGER.withId("  Dagger-Offhand ");
+    expect(Object.isFrozen(copy)).toBe(true);
+    expect(copy.id).toBe("dagger-offhand");
+    expect(copy.baseId).toBe("dagger");
+  });
+
+  it("preserves all fields when copying a weapon with withId", () => {
+    const custom = new Weapon({
+      id: "flame-bow",
+      baseId: "longbow",
+      name: "Flame Longbow",
+      category: WeaponCategory.MARTIAL,
+      rangeKind: WeaponRangeKind.RANGED,
+      damage: damage(dice(1, D8), DamageType.PIERCING),
+      versatileDamage: damage(dice(1, D10), DamageType.PIERCING),
+      properties: [WeaponProperty.AMMUNITION, WeaponProperty.TWO_HANDED, WeaponProperty.RANGE],
+      range: { normal: 150, long: 600 },
+      ammunitionType: "Arrows",
+      twoHanded: "always",
+      mastery: WeaponMastery.SLOW,
+      weightLb: 2,
+      costCp: 5000,
+    });
+    const copy = custom.withId("flame-bow-2");
+    expect(copy.baseId).toBe("longbow");
+    expect(copy.name).toBe("Flame Longbow");
+    expect(copy.category).toBe(WeaponCategory.MARTIAL);
+    expect(copy.rangeKind).toBe(WeaponRangeKind.RANGED);
+    expect(copy.damage).toBe(custom.damage);
+    expect(copy.versatileDamage).toBe(custom.versatileDamage);
+    expect(copy.properties).toEqual(custom.properties);
+    expect(copy.range).toEqual(custom.range);
+    expect(copy.ammunitionType).toBe("Arrows");
+    expect(copy.twoHanded).toBe("always");
+    expect(copy.mastery).toBe(WeaponMastery.SLOW);
+    expect(copy.weightLb).toBe(2);
+    expect(copy.costCp).toBe(5000);
+  });
+
+  it("omits absent optional fields when copying with withId", () => {
+    const bare = new Weapon({
+      id: "stick",
+      name: "Stick",
+      category: WeaponCategory.SIMPLE,
+      rangeKind: WeaponRangeKind.MELEE,
+      damage: damage(dice(1, D6), DamageType.BLUDGEONING),
+      weightLb: 1,
+    });
+    const copy = bare.withId("stick-2");
+    expect(copy.versatileDamage).toBeUndefined();
+    expect(copy.range).toBeUndefined();
+    expect(copy.ammunitionType).toBeUndefined();
+    expect(copy.twoHanded).toBeUndefined();
+    expect(copy.mastery).toBeUndefined();
+    expect(copy.costCp).toBeUndefined();
+  });
+
+  it("returns this when withId matches the current normalized id (no-op identity)", () => {
+    const dagger = Weapon.DAGGER;
+    expect(dagger.withId("  DAGGER ")).toBe(dagger);
+  });
+
+  it("rejects a blank id in withId", () => {
+    expect(() => Weapon.DAGGER.withId("   ")).toThrow(RangeError);
+  });
+
+  it("preserves baseId proficiency matching after withId", () => {
+    const offhand = Weapon.DAGGER.withId("dagger-offhand");
+    const profs = equipmentProficiencies().withWeapon(Weapon.DAGGER);
+    expect(profs.hasWeaponProficiency(offhand)).toBe(true);
+  });
+
+  it("preserves baseId mastery matching after withId", () => {
+    const offhand = Weapon.DAGGER.withId("dagger-offhand");
+    const profs = equipmentProficiencies().withWeaponMastery(Weapon.DAGGER);
+    expect(profs.hasWeaponMastery(offhand)).toBe(true);
+  });
+
+  it("serializes a withId weapon to plain JSON preserving id, baseId, and weapon fields", () => {
+    const offhand = Weapon.DAGGER.withId("dagger-offhand");
+    const parsed = JSON.parse(JSON.stringify(offhand));
+    expect(parsed).toEqual({
+      ...JSON.parse(JSON.stringify(Weapon.DAGGER)),
+      id: "dagger-offhand",
+    });
   });
 });
