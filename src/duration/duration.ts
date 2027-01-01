@@ -3,9 +3,43 @@ import { assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/vali
 
 export type { TimeDurationSpec };
 
-export type TurnPhase = "start" | "end";
-export type RestType = "short" | "long";
-export type RestExpiry = RestType | "any";
+export enum DurationKind {
+  INDEFINITE = "indefinite",
+  TIME = "time",
+  UNTIL_TURN = "until-turn",
+  REST = "rest",
+  CONCENTRATION = "concentration",
+}
+
+export const ALL_DURATION_KINDS = Object.freeze([
+  DurationKind.INDEFINITE,
+  DurationKind.TIME,
+  DurationKind.UNTIL_TURN,
+  DurationKind.REST,
+  DurationKind.CONCENTRATION,
+] as const);
+
+export enum TurnPhase {
+  START = "start",
+  END = "end",
+}
+
+export const ALL_TURN_PHASES = Object.freeze([TurnPhase.START, TurnPhase.END] as const);
+
+export enum RestType {
+  SHORT = "short",
+  LONG = "long",
+}
+
+export const ALL_REST_TYPES = Object.freeze([RestType.SHORT, RestType.LONG] as const);
+
+export enum RestExpiry {
+  SHORT = "short",
+  LONG = "long",
+  ANY = "any",
+}
+
+export const ALL_REST_EXPIRIES = Object.freeze([RestExpiry.SHORT, RestExpiry.LONG, RestExpiry.ANY] as const);
 
 export interface Duration {
   readonly kind: string;
@@ -44,7 +78,7 @@ abstract class DurationBase implements Duration {
 }
 
 export class IndefiniteDuration extends DurationBase {
-  readonly kind = "indefinite" as const;
+  readonly kind = DurationKind.INDEFINITE;
 
   constructor() {
     super();
@@ -67,7 +101,7 @@ function resolvePositiveSeconds(duration: TimeDurationSpec | number, label: stri
 }
 
 export class TimeDuration extends DurationBase {
-  readonly kind = "time" as const;
+  readonly kind = DurationKind.TIME;
   readonly remainingSeconds: number;
 
   constructor(duration: TimeDurationSpec | number) {
@@ -92,7 +126,7 @@ export class TimeDuration extends DurationBase {
 }
 
 export class TurnDuration extends DurationBase {
-  readonly kind = "until-turn" as const;
+  readonly kind = DurationKind.UNTIL_TURN;
   readonly actorId: string;
   readonly phase: TurnPhase;
   readonly turnsRemaining: number;
@@ -123,7 +157,7 @@ export class TurnDuration extends DurationBase {
 }
 
 export class RestDuration extends DurationBase {
-  readonly kind = "rest" as const;
+  readonly kind = DurationKind.REST;
   readonly rest: RestExpiry;
 
   constructor(rest: RestExpiry) {
@@ -133,7 +167,11 @@ export class RestDuration extends DurationBase {
   }
 
   override finishRest(rest: RestType): RestDuration | undefined {
-    return this.rest === "any" || this.rest === rest ? undefined : this;
+    switch (this.rest) {
+      case RestExpiry.ANY: return undefined;
+      case RestExpiry.SHORT: return rest === RestType.SHORT ? undefined : this;
+      case RestExpiry.LONG: return rest === RestType.LONG ? undefined : this;
+    }
   }
 
   override equals(other: Duration): boolean {
@@ -147,7 +185,7 @@ export interface ConcentrationDurationOptions {
 }
 
 export class ConcentrationDuration extends DurationBase {
-  readonly kind = "concentration" as const;
+  readonly kind = DurationKind.CONCENTRATION;
   readonly casterId: string;
   readonly effectId?: string;
   readonly remainingSeconds?: number;
@@ -189,11 +227,11 @@ export class ConcentrationDuration extends DurationBase {
 }
 
 export type SerializedDuration =
-  | { readonly kind: "indefinite" }
-  | { readonly kind: "time"; readonly remainingSeconds: number }
-  | { readonly kind: "until-turn"; readonly actorId: string; readonly phase: TurnPhase; readonly turnsRemaining?: number }
-  | { readonly kind: "rest"; readonly rest: RestExpiry }
-  | { readonly kind: "concentration"; readonly casterId: string; readonly effectId?: string; readonly remainingSeconds?: number };
+  | { readonly kind: DurationKind.INDEFINITE }
+  | { readonly kind: DurationKind.TIME; readonly remainingSeconds: number }
+  | { readonly kind: DurationKind.UNTIL_TURN; readonly actorId: string; readonly phase: TurnPhase; readonly turnsRemaining?: number }
+  | { readonly kind: DurationKind.REST; readonly rest: RestExpiry }
+  | { readonly kind: DurationKind.CONCENTRATION; readonly casterId: string; readonly effectId?: string; readonly remainingSeconds?: number };
 
 export type DurationInput = Duration | SerializedDuration | TimeDurationSpec;
 
@@ -202,11 +240,11 @@ export function normalizeDuration(input?: DurationInput): Duration {
   if ("advanceTime" in input) return input;
   if ("kind" in input) {
     switch (input.kind) {
-      case "indefinite": return INDEFINITE_DURATION;
-      case "time": return new TimeDuration(input.remainingSeconds);
-      case "until-turn": return new TurnDuration(input.actorId, input.phase, input.turnsRemaining);
-      case "rest": return new RestDuration(input.rest);
-      case "concentration": {
+      case DurationKind.INDEFINITE: return INDEFINITE_DURATION;
+      case DurationKind.TIME: return new TimeDuration(input.remainingSeconds);
+      case DurationKind.UNTIL_TURN: return new TurnDuration(input.actorId, input.phase, input.turnsRemaining);
+      case DurationKind.REST: return new RestDuration(input.rest);
+      case DurationKind.CONCENTRATION: {
         const opts: { effectId?: string; duration?: number } = {};
         if (input.effectId !== undefined) opts.effectId = input.effectId;
         if (input.remainingSeconds !== undefined) opts.duration = input.remainingSeconds;
