@@ -83,7 +83,7 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 - Closed enums `WeaponCategory` (`SIMPLE`, `MARTIAL`) and `WeaponRangeKind` (`MELEE`, `RANGED`), paired with frozen `ALL_WEAPON_CATEGORIES` and `ALL_WEAPON_RANGE_KINDS` tuples.
 - Branded string union `WeaponProperty` (`StandardWeaponProperty | CustomWeaponProperty`) with all 10 SRD 5.2.1 constants, `STANDARD_WEAPON_PROPERTIES`, `weaponProperty(name)`, and `isStandardWeaponProperty(value)`.
 - `new Weapon(init: WeaponInit)`: Constructs a frozen `Weapon` value object (`id`, `baseId`, `name`, `category`, `rangeKind`, `damage: DamagePool`, optional `versatileDamage: DamagePool`, `properties`, optional `range: WeaponRange` (`{ normal, long }`), optional `ammunitionType`, optional `twoHanded: TwoHandedMode` (`"always" | "unmounted"`), optional `mastery`, `weightLb`, optional `costCp`).
-- `weapon.hasProperty(property: WeaponProperty): boolean` & `weapon.hasHeavyDisadvantageFor(abilities: AbilityScores): boolean`.
+- `weapon.hasProperty(property: WeaponProperty): boolean`, `weapon.hasHeavyDisadvantageFor(abilities: AbilityScores): boolean`, & `weapon.withId(id: string): Weapon` (returns a frozen copy with normalized `id` while preserving `baseId` and all other fields, or `this` on no-op—enabling multiple distinct instances of identical weapon presets in a loadout).
 - All 38 SRD 5.2.1 weapon presets as static properties on `Weapon` (and `Weapon.SRD_ALL`).
 
 ### `Tool`, `STANDARD_TOOLS`, `tool()`, & `toolAbilityOf()`
