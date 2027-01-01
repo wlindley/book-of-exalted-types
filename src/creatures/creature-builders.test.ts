@@ -198,7 +198,7 @@ describe("Creature builders", () => {
   });
 
   it("updates loadout", () => {
-    const next = new Loadout();
+    const next = new Loadout({});
     expect(makeHero().withLoadout(next).loadout).toBe(next);
   });
   it("returns the same instance when withLoadout is unchanged", () => {

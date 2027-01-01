@@ -60,7 +60,7 @@ describe("Creature shape-shifting (replace mode)", () => {
     expect(reverted.conditions.isImmuneTo(Condition.FRIGHTENED)).toBe(false);
   });
   it("reverts Polymorph restoring base stats, carrying live HP, and clearing form Temp HP", () => {
-    const hero = baseHero({ abilities: abilityScores({ [Ability.STR]: 16 }), loadout: loadout({ armor: Armor.PLATE }) });
+    const hero = baseHero({ abilities: abilityScores({ [Ability.STR]: 16 }), loadout: loadout().withArmor(Armor.PLATE) });
     const ape = beastForm({ abilities: abilityScores({ [Ability.STR]: 23 }), armorClass: 12, hitPoints: 157 });
     const reverted = hero.shapeShift(ape, ShapeShiftRule.POLYMORPH)
       .withHitPoints(hitPoints(40, { current: 32, temporary: 80, zeroHpRule: ZeroHpRule.DEATH_SAVES })).revertForm();
@@ -85,7 +85,7 @@ describe("Creature shape-shifting (replace mode)", () => {
     expect(shifted.revertForm().hitPoints.temporary).toBe(200);
   });
   it("recomputes from baseForm when re-shifting an already shape-shifted creature", () => {
-    const hero = baseHero({ type: CreatureType.HUMANOID, loadout: loadout({ armor: Armor.PLATE }) });
+    const hero = baseHero({ type: CreatureType.HUMANOID, loadout: loadout().withArmor(Armor.PLATE) });
     const wolfForm = hero
       .shapeShift(beastForm({ type: CreatureType.DRAGON }), ShapeShiftRule.TRUE_POLYMORPH)
       .shapeShift(beastForm({ type: CreatureType.BEAST }), ShapeShiftRule.POLYMORPH);

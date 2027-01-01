@@ -78,15 +78,17 @@ function reconcileStatBlockAc(baseLoadout: Loadout, init: CreatureStatBlockInit)
 
 function buildStatBlockLoadout(init: CreatureStatBlockInit): Loadout {
   assertSafeIntegerAtLeast(init.armorClass, 0, "armorClass");
-  const baseLoadout = loadout({
-    ...(init.armor !== undefined ? { armor: init.armor } : {}),
-    ...(init.shield !== undefined ? { shield: init.shield } : {}),
-    ...(init.weapons !== undefined ? { weapons: init.weapons } : {}),
-    ...(init.tools !== undefined ? { tools: init.tools } : {}),
-    proficiencies: grantGearProficiencies(init),
-    ...(init.armorClassFormulas !== undefined ? { armorClassFormulas: init.armorClassFormulas } : {}),
-    ...(init.armorClassBonuses !== undefined ? { armorClassBonuses: init.armorClassBonuses } : {}),
-  });
+  let baseLoadout = loadout().withProficiencies(grantGearProficiencies(init));
+  if (init.armor !== undefined) baseLoadout = baseLoadout.withArmor(init.armor);
+  if (init.shield !== undefined) baseLoadout = baseLoadout.withShield(init.shield);
+  if (init.weapons !== undefined) baseLoadout = baseLoadout.withWeapon(init.weapons);
+  if (init.tools !== undefined) baseLoadout = baseLoadout.withTool(init.tools);
+  for (const formula of init.armorClassFormulas ?? []) {
+    baseLoadout = baseLoadout.withArmorClassFormula(formula);
+  }
+  for (const bonus of init.armorClassBonuses ?? []) {
+    baseLoadout = baseLoadout.plusArmorClass(bonus.value, bonus.source);
+  }
   return reconcileStatBlockAc(baseLoadout, init);
 }
 

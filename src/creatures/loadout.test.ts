@@ -20,13 +20,12 @@ describe("Loadout", () => {
   });
 
   it("delegates armorClassBreakdown with armor, shield, proficiencies, formulas, and bonuses", () => {
-    const gear = loadout({
-      armor: Armor.CHAIN_MAIL,
-      shield: Shield.STANDARD,
-      proficiencies: equipmentProficiencies().withShieldTraining(),
-      armorClassFormulas: [{ label: "Mage Armor", base: 13, abilities: [Ability.DEX], requiresUnarmored: true }],
-      armorClassBonuses: [{ value: 1, source: "Defense" }],
-    });
+    const gear = loadout()
+      .withArmor(Armor.CHAIN_MAIL)
+      .withShield(Shield.STANDARD)
+      .withProficiencies(equipmentProficiencies().withShieldTraining())
+      .withArmorClassFormula({ label: "Mage Armor", base: 13, abilities: [Ability.DEX], requiresUnarmored: true })
+      .plusArmorClass(1, "Defense");
     const breakdown = gear.armorClassBreakdown(abilityScores({ [Ability.DEX]: 14 }));
     expect(breakdown.base).toBe(16);
     expect(breakdown.shieldBonus).toBe(2);
@@ -36,7 +35,7 @@ describe("Loadout", () => {
   });
 
   it("delegates speedPenaltyFor to equipped armor", () => {
-    const gear = loadout({ armor: Armor.CHAIN_MAIL });
+    const gear = loadout().withArmor(Armor.CHAIN_MAIL);
     expect(gear.speedPenaltyFor(abilityScores({ [Ability.STR]: 12 }))).toBe(10);
   });
 
@@ -45,40 +44,43 @@ describe("Loadout", () => {
   });
 
   it("omits zero-value armor class bonuses", () => {
-    expect(loadout({ armorClassBonuses: [{ value: 0 }] }).armorClassBonuses).toEqual([]);
-    expect(loadout({ armorClassBonuses: [{ value: 0 }, { value: 2, source: "Shield of Faith" }] }).armorClassBonuses).toEqual([
-      { value: 2, source: "Shield of Faith" },
-    ]);
+    expect(new Loadout({ armorClassBonuses: [{ value: 0 }] }).armorClassBonuses).toEqual([]);
+    expect(
+      new Loadout({ armorClassBonuses: [{ value: 0 }, { value: 2, source: "Shield of Faith" }] }).armorClassBonuses,
+    ).toEqual([{ value: 2, source: "Shield of Faith" }]);
   });
 
   it("normalizes negative zero on formula base and maxDexBonus", () => {
-    const gear = loadout({ armorClassFormulas: [{ base: -0, abilities: [Ability.DEX], maxDexBonus: -0 }] });
+    const gear = new Loadout({ armorClassFormulas: [{ base: -0, abilities: [Ability.DEX], maxDexBonus: -0 }] });
     expect(Object.is(gear.armorClassFormulas[0]?.base, 0)).toBe(true);
     expect(Object.is(gear.armorClassFormulas[0]?.maxDexBonus, 0)).toBe(true);
   });
 
   it("deeply freezes armor class formulas", () => {
-    const gear = loadout({
+    const gear = new Loadout({
       armorClassFormulas: [{ base: 13, abilities: [Ability.DEX], maxDexBonus: 2, allowsShield: false }],
     });
     expect(Object.isFrozen(gear.armorClassFormulas)).toBe(true);
+    expect(gear.armorClassFormulas[0]).toBeDefined();
     expect(Object.isFrozen(gear.armorClassFormulas[0])).toBe(true);
+    expect(gear.armorClassFormulas[0]?.abilities).toBeDefined();
     expect(Object.isFrozen(gear.armorClassFormulas[0]?.abilities)).toBe(true);
   });
 
   it("deeply freezes armor class bonuses", () => {
-    const gear = loadout({ armorClassBonuses: [{ value: 1 }] });
+    const gear = new Loadout({ armorClassBonuses: [{ value: 1 }] });
     expect(Object.isFrozen(gear.armorClassBonuses)).toBe(true);
+    expect(gear.armorClassBonuses[0]).toBeDefined();
     expect(Object.isFrozen(gear.armorClassBonuses[0])).toBe(true);
   });
 
   it("serializes enumerable properties via JSON.stringify", () => {
-    const gear = loadout({
-      armor: Armor.LEATHER, shield: Shield.STANDARD,
-      proficiencies: equipmentProficiencies().withShieldTraining(),
-      armorClassFormulas: [{ label: "Mage Armor", base: 13, abilities: [Ability.DEX] }],
-      armorClassBonuses: [{ value: 1, source: "Ring of Protection" }],
-    });
+    const gear = loadout()
+      .withArmor(Armor.LEATHER)
+      .withShield(Shield.STANDARD)
+      .withProficiencies(equipmentProficiencies().withShieldTraining())
+      .withArmorClassFormula({ label: "Mage Armor", base: 13, abilities: [Ability.DEX] })
+      .plusArmorClass(1, "Ring of Protection");
     const json = JSON.parse(JSON.stringify(gear));
     expect(json.armor.id).toBe(Armor.LEATHER.id);
     expect(json.shield.id).toBe(Shield.STANDARD.id);
@@ -88,22 +90,22 @@ describe("Loadout", () => {
   });
 
   it("rejects negative armor class formula base", () => {
-    expect(() => loadout({ armorClassFormulas: [{ base: -1, abilities: [] }] })).toThrow(RangeError);
+    expect(() => new Loadout({ armorClassFormulas: [{ base: -1, abilities: [] }] })).toThrow(RangeError);
   });
 
   it("rejects non-integer armor class formula base", () => {
-    expect(() => loadout({ armorClassFormulas: [{ base: 10.5, abilities: [] }] })).toThrow(RangeError);
+    expect(() => new Loadout({ armorClassFormulas: [{ base: 10.5, abilities: [] }] })).toThrow(RangeError);
   });
 
   it("rejects negative armor class formula maxDexBonus", () => {
-    expect(() => loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: -1 }] })).toThrow(RangeError);
+    expect(() => new Loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: -1 }] })).toThrow(RangeError);
   });
 
   it("rejects non-integer armor class formula maxDexBonus", () => {
-    expect(() => loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: 1.5 }] })).toThrow(RangeError);
+    expect(() => new Loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: 1.5 }] })).toThrow(RangeError);
   });
 
   it("rejects non-integer armor class bonus", () => {
-    expect(() => loadout({ armorClassBonuses: [{ value: 1.5 }] })).toThrow(RangeError);
+    expect(() => new Loadout({ armorClassBonuses: [{ value: 1.5 }] })).toThrow(RangeError);
   });
 });

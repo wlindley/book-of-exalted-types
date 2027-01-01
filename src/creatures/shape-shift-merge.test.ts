@@ -130,19 +130,19 @@ describe("Creature shape-shifting (merge mode)", () => {
     expect(shifted.savingThrows.proficiencies).toEqual([]);
   });
   it("replaces worn equipment by default under Wild Shape", () => {
-    const druid = baseHero({ loadout: loadout({ armor: Armor.HIDE }) });
+    const druid = baseHero({ loadout: loadout().withArmor(Armor.HIDE) });
     const wolf = beastForm();
     const shifted = druid.shapeShift(wolf, ShapeShiftRule.wildShape());
     expect(shifted.loadout).toBe(wolf.loadout);
     expect(shifted.loadout.armor).toBeUndefined();
   });
   it("keeps worn equipment when equipmentMode is KEEP", () => {
-    const druid = baseHero({ loadout: loadout({ armor: Armor.HIDE }) });
+    const druid = baseHero({ loadout: loadout().withArmor(Armor.HIDE) });
     const kept = druid.shapeShift(beastForm(), ShapeShiftRule.wildShape({ equipmentMode: ShapeShiftEquipmentMode.KEEP }));
     expect(kept.loadout).toBe(druid.loadout);
   });
   it("restores proficiency bonus, skills, saving throws, and loadout on revertForm", () => {
-    const druid = baseHero({ loadout: loadout({ armor: Armor.HIDE }) });
+    const druid = baseHero({ loadout: loadout().withArmor(Armor.HIDE) });
     const reverted = druid.shapeShift(beastForm(), ShapeShiftRule.wildShape()).revertForm();
     expect(reverted.proficiencyBonus).toBe(druid.proficiencyBonus);
     expect(reverted.skills).toBe(druid.skills);
