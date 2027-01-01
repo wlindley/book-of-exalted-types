@@ -40,7 +40,7 @@ export {
 } from "./object-tables.js";
 export {
   ShapeShiftRule,
+  TemporaryHpChoice,
   type ShapeShiftRuleInit,
   type ShapeShiftTemporaryHp,
-  type TemporaryHpChoice,
 } from "./shape-shift-rule.js";

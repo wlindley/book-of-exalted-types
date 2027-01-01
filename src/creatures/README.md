@@ -22,6 +22,7 @@ import {
   ShapeShiftRule,
   Size,
   Speed,
+  TemporaryHpChoice,
   creature,
   creatureType,
   gameObject,
@@ -54,7 +55,6 @@ import {
   type SpeedInit,
   type StandardCreatureType,
   type StandardSense,
-  type TemporaryHpChoice,
 } from "book-of-exalted-types/creatures";
 ```
 
