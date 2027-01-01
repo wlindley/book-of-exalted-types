@@ -18,6 +18,10 @@ describe("IndefiniteDuration and TimeDuration", () => {
     expect(TimeDuration.from({ minutes: 1, seconds: 30 }).remainingSeconds).toBe(90);
   });
 
+  it("accepts TimeDurationSpec directly in TimeDuration constructor", () => {
+    expect(new TimeDuration({ minutes: 1, seconds: 30 }).remainingSeconds).toBe(90);
+  });
+
   it("accepts TimeDurationSpec directly in withCondition", () => {
     const state = conditions().withCondition(Condition.POISONED, { source: "Trap", duration: { minutes: 1 } });
     expect(state.entries[0]!.duration).toEqual(new TimeDuration(60));
@@ -31,6 +35,7 @@ describe("IndefiniteDuration and TimeDuration", () => {
     expect(() => TimeDuration.from({ days: Number.MAX_SAFE_INTEGER })).toThrow(RangeError);
   });
   it("rejects negative seconds in TimeDuration.advanceTime", () => { expect(() => new TimeDuration(10).advanceTime(-5)).toThrow(RangeError); });
+  it("rejects negative seconds in IndefiniteDuration.advanceTime", () => { expect(() => INDEFINITE_DURATION.advanceTime(-5)).toThrow(RangeError); });
 
   it("returns the same frozen TimeDuration when advanceTime receives 0", () => {
     const duration = new TimeDuration(10);

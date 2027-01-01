@@ -2,10 +2,10 @@ import {
   InterceptorRegistry, runObservers, runTransform,
   type ContextField, type MaybePromise, type OptionsArgs, type PrioritizedInterceptor,
 } from "../internal/interceptors.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { NonExhaustionCondition } from "./condition-type.js";
 import {
-  Conditions, normalizeNonExhaustion, sameEntry, type ConditionEntry, type ConditionEntryOptions,
+  Conditions, MAX_EXHAUSTION, normalizeNonExhaustion, sameEntry, type ConditionEntry, type ConditionEntryOptions,
   type ConditionRemovalFilter, type ConditionSubject,
 } from "./conditions.js";
 import {
@@ -118,7 +118,8 @@ export class BeforeConditionChangeEvent<TContext = undefined, TChange extends Co
     });
     return this.#with({ proposed });
   }
-  withExhaustionLevel(level: number): BeforeConditionChangeEvent<TContext, TChange> {
+  withExhaustion(level: number): BeforeConditionChangeEvent<TContext, TChange> {
+    assertIntegerInRange(level, 0, MAX_EXHAUSTION, "exhaustion");
     if (this.prevented) return this;
     return this.#with({ proposed: this.proposed.withExhaustion(level) });
   }

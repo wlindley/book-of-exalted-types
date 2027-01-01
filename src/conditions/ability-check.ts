@@ -31,7 +31,12 @@ function evaluateSingle(
   snapshot: ConditionAbilityCheckSnapshot,
 ): AppliedD20Conditions<AbilityCheckContext> {
   const base = profile.d20Test(check);
-  return applyConditionsToD20Test(base, { test: base.context, ...snapshot });
+  return applyConditionsToD20Test(base, {
+    test: base.context,
+    ...(snapshot.actor !== undefined ? { actor: snapshot.actor } : {}),
+    ...(snapshot.target !== undefined ? { target: snapshot.target } : {}),
+    ...(snapshot.visibleOriginIds !== undefined ? { visibleOriginIds: snapshot.visibleOriginIds } : {}),
+  });
 }
 
 function flatBonusOf(test: D20Test<AbilityCheckContext>): bigint {

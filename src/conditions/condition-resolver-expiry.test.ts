@@ -148,10 +148,10 @@ describe("ConditionResolver expiry commands", () => {
     expect(frozen).toBe(true);
   });
 
-  it("allows scoped finish-rest interceptor to adjust Exhaustion via withExhaustionLevel", async () => {
+  it("allows scoped finish-rest interceptor to adjust Exhaustion via withExhaustion", async () => {
     const resolver = new ConditionResolver();
     resolver.register("finish-rest", {
-      beforeChange: (event) => (event.change.rest === "long" ? event.withExhaustionLevel(event.previous.exhaustion) : undefined),
+      beforeChange: (event) => (event.change.rest === "long" ? event.withExhaustion(event.previous.exhaustion) : undefined),
     });
     const transition = await resolver.resolve({ conditions: conditions().withExhaustion(3) }, finishRest("long"));
     expect(transition.next.exhaustion).toBe(3);

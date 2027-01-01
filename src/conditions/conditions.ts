@@ -149,11 +149,11 @@ export class Conditions {
   readonly immunities: readonly ConditionImmunityEntry[];
   readonly exhaustion: number;
 
-  constructor(init?: ConditionsInit) {
-    const level = init?.exhaustion ?? 0;
+  constructor(init: ConditionsInit) {
+    const level = init.exhaustion ?? 0;
     assertIntegerInRange(level, 0, MAX_EXHAUSTION, "exhaustion");
-    this.immunities = dedupeImmunities(init?.immunities);
-    this.entries = buildEntries(init?.entries, this.immunities);
+    this.immunities = dedupeImmunities(init.immunities);
+    this.entries = buildEntries(init.entries, this.immunities);
     this.exhaustion = level + 0;
     Object.freeze(this);
   }
@@ -235,8 +235,15 @@ export class Conditions {
 
   withoutCondition(target: NonExhaustionCondition, sourceOrFilter?: string | ConditionRemovalFilter): Conditions {
     const options = typeof sourceOrFilter === "string" ? { source: sourceOrFilter } : sourceOrFilter;
+    const filter: ConditionRemovalFilter | undefined =
+      options === undefined
+        ? undefined
+        : {
+            ...(options.source !== undefined ? { source: options.source } : {}),
+            ...(options.originId !== undefined ? { originId: assertNonEmptyId(options.originId, "originId") } : {}),
+          };
     const normalized = normalizeNonExhaustion(target);
-    const next = this.entries.filter((entry) => !matchesFilter(entry, normalized, options));
+    const next = this.entries.filter((entry) => !matchesFilter(entry, normalized, filter));
     if (next.length === this.entries.length) return this;
     const candidate = this.#with({ entries: next });
     return candidate.entries.length === this.entries.length &&
@@ -311,8 +318,8 @@ export class Conditions {
   }
 
   advanceTurn(actorId: string, phase: TurnPhase): Conditions {
-    assertNonEmptyId(actorId, "actorId");
-    return this.#tickEntries((duration) => duration.advanceTurn(actorId, phase));
+    const trimmed = assertNonEmptyId(actorId, "actorId");
+    return this.#tickEntries((duration) => duration.advanceTurn(trimmed, phase));
   }
 
   finishRest(rest: RestType): Conditions {
@@ -321,14 +328,14 @@ export class Conditions {
   }
 
   endConcentration(casterId: string, effectId?: string): Conditions {
-    assertNonEmptyId(casterId, "casterId");
-    if (effectId !== undefined) assertNonEmptyId(effectId, "effectId");
-    return this.#tickEntries((duration) => duration.endConcentration(casterId, effectId));
+    const trimmedCaster = assertNonEmptyId(casterId, "casterId");
+    const trimmedEffect = effectId !== undefined ? assertNonEmptyId(effectId, "effectId") : undefined;
+    return this.#tickEntries((duration) => duration.endConcentration(trimmedCaster, trimmedEffect));
   }
 }
 
-const EMPTY_CONDITIONS = new Conditions();
+const EMPTY_CONDITIONS = new Conditions({});
 
-export function conditions(init?: ConditionsInit): Conditions {
-  return init === undefined ? EMPTY_CONDITIONS : new Conditions(init);
+export function conditions(): Conditions {
+  return EMPTY_CONDITIONS;
 }

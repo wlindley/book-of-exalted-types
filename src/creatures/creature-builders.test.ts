@@ -171,7 +171,7 @@ describe("Creature builders", () => {
   });
 
   it("updates conditions", () => {
-    const next = new Conditions();
+    const next = new Conditions({});
     expect(makeHero().withConditions(next).conditions).toBe(next);
   });
   it("returns the same instance when withConditions is unchanged", () => {

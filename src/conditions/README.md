@@ -89,7 +89,7 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 Polymorphic, JSON-serializable condition durations.
 
 - `INDEFINITE_DURATION` / `new IndefiniteDuration()`: Shared frozen singleton (`kind: "indefinite"`) used whenever `duration` is omitted on a condition entry.
-- `new TimeDuration(remainingSeconds: number)` / `TimeDuration.from(spec: TimeDurationSpec)`: Frozen time-based duration (`kind: "time"`, `remainingSeconds >= 1`), normalizing `TimeDurationSpec` (`{ rounds?, seconds?, minutes?, hours?, days? }`, 1 round = 6s, 1 min = 60s, 1 hr = 3600s, 1 day = 86400s).
+- `new TimeDuration(duration: TimeDurationSpec | number)` / `TimeDuration.from(spec: TimeDurationSpec)`: Frozen time-based duration (`kind: "time"`, `remainingSeconds >= 1`), normalizing `TimeDurationSpec` (`{ rounds?, seconds?, minutes?, hours?, days? }`, 1 round = 6s, 1 min = 60s, 1 hr = 3600s, 1 day = 86400s).
 - `new TurnDuration(actorId: string, phase: TurnPhase, turnsRemaining?: number)`: Frozen turn-boundary duration (`kind: "until-turn"`, `TurnPhase = "start" | "end"`, `turnsRemaining` defaulting to `1`).
 - `new RestDuration(rest: RestExpiry)`: Frozen rest-expiry duration (`kind: "rest"`, `RestExpiry = "short" | "long" | "any"`).
 - `new ConcentrationDuration(casterId: string, options?: ConcentrationDurationOptions)`: Frozen concentration duration (`kind: "concentration"`, optional `effectId` and optional `duration: TimeDurationSpec | number` time cap stored as `remainingSeconds` and ticked by `advanceTime`).
@@ -100,8 +100,8 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 
 - `MAX_EXHAUSTION`: `6` (lethal Exhaustion threshold in SRD 5.2.1).
 - `ConditionSubject`: Narrow structural interface `{ readonly conditions: Conditions; readonly id?: string }` implemented by higher-level entities (such as `Creature`).
-- `conditions(init?: ConditionsInit)`: Returns the shared empty frozen `Conditions` instance when `init` is omitted, or a new `Conditions(init)`.
-- `new Conditions(init?: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries`, `immunities`, `exhaustion` in `0..6`), deduplicating entries (including duration equality), validating non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring indefinite `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
+- `conditions()`: Returns the shared empty frozen `Conditions` instance.
+- `new Conditions(init: ConditionsInit)`: Constructs a deeply frozen `Conditions` instance (`entries?: readonly ConditionEntryInit[]`, `immunities?: readonly ConditionImmunityEntry[]`, `exhaustion` in `0..6`), deduplicating entries (including duration equality), validating and trimming non-empty `originId`, and enforcing SRD 5.2.1's `Unconscious` → `Prone` invariant (ensuring indefinite `Prone` is present whenever `Unconscious` is active and not immune to `Prone`).
 - `state.entries: readonly ConditionEntry[]`: Frozen list of `{ condition, duration, source?, originId? }` entries.
 - `state.immunities: readonly ConditionImmunityEntry[]`: Frozen list of `{ condition, source? }` immunity entries.
 - `state.exhaustion: number`: Current Exhaustion level (`0..6`).
@@ -116,7 +116,7 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.has(target: Condition): boolean`: Returns `true` when `target` is active (including implied `Incapacitated` and `Exhaustion`) and not suppressed by immunity.
 - `state.originsOf(target: Condition): readonly string[]`: Returns frozen, deduplicated, case-sensitive `originId`s of active non-suppressed entries for `target` (returns `[]` when immune or for `Exhaustion`).
 - `state.withCondition(target: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): Conditions`: Appends a condition entry with a source string shorthand or `{ source?, originId?, duration? }` options (no-op returning the same frozen instance if immune or an identical entry already exists).
-- `state.withoutCondition(target: NonExhaustionCondition, sourceOrFilter?: string | ConditionRemovalFilter): Conditions`: Removes entries matching `target` (and optional source string or `{ source?, originId? }` filters), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
+- `state.withoutCondition(target: NonExhaustionCondition, sourceOrFilter?: string | ConditionRemovalFilter): Conditions`: Removes entries matching `target` (and optional source string or `{ source?, originId? }` filters, eagerly trimming and validating non-empty `originId`), keeping `Prone` intact while `Unconscious` (unless immune to `Prone`).
 - `state.withImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Adds immunity to one or more conditions without stripping existing entries.
 - `state.withoutImmunity(target: Condition | readonly Condition[], source?: string): Conditions`: Removes matching immunities (automatically applying `Prone` if `Prone` immunity ends while `Unconscious`).
 - `state.withExhaustion(level: number): Conditions`: Sets absolute Exhaustion level (`0..6`; no-op if unchanged or increasing while immune to `Exhaustion`).
@@ -151,10 +151,10 @@ Factory returning a `DefenseInterceptor<TContext>` (from `book-of-exalted-types/
 ### `ConditionResolver<TContext>`, Commands, & Lifecycle Events
 Async priority-ordered resolution pipeline for condition state changes returning frozen `{ previous, next, ... }` transition records.
 
-- **Commands**: `applyCondition(condition, sourceOrOptions?)`, `removeCondition(condition, sourceOrFilter?)`, `increaseExhaustionBy(levels)`, `reduceExhaustionBy(levels)`, `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)` produce serializable `ConditionChange` objects (`ConditionChangeKind`, `ConditionChangeOf<K>`).
+- **Commands**: `applyCondition(condition, sourceOrOptions?)` (`ApplyConditionChange`), `removeCondition(condition, sourceOrFilter?)` (`RemoveConditionChange`), `increaseExhaustionBy(levels)` (`IncreaseExhaustionChange`), `reduceExhaustionBy(levels)` (`ReduceExhaustionChange`), `advanceTime(spec)` (`AdvanceTimeChange`), `advanceTurn(actorId, phase)` (`AdvanceTurnChange`), `finishRest(rest)` (`FinishRestChange`), and `endConcentration(casterId, effectId?)` (`EndConcentrationChange`) produce serializable `ConditionChange` objects (`ConditionChangeKind`, `ConditionChangeOf<K>`).
 - `new ConditionResolver<TContext>()`: Creates a resolver instance.
 - `resolver.register(interceptor)` / `resolver.register(kind, interceptor)`: Registers a catch-all or change-kind-scoped `ConditionInterceptor<TContext>` (`{ priority?, beforeChange?, resolved? }`), returning an idempotent unsubscribe callback.
-- `await resolver.resolve(subject, change, options?)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `retain(entry)`, `withExhaustionLevel(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent` with `outcome` and `context`) observers.
+- `await resolver.resolve(subject, change, options?: ResolveConditionOptions<TContext>)`: Runs `beforeChange` (`BeforeConditionChangeEvent` with `previous`, `proposed`, `change`, `prevented`, `preventedReason?`, `context`, `prevent(reason?)`, `retain(entry)`, `withExhaustion(level)`) → builds frozen `ConditionTransition` (`previous`, `next`, `change`, `added`, `removed`, `exhaustionDelta`, `prevented`, `preventedReason?`, `context`) → runs `resolved` (`ConditionResolvedEvent` with `outcome` and `context`) observers.
 
 ## Examples
 
