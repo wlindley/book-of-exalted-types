@@ -69,7 +69,7 @@ import {
 
 ### `Shield`
 - `new Shield(init: ShieldInit)`: Constructs a frozen `Shield` value object (`id`, `name`, `acBonus`, `weightLb`, optional `costCp`).
-- Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP).
+- Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP; and `Shield.SRD_ALL`).
 
 ### `calculateArmorClass(options: ArmorClassOptions): ArmorClassResult`
 Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `proficiencies` / `hasShieldTraining` (`hasShieldTraining` takes precedence over `proficiencies.shields`, defaulting to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDexBonus?, requiresUnarmored?, allowsShield? }`, deduplicating repeated abilities and choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `ArmorClassResult` instance exposing `base`, `shieldBonus`, `flatBonus`, `source`, and derived `total` (throwing `RangeError` on safe-integer overflow).
@@ -94,9 +94,9 @@ Computes Armor Class from `abilities`, optional `armor`, optional `shield`, opti
 
 ### `EquipmentProficiencies`, `equipmentProficiencies()`, & `applyToolProficiency()`
 - `WeaponTarget`: `Weapon | string` (matched by normalized `baseId`).
-- `equipmentProficiencies(init?: EquipmentProficienciesInit)` / `new EquipmentProficiencies(init?)`: Immutable, JSON-serializable builder tracking `armorCategories`, `shields`, `weaponCategories`, `weapons` (normalized `baseId`s), `weaponMasteries` (normalized `baseId`s), and `tools`.
+- `equipmentProficiencies()` / `new EquipmentProficiencies(init: EquipmentProficienciesInit)`: Immutable, JSON-serializable builder tracking `armorCategories`, `shields`, `weaponCategories`, `weapons` (normalized `baseId`s), `weaponMasteries` (normalized `baseId`s), and `tools`.
 - Builder methods (accepting `T | readonly T[]`, returning the same frozen instance on no-op): `withArmorTraining`, `withShieldTraining()`, `withoutShieldTraining()`, `withWeaponCategory`, `withWeapon`, `withWeaponMastery`, `withTool`.
-- Query methods: `hasArmorTraining(target: Armor | ArmorCategory)`, `isProficientWithWeapon(target: WeaponTarget)` (checks `weaponCategories` + `weapons` for `Weapon`, or `weapons` for a `string` ID), `hasWeaponMastery(target: WeaponTarget)`, `hasToolProficiency(target: Tool)`.
+- Query methods: `hasArmorTraining(target: Armor | ArmorCategory)`, `hasWeaponProficiency(target: WeaponTarget)` (checks `weaponCategories` + `weapons` for `Weapon`, or `weapons` for a `string` ID), `hasWeaponMastery(target: WeaponTarget)`, `hasToolProficiency(target: Tool)`.
 - `applyToolProficiency(check, targetTool, proficiencies)`: Calls `check.withToolProficiency(tool(targetTool))` (passing the normalized tool name as provenance `source`) when proficient to trigger SRD 5.2.1 Tool + Skill Synergy, or returns `check` unchanged.
 
 ### `equipmentD20Interceptor(options?)` & `equipmentD20Interceptor(extract, options?)`
