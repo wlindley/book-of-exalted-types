@@ -111,6 +111,7 @@ describe("Creature shape-shifting (merge mode)", () => {
     const druid = baseHero({ abilities: abilityScores({ [Ability.WIS]: 18 }), proficiencyBonus: ProficiencyBonus.fromLevel(5), savingThrows: savingThrows().withProficiency([Ability.INT, Ability.WIS]) });
     const apex = beastForm({ abilities: abilityScores({ [Ability.CON]: 18, [Ability.WIS]: 12 }), proficiencyBonus: ProficiencyBonus.fromCR(9), savingThrows: { [Ability.CON]: 10, [Ability.WIS]: 5 } });
     const shifted = druid.shapeShift(apex, ShapeShiftRule.wildShape());
+    expect(shifted.savingThrows.proficient(Ability.INT)).toBe(true);
     expect(shifted.savingThrows.proficient(Ability.WIS)).toBe(true);
     expect(shifted.savingThrows.proficient(Ability.CON)).toBe(true);
     expect(flatTotal(new SavingThrowProfile(shifted).d20Test(savingThrow(Ability.CON)).modifiers)).toBe(10);
@@ -130,7 +131,10 @@ describe("Creature shape-shifting (merge mode)", () => {
   });
   it("replaces worn equipment by default under Wild Shape", () => {
     const druid = baseHero({ loadout: loadout({ armor: Armor.HIDE }) });
-    expect(druid.shapeShift(beastForm(), ShapeShiftRule.wildShape()).loadout).not.toBe(druid.loadout);
+    const wolf = beastForm();
+    const shifted = druid.shapeShift(wolf, ShapeShiftRule.wildShape());
+    expect(shifted.loadout).toBe(wolf.loadout);
+    expect(shifted.loadout.armor).toBeUndefined();
   });
   it("keeps worn equipment when equipmentMode is KEEP", () => {
     const druid = baseHero({ loadout: loadout({ armor: Armor.HIDE }) });
