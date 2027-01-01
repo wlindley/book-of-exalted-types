@@ -93,4 +93,8 @@ describe("conditionDefenseInterceptor", () => {
     });
     expect(seen).toEqual([1]);
   });
+
+  it("rejects non-finite priority eagerly when creating the interceptor", () => {
+    expect(() => conditionDefenseInterceptor({ priority: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+  });
 });

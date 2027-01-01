@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   InterceptorRegistry,
+  parseInterceptorArgs,
   runObservers,
   runTransform,
   type PrioritizedInterceptor,
@@ -91,5 +92,40 @@ describe("runTransform and runObservers", () => {
       (fn, event) => fn(event),
     );
     expect(seen).toEqual(["1:evt", "2:evt"]);
+  });
+});
+
+describe("parseInterceptorArgs", () => {
+  it("uses the default extractor when options are omitted", () => {
+    const defaultExtract = (ctx: string) => ctx;
+    const parsed = parseInterceptorArgs(undefined, undefined, defaultExtract);
+    expect(parsed.extract).toBe(defaultExtract);
+  });
+
+  it("omits priority when options omit priority", () => {
+    const parsed = parseInterceptorArgs({}, undefined, (ctx: string) => ctx);
+    expect(parsed.priorityField).toEqual({});
+  });
+
+  it("reads priority from options-only first argument", () => {
+    const parsed = parseInterceptorArgs({ priority: 5 }, undefined, (ctx: string) => ctx);
+    expect(parsed.priorityField).toEqual({ priority: 5 });
+  });
+
+  it("uses a custom extractor when the first argument is a function", () => {
+    const custom = (ctx: { readonly v: number }) => ctx.v;
+    const parsed = parseInterceptorArgs(custom, undefined, () => undefined);
+    expect(parsed.extract).toBe(custom);
+  });
+
+  it("reads priority from the second argument alongside a custom extractor", () => {
+    const parsed = parseInterceptorArgs((ctx: number) => ctx, { priority: -2 }, () => undefined);
+    expect(parsed.priorityField).toEqual({ priority: -2 });
+  });
+
+  it("rejects non-finite priority eagerly", () => {
+    expect(() =>
+      parseInterceptorArgs({ priority: Number.NaN }, undefined, (ctx: string) => ctx),
+    ).toThrow(RangeError);
   });
 });

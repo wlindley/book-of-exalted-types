@@ -155,4 +155,8 @@ describe("conditionD20Interceptor (ability checks, saves, and Exhaustion)", () =
     await resolver.resolve(check.withContext({ test: check.context, actor: { conditions: conditions().withCondition(Condition.POISONED) } }));
     expect(order).toEqual(["high:false", "low:true"]);
   });
+
+  it("rejects non-finite priority eagerly when creating the interceptor", () => {
+    expect(() => conditionD20Interceptor({ priority: Number.NaN })).toThrow(RangeError);
+  });
 });
