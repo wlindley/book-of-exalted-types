@@ -50,9 +50,9 @@ import {
 - Narrow structural capability interface extending `DefenseSubject` (`book-of-exalted-types/defenses`): `{ readonly size: Size; readonly armorClass: number; readonly hitPoints: HitPoints; readonly damageDefenses: DamageDefenses }`.
 
 ### `Speed`, `speed()`, & `EffectiveSpeed`
-- `new Speed(init?: SpeedInit)` / `speed(init?: number | SpeedInit)`: Immutable, JSON-serializable movement speeds (`walk`, `burrow`, `climb`, `fly`, `swim` as non-negative safe integers in feet; `hover: boolean`, throwing `RangeError` if `hover` is `true` when `fly === 0`).
-- Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`, `withClimb(feet)`, `withFly(feet, hover?: boolean)`, `withSwim(feet)`.
-- `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies uniform speed `reduction` across positive speeds or `zero: true`, returning a frozen `EffectiveSpeed` that preserves `hover` even when effective `fly` is `0`.
+- `new Speed(init?: SpeedInit)` / `speed(init?: number | SpeedInit)`: Immutable, JSON-serializable movement speeds (`walk: number` plus optional `burrow?`, `climb?`, `fly?`, `swim?: number` as non-negative safe integers in feet, omitting absent modes; `hover: boolean`, throwing `RangeError` if `hover` is `true` when `fly === undefined`, while allowing `fly: 0` with `hover: true`).
+- Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`/`withoutBurrow()`, `withClimb(feet)`/`withoutClimb()`, `withFly(feet, hover?: boolean)`/`withoutFly()` (clearing `hover`), `withSwim(feet)`/`withoutSwim()`.
+- `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies uniform speed `reduction` across present speeds or `zero: true`, omitting absent special modes and preserving `hover` even when effective `fly` is `0`.
 
 ### `Creature` & `creature()`
 - `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, `DefenseSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, and `speed` (`30` ft walking).
