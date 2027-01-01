@@ -213,4 +213,8 @@ describe("equipmentD20Interceptor", () => {
     );
     expect(order).toEqual(["high", "equipment", "low"]);
   });
+
+  it("rejects non-finite priority eagerly when creating the interceptor", () => {
+    expect(() => equipmentD20Interceptor({ priority: Number.NaN })).toThrow(RangeError);
+  });
 });
