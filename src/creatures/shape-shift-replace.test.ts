@@ -6,7 +6,7 @@ import { Armor } from "../equipment/index.js";
 import { abilityScores } from "../testing/ability-scores.js";
 import {
   Creature, CreatureType, ShapeShiftRule, Size, TemporaryHpChoice,
-  creature, loadout, type CreatureInit, type CreatureStatBlockInit,
+  creature, loadout, type ActiveShapeShift, type CreatureInit, type CreatureStatBlockInit,
 } from "./index.js";
 
 function baseHero(overrides: Partial<CreatureInit> = {}): Creature {
@@ -22,6 +22,23 @@ function beastForm(overrides: Partial<CreatureStatBlockInit> = {}): Creature {
     armorClass: 10, hitPoints: 10, abilities: abilityScores(),
     proficiencyBonus: ProficiencyBonus.fromCR(1), ...overrides,
   });
+}
+
+function activeFormFixture(overrides: Partial<ActiveShapeShift> = {}): ActiveShapeShift {
+  const hero = baseHero();
+  return {
+    baseForm: {
+      size: hero.size, type: hero.type, tags: hero.tags, abilities: hero.abilities,
+      proficiencyBonus: hero.proficiencyBonus, skills: hero.skills, savingThrows: hero.savingThrows,
+      damageDefenses: hero.damageDefenses, conditionImmunities: hero.conditions.immunities,
+      speed: hero.speed, senses: hero.senses, loadout: hero.loadout,
+    },
+    formName: "Wolf",
+    clearTemporaryOnRevert: true,
+    endsAtZeroTemporaryHp: true,
+    source: "Polymorph",
+    ...overrides,
+  };
 }
 
 describe("Creature shape-shifting (replace mode)", () => {
@@ -125,20 +142,49 @@ describe("Creature shape-shifting (replace mode)", () => {
     expect(cleared.hitPoints.temporary).toBe(0);
   });
   it("freezes and normalizes caller-supplied activeForm in Creature constructor", () => {
-    const active = baseHero().shapeShift(beastForm({ name: "Wolf" }), ShapeShiftRule.POLYMORPH).activeForm;
-    expect(active).toBeDefined();
-    if (active === undefined) return;
+    const active = activeFormFixture();
     const copy = baseHero({ activeForm: { ...active, formName: "  Wolf ", baseForm: { ...active.baseForm, tags: ["  Hero "] } } });
     expect(copy.activeForm?.formName).toBe("Wolf");
     expect(Object.isFrozen(copy.activeForm)).toBe(true);
     expect(Object.isFrozen(copy.activeForm?.baseForm)).toBe(true);
     expect(copy.activeForm?.baseForm.tags).toEqual(["hero"]);
   });
+  it("deduplicates activeForm.baseForm.conditionImmunities in Creature constructor", () => {
+    const active = activeFormFixture();
+    const copy = baseHero({
+      activeForm: {
+        ...active,
+        baseForm: {
+          ...active.baseForm,
+          conditionImmunities: [
+            { condition: Condition.CHARMED, source: "Fey Ancestry" },
+            { condition: Condition.CHARMED, source: "Fey Ancestry" },
+          ],
+        },
+      },
+    });
+    expect(copy.activeForm?.baseForm.conditionImmunities).toEqual([
+      { condition: Condition.CHARMED, source: "Fey Ancestry" },
+    ]);
+  });
+  it("deeply freezes activeForm.baseForm.conditionImmunities in Creature constructor", () => {
+    const active = activeFormFixture();
+    const rawEntry = { condition: Condition.CHARMED, source: "Fey Ancestry" };
+    const copy = baseHero({
+      activeForm: {
+        ...active,
+        baseForm: { ...active.baseForm, conditionImmunities: [rawEntry] },
+      },
+    });
+    const immunities = copy.activeForm?.baseForm.conditionImmunities;
+    expect(Object.isFrozen(immunities)).toBe(true);
+    expect(immunities?.[0]).toBeDefined();
+    expect(immunities?.[0]).not.toBe(rawEntry);
+    expect(Object.isFrozen(immunities?.[0])).toBe(true);
+  });
   it("rejects empty activeForm.formName in Creature constructor", () => {
-    const active = baseHero().shapeShift(beastForm({ name: "Wolf" }), ShapeShiftRule.POLYMORPH).activeForm;
-    expect(active).toBeDefined();
-    if (active === undefined) return;
-    expect(() => baseHero({ activeForm: { ...active, formName: "   " } })).toThrow(RangeError);
+    const active = activeFormFixture({ formName: "   " });
+    expect(() => baseHero({ activeForm: active })).toThrow(RangeError);
   });
   it("serializes activeForm without duplicating stale live combat state", () => {
     const json = JSON.parse(JSON.stringify(baseHero().shapeShift(beastForm({ name: "Giant Ape" }), ShapeShiftRule.POLYMORPH)));
