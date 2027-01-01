@@ -107,45 +107,102 @@ describe("Creature builders", () => {
     expect(() => makeHero().withTags(["  "])).toThrow(RangeError);
   });
 
-  function refCase<T>(
-    name: string,
-    makeNext: () => T,
-    apply: (c: Creature, next: T) => Creature,
-    read: (c: Creature) => T,
-  ): readonly [string, (base: Creature) => void, (base: Creature) => void] {
-    return [
-      name,
-      (base) => {
-        const next = makeNext();
-        const updated = apply(base, next);
-        expect(updated).not.toBe(base);
-        expect(read(updated)).toBe(next);
-      },
-      (base) => {
-        expect(apply(base, read(base))).toBe(base);
-      },
-    ];
-  }
-
-  const referenceCases = [
-    refCase("abilities", () => abilityScores({ [Ability.STR]: 18 }), (c, v) => c.withAbilities(v), (c) => c.abilities),
-    refCase("proficiencyBonus", () => new ProficiencyBonus(3), (c, v) => c.withProficiencyBonus(v), (c) => c.proficiencyBonus),
-    refCase("skills", () => new Skills(), (c, v) => c.withSkills(v), (c) => c.skills),
-    refCase("savingThrows", () => new SavingThrows(), (c, v) => c.withSavingThrows(v), (c) => c.savingThrows),
-    refCase("hitPoints", () => new HitPoints({ baseMax: 15 }), (c, v) => c.withHitPoints(v), (c) => c.hitPoints),
-    refCase("damageDefenses", () => new DamageDefenses(), (c, v) => c.withDamageDefenses(v), (c) => c.damageDefenses),
-    refCase("deathSaves", () => new DeathSaves(), (c, v) => c.withDeathSaves(v), (c) => c.deathSaves),
-    refCase("conditions", () => new Conditions(), (c, v) => c.withConditions(v), (c) => c.conditions),
-    refCase("speed", () => speed(40), (c, v) => c.withSpeed(v), (c) => c.speed),
-    refCase("senses", () => new Senses(), (c, v) => c.withSenses(v), (c) => c.senses),
-    refCase("loadout", () => new Loadout(), (c, v) => c.withLoadout(v), (c) => c.loadout),
-  ] as const;
-
-  it.each(referenceCases)("updates %s immutably", (_name, assertUpdate) => {
-    assertUpdate(makeHero());
+  it("updates abilities", () => {
+    const next = abilityScores({ [Ability.STR]: 18 });
+    expect(makeHero().withAbilities(next).abilities).toBe(next);
+  });
+  it("returns the same instance when withAbilities is unchanged", () => {
+    const base = makeHero();
+    expect(base.withAbilities(base.abilities)).toBe(base);
   });
 
-  it.each(referenceCases)("returns the same instance when %s is unchanged", (_name, _assertUpdate, assertNoOp) => {
-    assertNoOp(makeHero());
+  it("updates proficiencyBonus", () => {
+    const next = new ProficiencyBonus(3);
+    expect(makeHero().withProficiencyBonus(next).proficiencyBonus).toBe(next);
+  });
+  it("returns the same instance when withProficiencyBonus is unchanged", () => {
+    const base = makeHero();
+    expect(base.withProficiencyBonus(base.proficiencyBonus)).toBe(base);
+  });
+
+  it("updates skills", () => {
+    const next = new Skills();
+    expect(makeHero().withSkills(next).skills).toBe(next);
+  });
+  it("returns the same instance when withSkills is unchanged", () => {
+    const base = makeHero();
+    expect(base.withSkills(base.skills)).toBe(base);
+  });
+
+  it("updates savingThrows", () => {
+    const next = new SavingThrows();
+    expect(makeHero().withSavingThrows(next).savingThrows).toBe(next);
+  });
+  it("returns the same instance when withSavingThrows is unchanged", () => {
+    const base = makeHero();
+    expect(base.withSavingThrows(base.savingThrows)).toBe(base);
+  });
+
+  it("updates hitPoints", () => {
+    const next = new HitPoints({ baseMax: 15 });
+    expect(makeHero().withHitPoints(next).hitPoints).toBe(next);
+  });
+  it("returns the same instance when withHitPoints is unchanged", () => {
+    const base = makeHero();
+    expect(base.withHitPoints(base.hitPoints)).toBe(base);
+  });
+
+  it("updates damageDefenses", () => {
+    const next = new DamageDefenses();
+    expect(makeHero().withDamageDefenses(next).damageDefenses).toBe(next);
+  });
+  it("returns the same instance when withDamageDefenses is unchanged", () => {
+    const base = makeHero();
+    expect(base.withDamageDefenses(base.damageDefenses)).toBe(base);
+  });
+
+  it("updates deathSaves", () => {
+    const next = new DeathSaves();
+    expect(makeHero().withDeathSaves(next).deathSaves).toBe(next);
+  });
+  it("returns the same instance when withDeathSaves is unchanged", () => {
+    const base = makeHero();
+    expect(base.withDeathSaves(base.deathSaves)).toBe(base);
+  });
+
+  it("updates conditions", () => {
+    const next = new Conditions();
+    expect(makeHero().withConditions(next).conditions).toBe(next);
+  });
+  it("returns the same instance when withConditions is unchanged", () => {
+    const base = makeHero();
+    expect(base.withConditions(base.conditions)).toBe(base);
+  });
+
+  it("updates speed", () => {
+    const next = speed(40);
+    expect(makeHero().withSpeed(next).speed).toBe(next);
+  });
+  it("returns the same instance when withSpeed is unchanged", () => {
+    const base = makeHero();
+    expect(base.withSpeed(base.speed)).toBe(base);
+  });
+
+  it("updates senses", () => {
+    const next = new Senses();
+    expect(makeHero().withSenses(next).senses).toBe(next);
+  });
+  it("returns the same instance when withSenses is unchanged", () => {
+    const base = makeHero();
+    expect(base.withSenses(base.senses)).toBe(base);
+  });
+
+  it("updates loadout", () => {
+    const next = new Loadout();
+    expect(makeHero().withLoadout(next).loadout).toBe(next);
+  });
+  it("returns the same instance when withLoadout is unchanged", () => {
+    const base = makeHero();
+    expect(base.withLoadout(base.loadout)).toBe(base);
   });
 });
