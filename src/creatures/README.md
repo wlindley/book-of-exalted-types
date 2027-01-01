@@ -93,7 +93,7 @@ import {
 - `new Senses(init: SensesInit)` / `senses()`: Immutable, JSON-serializable collection of deduplicated `{ sense, range }` (`SenseEntry`, safe integer `range >= 1` in feet) with `has(target)`, `rangeOf(target)` (`0` when absent), `with(target, range)`, and `without(target)`.
 
 ### `Loadout` & `loadout()`
-- `new Loadout(init?: LoadoutInit)` / `loadout(init?: LoadoutInit)`: Immutable, JSON-serializable equipment & AC configuration (`armor?`, `shield?`, `weapons`, `tools`, `proficiencies`, `armorClassFormulas`, `armorClassBonuses`). Validates formula bounds and bonus integrality eagerly, deduplicates weapons by `id` and normalized tools, and omits `0`-value bonuses.
+- `new Loadout(init: LoadoutInit)` / `loadout()`: Immutable, JSON-serializable equipment & AC configuration (`armor?`, `shield?`, `weapons`, `tools`, `proficiencies`, `armorClassFormulas`, `armorClassBonuses`). Validates formula bounds and bonus integrality eagerly, deduplicates weapons by `id` and normalized tools, and omits `0`-value bonuses.
 - Fluent builders returning the same frozen instance on no-op: `withArmor(armor)`, `withoutArmor()`, `withShield(shield)`, `withoutShield()`, `withWeapon(target: Weapon | readonly Weapon[])`, `withoutWeapon(target: WeaponTarget | readonly WeaponTarget[])`, `withTool(target: Tool | readonly Tool[])`, `withoutTool(target: Tool | readonly Tool[])`, `withProficiencies(proficiencies)`, `withArmorClassFormula(formula)`, `plusArmorClass(value, source?)`, `minusArmorClass(value, source?)`.
 - `loadout.armorClassBreakdown(abilities: AbilityScores): ArmorClassResult`: Computes full Armor Class breakdown via `calculateArmorClass`.
 - `loadout.speedPenaltyFor(abilities: AbilityScores): number`: Returns heavy armor Strength speed penalty (`0` or `10`).

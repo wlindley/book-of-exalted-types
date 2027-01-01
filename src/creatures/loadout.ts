@@ -124,7 +124,7 @@ export class Loadout {
   readonly armorClassFormulas: readonly ArmorClassFormula[];
   readonly armorClassBonuses: readonly ArmorClassBonus[];
 
-  constructor(init: LoadoutInit = {}) {
+  constructor(init: LoadoutInit) {
     if (init.armor !== undefined) this.armor = init.armor;
     if (init.shield !== undefined) this.shield = init.shield;
     this.weapons = mergeWeapons(EMPTY_WEAPONS, init.weapons ?? EMPTY_WEAPONS);
@@ -224,8 +224,8 @@ export class Loadout {
   }
 }
 
-const EMPTY_LOADOUT = new Loadout();
+const EMPTY_LOADOUT = new Loadout({});
 
-export function loadout(init?: LoadoutInit): Loadout {
-  return init === undefined ? EMPTY_LOADOUT : new Loadout(init);
+export function loadout(): Loadout {
+  return EMPTY_LOADOUT;
 }

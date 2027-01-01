@@ -193,11 +193,10 @@ describe("Creature", () => {
   it("derives armorClass breakdown from loadout", () => {
     const fighter = makeCreature({
       abilities: abilityScores({ [Ability.STR]: 16, [Ability.DEX]: 12 }),
-      loadout: loadout({
-        armor: Armor.CHAIN_MAIL,
-        shield: Shield.STANDARD,
-        proficiencies: equipmentProficiencies().withShieldTraining(),
-      }),
+      loadout: loadout()
+        .withArmor(Armor.CHAIN_MAIL)
+        .withShield(Shield.STANDARD)
+        .withProficiencies(equipmentProficiencies().withShieldTraining()),
     });
     expect(fighter.armorClass).toBe(18);
     expect(fighter.armorClassBreakdown.source).toBe("Chain Mail");
@@ -207,7 +206,7 @@ describe("Creature", () => {
     const weakFighter = makeCreature({
       abilities: abilityScores({ [Ability.STR]: 10 }),
       speed: speed(30),
-      loadout: loadout({ armor: Armor.CHAIN_MAIL }),
+      loadout: loadout().withArmor(Armor.CHAIN_MAIL),
       conditions: conditions().increaseExhaustionBy(1),
     });
     expect(weakFighter.armorSpeedPenalty).toBe(10);
