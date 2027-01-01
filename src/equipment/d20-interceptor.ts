@@ -35,13 +35,17 @@ function involvesStrOrDex(test: EquipmentD20Snapshot["test"]): boolean {
   return isStrOrDex(test.ability);
 }
 
-function hasArmorStealthDisadvantage(snapshot: EquipmentD20Snapshot): boolean {
-  return (
-    snapshot.armor?.stealthDisadvantage === true &&
+function armorStealthDisadvantageSource(snapshot: EquipmentD20Snapshot): string | undefined {
+  if (
+    snapshot.armor !== undefined &&
+    snapshot.armor.stealthDisadvantage &&
     snapshot.test.kind === "ability-check" &&
     snapshot.test.ability === Ability.DEX &&
     snapshot.test.skill === Skill.STEALTH
-  );
+  ) {
+    return snapshot.armor.name;
+  }
+  return undefined;
 }
 
 function hasUntrainedArmorDisadvantage(snapshot: EquipmentD20Snapshot): boolean {
@@ -67,8 +71,9 @@ function applyEquipmentEffects<TContext>(
   snapshot: EquipmentD20Snapshot,
 ): D20Test<TContext> {
   let next = test;
-  if (hasArmorStealthDisadvantage(snapshot)) {
-    next = next.withDisadvantage(snapshot.armor!.name);
+  const stealthSource = armorStealthDisadvantageSource(snapshot);
+  if (stealthSource !== undefined) {
+    next = next.withDisadvantage(stealthSource);
   }
   if (hasUntrainedArmorDisadvantage(snapshot)) {
     next = next.withDisadvantage("No Armor Training");

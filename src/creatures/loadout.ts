@@ -75,14 +75,14 @@ function mergeTools(existing: readonly Tool[], incoming: readonly Tool[]): reado
 
 function freezeFormula(formula: ArmorClassFormula): ArmorClassFormula {
   assertSafeIntegerAtLeast(formula.base, 0, "formula.base");
-  if (formula.maxDex !== undefined) {
-    assertSafeIntegerAtLeast(formula.maxDex, 0, "formula.maxDex");
+  if (formula.maxDexBonus !== undefined) {
+    assertSafeIntegerAtLeast(formula.maxDexBonus, 0, "formula.maxDexBonus");
   }
   return Object.freeze({
     base: formula.base + 0,
     abilities: Object.freeze([...formula.abilities]),
     ...(formula.label !== undefined ? { label: formula.label } : {}),
-    ...(formula.maxDex !== undefined ? { maxDex: formula.maxDex + 0 } : {}),
+    ...(formula.maxDexBonus !== undefined ? { maxDexBonus: formula.maxDexBonus + 0 } : {}),
     ...(formula.requiresUnarmored !== undefined
       ? { requiresUnarmored: formula.requiresUnarmored }
       : {}),
