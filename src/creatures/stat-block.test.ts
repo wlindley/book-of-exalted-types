@@ -90,15 +90,20 @@ describe("Creature.fromStatBlock", () => {
     expect(dragon.armorClassBreakdown.source).toBe("Natural Armor");
     expect(dragon.loadout.armorClassFormulas[0]?.allowsShield).toBe(true);
   });
-
-  it("sets allowsShield false on synthesized Natural Armor when a no-shield formula beats base+shield", () => {
+  it("synthesizes Natural Armor allowing shields when an unarmored monster carries a shield", () => {
+    const lizardfolk = statBlock({ armorClass: 15, abilities: abilityScores({ [Ability.DEX]: 10 }), shield: Shield.STANDARD });
+    expect(lizardfolk.armorClass).toBe(15);
+    expect(lizardfolk.loadout.armorClassFormulas).toEqual([{ label: "Natural Armor", base: 13, abilities: [Ability.DEX], requiresUnarmored: true, allowsShield: true }]);
+    expect(lizardfolk.withLoadout(lizardfolk.loadout.withoutShield()).armorClass).toBe(13);
+  });
+  it("adds a residual AC bonus instead of Natural Armor when an explicit formula is supplied", () => {
     const monk = statBlock({
-      armorClass: 18, abilities: abilityScores({ [Ability.DEX]: 14, [Ability.WIS]: 16 }),
-      shield: Shield.STANDARD,
+      armorClass: 18, abilities: abilityScores({ [Ability.DEX]: 14, [Ability.WIS]: 16 }), shield: Shield.STANDARD,
       armorClassFormulas: [{ label: "Unarmored", base: 10, abilities: [Ability.DEX, Ability.WIS], requiresUnarmored: true, allowsShield: false }],
     });
     expect(monk.armorClass).toBe(18);
-    expect(monk.loadout.armorClassFormulas.find((f) => f.label === "Natural Armor")).toEqual({ label: "Natural Armor", base: 16, abilities: [Ability.DEX], requiresUnarmored: true, allowsShield: false });
+    expect(monk.armorClassBreakdown.source).toBe("Unarmored");
+    expect(monk.loadout.armorClassBonuses).toEqual([{ value: 3, source: "Stat Block" }]);
   });
 
   it("adds a positive residual AC bonus when armored stat block exceeds armor AC", () => {
@@ -106,24 +111,20 @@ describe("Creature.fromStatBlock", () => {
     expect(knight.armorClass).toBe(20);
     expect(knight.loadout.armorClassBonuses).toEqual([{ value: 2, source: "Blessing" }]);
   });
-
   it("adds a negative residual AC bonus when armored stat block is below armor AC", () => {
     const rusted = statBlock({ armorClass: 16, armor: Armor.PLATE, source: "Corroded" });
     expect(rusted.armorClass).toBe(16);
     expect(rusted.loadout.armorClassBonuses).toEqual([{ value: -2, source: "Corroded" }]);
   });
-
   it("adds a negative residual AC bonus when unarmored AC is below base AC", () => {
     const ooze = statBlock({ armorClass: 8, abilities: abilityScores({ [Ability.DEX]: 14 }) });
     expect(ooze.loadout.armorClassBonuses).toEqual([{ value: -4, source: "Stat Block" }]);
   });
-
   it("supports zero armorClass via a negative residual AC bonus", () => {
     const zeroAc = statBlock({ armorClass: 0, abilities: abilityScores({ [Ability.DEX]: 16 }), source: "Custom" });
     expect(zeroAc.armorClass).toBe(0);
     expect(zeroAc.loadout.armorClassBonuses).toEqual([{ value: -13, source: "Custom" }]);
   });
-
   it("reconciles armorClass against caller-supplied formulas and flat bonuses", () => {
     const mage = statBlock({
       armorClass: 16, abilities: abilityScores({ [Ability.DEX]: 14 }),
@@ -133,14 +134,12 @@ describe("Creature.fromStatBlock", () => {
     expect(mage.armorClass).toBe(16);
     expect(mage.loadout.armorClassBonuses).toEqual([{ value: 1, source: "Ring" }]);
   });
-
   it("passes through optional tags, speed, and senses", () => {
     const scout = statBlock({ tags: ["elf"], speed: speed(35), senses: senses().with(Sense.DARKVISION, 60) });
     expect(scout.tags).toEqual(["elf"]);
     expect(scout.speed.walk).toBe(35);
     expect(scout.senses.rangeOf(Sense.DARKVISION)).toBe(60);
   });
-
   it("rejects negative armorClass", () => {
     expect(() => statBlock({ armorClass: -1 })).toThrow(RangeError);
   });

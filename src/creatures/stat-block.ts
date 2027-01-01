@@ -62,7 +62,7 @@ function reconcileStatBlockAc(baseLoadout: Loadout, init: CreatureStatBlockInit)
   const breakdown = baseLoadout.armorClassBreakdown(init.abilities);
   const diff = init.armorClass - breakdown.total;
   if (diff === 0) return baseLoadout;
-  if (diff > 0 && init.armor === undefined) {
+  if (diff > 0 && init.armor === undefined && baseLoadout.armorClassFormulas.length === 0) {
     const dexMod = init.abilities.modifier(Ability.DEX);
     const base = init.armorClass - breakdown.shieldBonus - breakdown.flatBonus - dexMod;
     return baseLoadout.withArmorClassFormula({
@@ -70,7 +70,7 @@ function reconcileStatBlockAc(baseLoadout: Loadout, init: CreatureStatBlockInit)
       base,
       abilities: [Ability.DEX],
       requiresUnarmored: true,
-      allowsShield: init.shield === undefined || breakdown.shieldBonus > 0,
+      allowsShield: true,
     });
   }
   return baseLoadout.plusArmorClass(diff, init.armorClassSource ?? init.source ?? "Stat Block");
