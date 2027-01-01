@@ -34,8 +34,8 @@ Never choose `Low` out of generic caution (such as "reviewer might ask for more 
 
 ## Empirical Comment Triggers (Weighted Lens Beyond `AGENTS.md`)
 
-1. **Test granularity, file cohesion & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. **Any** multi-behavior bundling in a single `it(...)`—even two behaviors such as update + unchanged no-op, defaults + explicit values, or mutation + clearing a companion flag (`#220`, `#223`, `#224`, `#225`, `#226`, `#230`)—is a `Low` trigger, as are clever test-generator helpers (`#224`), fixture-hidden assertion values (`#224`, `#229`, `#230`), weak inequality assertions (`not.toEqual` in `#230`), array-packed `expect([a, b]).toEqual([...])` (`#177`–`#180`), `<x>-and-<y>.test.ts` files (`#133`, `#135`, `#167`), over-claimed `"all"`/negative-scope coverage (`#135`, `#177`, `#180`), duplicating lower-level module tests in composite modules (`#171`, `#222`, `#224`), or tests whose math or intent is not immediately obvious on a quick read (`AGENTS.md §3`, `§5`).
-2. **Cold-read `"wait, why?"` terminology, filename ambiguity, sibling-API inconsistency & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), near-homonym sibling filenames whose ownership is unclear (`saving-throw.ts` vs. `saving-throws.ts` in `#133`), sibling-method parameter-style inconsistency on the same class (`withCondition(cond, { source })` vs. `withImmunity(cond, source)` in `#166`, or boolean-flag `withX(boolean)` instead of `withX()`/`withoutX()` in `#200`), arbitrary `>= 1` vs. `>= 0` numeric lower bounds (`#186`, `#187`), **any** runtime JS-defensive check or `as never`/`as unknown as` test for constraints TypeScript already enforces (`AGENTS.md §2` — `"Why do we need this? Shouldn't the type system protect us?"`; both `High` misses `#96` and `#110` hit this exact trigger), or a test/hunk that *appears* to contradict an earlier design agreement or domain rule on a quick read (`#175` origin-less `Frightened`), reliably draw clarifying threads.
+1. **Test granularity, file cohesion & cold-read legibility (highest weight — >50% of historical threads):** The reviewer inspects test files line by line. **Any** multi-behavior bundling in a single `it(...)`—even two behaviors such as update + unchanged no-op, defaults + explicit values, or mutation + clearing a companion flag (`#220`, `#223`, `#224`, `#225`, `#226`, `#230`)—is a `Low` trigger, as are `if` statements / narrowing guards inside tests (`#245`), clever test-generator helpers (`#224`), fixture-hidden assertion values (`#224`, `#229`, `#230`), weak inequality assertions (`not.toEqual` in `#230`), array-packed `expect([a, b]).toEqual([...])` (`#177`–`#180`), `<x>-and-<y>.test.ts` files (`#133`, `#135`, `#167`), over-claimed `"all"`/negative-scope coverage (`#135`, `#177`, `#180`), duplicating lower-level module tests in composite modules (`#171`, `#222`, `#224`), or tests whose math or intent is not immediately obvious on a quick read (`AGENTS.md §3`, `§5`).
+2. **Cold-read `"wait, why?"` terminology, filename ambiguity, sibling-API inconsistency & plan-surprise friction:** Adjacent terms that sound like two distinct concepts (e.g., "roll slot" vs. "test slot"), near-homonym sibling filenames whose ownership is unclear (`saving-throw.ts` vs. `saving-throws.ts` in `#133`), sibling-method parameter-style inconsistency on the same class (`withCondition(cond, { source })` vs. `withImmunity(cond, source)` in `#166`, or boolean-flag `withX(boolean)` instead of `withX()`/`withoutX()` in `#200`), arbitrary `>= 1` vs. `>= 0` numeric lower bounds (`#186`, `#187`), **any** runtime JS-defensive check or `as never`/`as unknown as` test for constraints TypeScript already enforces (`AGENTS.md §2` — `"Why do we need this? Shouldn't the type system protect us?"`; both `High` misses `#96` and `#110` hit this exact trigger), or a test/hunk that *appears* to contradict an earlier design agreement or domain rule on a quick read (`#175` origin-less `Frightened`, `#240` `"rejects blank originId in withoutCondition"` reading as if `originId` were required), reliably draw clarifying threads.
 3. **Cross-module parity, untested extractions & stack hygiene:** Introducing a new testing pattern in one module, duplicating setup helpers across files (`AGENTS.md §3`), extracting a newly public/internal helper or method in a refactoring PR without direct unit tests in the same PR (`#149`), or spilling tests/fixes into a later or catch-all polish PR (`AGENTS.md §4`, `#159`) reliably draws `"Have we done this elsewhere?"`, `"Extract a shared helper"`, `"New code should have tests in the same PR"`, or `"Why is this test in this PR?"` threads.
 
 ## Major Decisions vs. Noise
@@ -51,25 +51,25 @@ Updated during `Post-Merge Retrospective` (`AGENTS.md` §4). Keep cumulative tot
 
 | Predicted Tier | Total PRs | No-Comment Approvals | Substantive Comments |
 | --- | ---: | ---: | ---: |
-| `High` | 61 | 50 | 11 |
-| `Low` (incl. pre-collapse `Medium`) | 48 | 12 | 36 |
+| `High` | 68 | 57 | 11 |
+| `Low` (incl. pre-collapse `Medium`) | 51 | 13 | 38 |
 
 ### Recent PRs (Max 15)
 
 | PR | Predicted | Actual Outcome | Calibration | Key Takeaway |
 | --- | --- | --- | --- | --- |
-| #214 | `Low` | Substantive comments | Hit | Renaming `condition.ts` and `saving-throw.ts` while omitting parallel `skill.ts` drew a cross-module consistency comment. |
-| #218 | `High` | No-comment (`/approve`) | Hit | Minimal `creatures` skeleton matching sibling conventions merged without comments. |
-| #219 | `High` | No-comment (`/approve`) | Hit | Clean `Creature` core subject-interface conformance and separate validation tests merged without comments. |
-| #220 | `High` | Substantive comments | Miss | 2-in-1 bundled tests (`without*` + clear hover, unrelated assertions), `hover` option vs flag, and `fly: 0` consistency drew threads. |
-| #221 | `High` | No-comment (`/approve`) | Hit | Focused `Sense`/`Senses` slice with single-behavior tests merged without comments. |
-| #222 | `High` | Substantive comments | Miss | `loadout.test.ts` duplicated armor AC/stealth/speed tests already covered in `equipment`. |
-| #223 | `High` | Substantive comments | Miss | Bundled assertions, weapon dedup interaction, and `plusArmorClassBonus` vs `armorClass.plus` drew threads. |
-| #224 | `High` | Substantive comments | Miss | Every updater bundled update + no-op + lower-level calls; follow-up `refCase`/`it.each` helper was rejected as too complex. |
-| #225 | `Low` | Substantive comments | Hit | Caught bundled tests (`immunities` in saves test, multi-behavior AC test); unclear formula test and unmotivated proficiency also drew comments. |
-| #226 | `Low` | Substantive comments | Hit | Caught bundled updaters; reviewer also flagged mixing defaults with set values and over-complex setup. |
 | #227 | `High` | No-comment (`/approve`) | Hit | Clean SRD object tables with full `it.each` coverage merged without comments. |
 | #228 | `High` | No-comment (`/approve`) | Hit | Minimal `ShapeShiftRule` value object and Polymorph presets merged without comments. |
 | #229 | `Low` | Substantive comments | Hit | Fixture helpers (`makeDruid`/`makeWolf`) hid assertion-relevant values across the file. |
 | #230 | `Low` | Substantive comments | Hit | Helper-hidden values, 2-in-1 tests, enum vs string-union question, and weak `not.toEqual` assertion drew threads. |
 | #231 | `Low` | No-comment (`/approve`) | Over-cautious | Clean `SHAPECHANGE` preset merged without comments despite single-source reshift caveat. |
+| #236 | `High` | No-comment (`/approve`) | Hit | Clean `src/internal/` consolidation split into prod + unit-test commits merged without comments. |
+| #237 | `High` | No-comment (`/approve`) | Hit | Focused `d20-test` validation, shorthand, and test-hygiene fixes merged without comments. |
+| #238 | `High` | No-comment (`/approve`) | Hit | Required constructor `init` and shared `abilityScores` helper migration merged without comments. |
+| #239 | `High` | No-comment (`/approve`) | Hit | Clean `defenses` validation, 0-arg `damageDefenses()`, and removing `ZeroHpDecisionBase` leak merged without comments. |
+| #240 | `Low` | Substantive comments | Hit | `"rejects blank originId in withoutCondition"` read ambiguously as requiring `originId`; resolved via explanation. |
+| #241 | `Low` | No-comment (`/approve`) | Over-cautious | `ArmorClassResult` class, `BigInt` overflow guard, and `if (category === HEAVY)` merged without comments. |
+| #242 | `High` | No-comment (`/approve`) | Hit | Surgical `Shield.SRD_ALL`, 0-arg `equipmentProficiencies()`, and `hasWeaponProficiency` rename merged without comments. |
+| #243 | `High` | No-comment (`/approve`) | Hit | Clean `speed(walk?)` shorthand, 0-arg `senses()`, and root `README.md` update merged without comments. |
+| #244 | `High` | No-comment (`/approve`) | Hit | Mechanical 0-arg `loadout()` migration and fluent `stat-block.ts` builder merged without comments. |
+| #245 | `Low` | Substantive comments | Hit | `if (active === undefined) return;` narrowing guards inside `shape-shift-replace.test.ts` drew a fix request. |
