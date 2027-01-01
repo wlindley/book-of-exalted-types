@@ -1,5 +1,5 @@
 import { Die } from "../dice/index.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertD20Face, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { DiceModifierSpec, FlatModifierSpec, type ModifierSpec } from "./modifiers.js";
 import { createOutcomeOverride, type OutcomeOverride } from "./outcome.js";
 import type { D20RerollRule } from "./reroll-rule.js";
@@ -10,7 +10,6 @@ import {
   type D20SelectionPolicy,
 } from "./selection-policy.js";
 import type { TargetOutcomeEvaluator } from "./target-outcome.js";
-import { assertD20Face } from "./validation.js";
 
 export interface AdvantageSource {
   readonly count: number;

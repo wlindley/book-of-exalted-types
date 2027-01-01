@@ -1,5 +1,6 @@
 import { Ability, type AbilityScores } from "../abilities/index.js";
 import type { D20Test, D20TestInterceptor } from "../d20-test/index.js";
+import { parseInterceptorArgs } from "../internal/interceptors.js";
 import type { SavingThrowContext } from "../saving-throws/index.js";
 import { Skill, type AbilityCheckContext } from "../skills/index.js";
 import type { Armor } from "./armor.js";
@@ -91,13 +92,13 @@ export function equipmentD20Interceptor<TContext>(
     | EquipmentInterceptorOptions,
   maybeOptions?: EquipmentInterceptorOptions,
 ): D20TestInterceptor<TContext> {
-  const extract =
-    typeof extractOrOptions === "function"
-      ? extractOrOptions
-      : (context: TContext) => context as unknown as EquipmentD20Snapshot;
-  const options = typeof extractOrOptions === "function" ? maybeOptions : extractOrOptions;
+  const { extract, priorityField } = parseInterceptorArgs(
+    extractOrOptions,
+    maybeOptions,
+    (context: TContext) => context as unknown as EquipmentD20Snapshot,
+  );
   return {
-    ...(options?.priority !== undefined ? { priority: options.priority } : {}),
+    ...priorityField,
     beforeRoll(event) {
       const snapshot = extract(event.test.context);
       if (snapshot === undefined) return;

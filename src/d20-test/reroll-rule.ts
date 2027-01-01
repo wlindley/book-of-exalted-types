@@ -1,5 +1,4 @@
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
-import { assertD20Face } from "./validation.js";
+import { assertD20Face, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export interface D20RerollRule {
   readonly kind?: string;

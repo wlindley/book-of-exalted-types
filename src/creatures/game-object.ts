@@ -6,12 +6,11 @@ import {
   objectDefenses,
   type DamageDefenses,
 } from "../defenses/index.js";
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { SavingThrowSubject } from "../saving-throws/index.js";
 import type { Damageable } from "./damageable.js";
 import type { Senses } from "./senses.js";
 import type { Size } from "./size.js";
-import { assertNonEmptyString } from "./validation.js";
 
 export interface GameObjectInit {
   readonly id: string;

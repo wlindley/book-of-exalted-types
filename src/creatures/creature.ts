@@ -28,7 +28,8 @@ import {
 import { Size } from "./size.js";
 import { DEFAULT_WALK_SPEED, type EffectiveSpeed, type Speed } from "./speed.js";
 import { buildStatBlockCreatureInit, type CreatureStatBlockInit } from "./stat-block.js";
-import { assertNonEmptyString, normalizeTags } from "./validation.js";
+import { assertNonEmptyString } from "../internal/validation.js";
+import { normalizeTags } from "./validation.js";
 
 export interface CreatureInit {
   readonly id: string;

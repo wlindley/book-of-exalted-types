@@ -1,5 +1,5 @@
 import { Ability, type AbilityScores, type ProficiencyBonus } from "../abilities/index.js";
-import { assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
+import { assertD20Face, assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
 import {
   ALL_SAVES,
   CONCENTRATION_SAVE,
@@ -137,7 +137,7 @@ function normalizeUniqueScopes(scope: SaveScope | readonly SaveScope[]): readonl
 }
 
 function buildFloorEntry(scope: SaveScope, minValue: number, source?: string): SaveFloorEntry {
-  assertIntegerInRange(minValue, 1, 20, "minValue");
+  assertD20Face(minValue, "minValue");
   return Object.freeze(source !== undefined ? { scope, minValue, source } : { scope, minValue });
 }
 

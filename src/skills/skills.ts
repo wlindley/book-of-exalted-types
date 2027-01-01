@@ -1,6 +1,6 @@
 import type { Ability, AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import type { D20Floor } from "../d20-test/index.js";
-import { assertIntegerInRange, assertSafeInteger } from "../internal/validation.js";
+import { assertD20Face, assertSafeInteger } from "../internal/validation.js";
 import {
   defaultAbilityOf,
   isStandardSkill,
@@ -190,14 +190,14 @@ function buildAdvantageEntry(target: Skill, source?: string): SkillAdvantageEntr
 
 function buildSkillFloor(target: Skill, minValue: number, source?: string): SkillFloorEntry {
   const id = skill(target);
-  assertIntegerInRange(minValue, 1, 20, "minValue");
+  assertD20Face(minValue, "minValue");
   return Object.freeze(
     source !== undefined ? { skill: id, minValue, source } : { skill: id, minValue },
   );
 }
 
 function buildProficientFloor(minValue: number, source?: string): D20Floor {
-  assertIntegerInRange(minValue, 1, 20, "minValue");
+  assertD20Face(minValue, "minValue");
   return Object.freeze(source !== undefined ? { minValue, source } : { minValue });
 }
 

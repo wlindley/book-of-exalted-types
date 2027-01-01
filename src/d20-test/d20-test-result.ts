@@ -1,5 +1,5 @@
 import { D20, Die, SystemRandom, type RandomGenerator } from "../dice/index.js";
-import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertD20Face, assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { D20Floor } from "./d20-test.js";
 import {
   appendRollStep,
@@ -13,7 +13,7 @@ import {
   type AppliedModifier,
 } from "./modifiers.js";
 import type { D20SelectionPolicy } from "./selection-policy.js";
-import { assertD20Face, assertSlotIndex } from "./validation.js";
+import { assertSlotIndex } from "./validation.js";
 
 export const defaultRandom: RandomGenerator = new SystemRandom();
 
