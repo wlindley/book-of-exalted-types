@@ -84,18 +84,26 @@ describe("calculateArmorClass formulas and bonuses", () => {
     expect(result.source).toBe("Monk Unarmored Defense");
   });
 
-  it("caps Dexterity modifier using formula maxDex", () => {
+  it("caps Dexterity modifier using formula maxDexBonus", () => {
     const naturalArmor: ArmorClassFormula = {
       label: "Natural Armor",
       base: 13,
       abilities: [Ability.DEX],
-      maxDex: 2,
+      maxDexBonus: 2,
     };
     const result = calculateArmorClass({
       abilities: abilityScores({ [Ability.DEX]: 18 }),
       formulas: [naturalArmor],
     });
     expect(result.base).toBe(15);
+  });
+
+  it("deduplicates repeated abilities in a formula", () => {
+    const result = calculateArmorClass({
+      abilities: abilityScores({ [Ability.DEX]: 16 }),
+      formulas: [{ label: "Custom", base: 13, abilities: [Ability.DEX, Ability.DEX] }],
+    });
+    expect(result.base).toBe(16);
   });
 
   it("defaults unlabeled formula source to Custom Formula", () => {
@@ -139,11 +147,11 @@ describe("calculateArmorClass formulas and bonuses", () => {
     ).toThrow(RangeError);
   });
 
-  it("rejects a negative formula maxDex", () => {
+  it("rejects a negative formula maxDexBonus", () => {
     expect(() =>
       calculateArmorClass({
         abilities: abilityScores(),
-        formulas: [{ base: 12, abilities: [Ability.DEX], maxDex: -1 }],
+        formulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: -1 }],
       }),
     ).toThrow(RangeError);
   });
@@ -158,12 +166,12 @@ describe("calculateArmorClass formulas and bonuses", () => {
     ).toThrow(RangeError);
   });
 
-  it("rejects a negative formula maxDex even when wearing armor skips a requiresUnarmored formula", () => {
+  it("rejects a negative formula maxDexBonus even when wearing armor skips a requiresUnarmored formula", () => {
     expect(() =>
       calculateArmorClass({
         abilities: abilityScores(),
         armor: Armor.CHAIN_MAIL,
-        formulas: [{ base: 12, abilities: [Ability.DEX], maxDex: -1, requiresUnarmored: true }],
+        formulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: -1, requiresUnarmored: true }],
       }),
     ).toThrow(RangeError);
   });
@@ -173,6 +181,24 @@ describe("calculateArmorClass formulas and bonuses", () => {
       calculateArmorClass({
         abilities: abilityScores(),
         bonuses: [{ value: 1.5, source: "Invalid" }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when total AC exceeds Number.MAX_SAFE_INTEGER", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores({ [Ability.DEX]: 10 }),
+        bonuses: [{ value: Number.MAX_SAFE_INTEGER }],
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("throws RangeError when flat bonuses fall below Number.MIN_SAFE_INTEGER", () => {
+    expect(() =>
+      calculateArmorClass({
+        abilities: abilityScores({ [Ability.DEX]: 10 }),
+        bonuses: [{ value: Number.MIN_SAFE_INTEGER }, { value: -1 }],
       }),
     ).toThrow(RangeError);
   });

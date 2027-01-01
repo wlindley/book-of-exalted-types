@@ -27,9 +27,12 @@ describe("Loadout", () => {
       armorClassFormulas: [{ label: "Mage Armor", base: 13, abilities: [Ability.DEX], requiresUnarmored: true }],
       armorClassBonuses: [{ value: 1, source: "Defense" }],
     });
-    expect(gear.armorClassBreakdown(abilityScores({ [Ability.DEX]: 14 }))).toEqual({
-      base: 16, shieldBonus: 2, flatBonus: 1, total: 19, source: "Chain Mail",
-    });
+    const breakdown = gear.armorClassBreakdown(abilityScores({ [Ability.DEX]: 14 }));
+    expect(breakdown.base).toBe(16);
+    expect(breakdown.shieldBonus).toBe(2);
+    expect(breakdown.flatBonus).toBe(1);
+    expect(breakdown.total).toBe(19);
+    expect(breakdown.source).toBe("Chain Mail");
   });
 
   it("delegates speedPenaltyFor to equipped armor", () => {
@@ -48,15 +51,15 @@ describe("Loadout", () => {
     ]);
   });
 
-  it("normalizes negative zero on formula base and maxDex", () => {
-    const gear = loadout({ armorClassFormulas: [{ base: -0, abilities: [Ability.DEX], maxDex: -0 }] });
+  it("normalizes negative zero on formula base and maxDexBonus", () => {
+    const gear = loadout({ armorClassFormulas: [{ base: -0, abilities: [Ability.DEX], maxDexBonus: -0 }] });
     expect(Object.is(gear.armorClassFormulas[0]?.base, 0)).toBe(true);
-    expect(Object.is(gear.armorClassFormulas[0]?.maxDex, 0)).toBe(true);
+    expect(Object.is(gear.armorClassFormulas[0]?.maxDexBonus, 0)).toBe(true);
   });
 
   it("deeply freezes armor class formulas", () => {
     const gear = loadout({
-      armorClassFormulas: [{ base: 13, abilities: [Ability.DEX], maxDex: 2, allowsShield: false }],
+      armorClassFormulas: [{ base: 13, abilities: [Ability.DEX], maxDexBonus: 2, allowsShield: false }],
     });
     expect(Object.isFrozen(gear.armorClassFormulas)).toBe(true);
     expect(Object.isFrozen(gear.armorClassFormulas[0])).toBe(true);
@@ -92,12 +95,12 @@ describe("Loadout", () => {
     expect(() => loadout({ armorClassFormulas: [{ base: 10.5, abilities: [] }] })).toThrow(RangeError);
   });
 
-  it("rejects negative armor class formula maxDex", () => {
-    expect(() => loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDex: -1 }] })).toThrow(RangeError);
+  it("rejects negative armor class formula maxDexBonus", () => {
+    expect(() => loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: -1 }] })).toThrow(RangeError);
   });
 
-  it("rejects non-integer armor class formula maxDex", () => {
-    expect(() => loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDex: 1.5 }] })).toThrow(RangeError);
+  it("rejects non-integer armor class formula maxDexBonus", () => {
+    expect(() => loadout({ armorClassFormulas: [{ base: 12, abilities: [Ability.DEX], maxDexBonus: 1.5 }] })).toThrow(RangeError);
   });
 
   it("rejects non-integer armor class bonus", () => {

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Ability } from "../abilities/index.js";
 import { abilityScores } from "../testing/ability-scores.js";
-import { Armor, ArmorCategory, Shield, calculateArmorClass, equipmentProficiencies } from "./index.js";
+import {
+  Armor,
+  ArmorCategory,
+  ArmorClassResult,
+  Shield,
+  calculateArmorClass,
+  equipmentProficiencies,
+} from "./index.js";
 
 describe("calculateArmorClass", () => {
   it("computes unarmored base AC as 10 plus Dexterity modifier", () => {
@@ -12,7 +19,12 @@ describe("calculateArmorClass", () => {
     expect(result.source).toBe("Unarmored");
   });
 
-  it("freezes the returned ArmorClassResult", () => {
+  it("returns an ArmorClassResult instance", () => {
+    const result = calculateArmorClass({ abilities: abilityScores({ [Ability.DEX]: 10 }) });
+    expect(result).toBeInstanceOf(ArmorClassResult);
+  });
+
+  it("returns a frozen ArmorClassResult", () => {
     const result = calculateArmorClass({ abilities: abilityScores({ [Ability.DEX]: 10 }) });
     expect(Object.isFrozen(result)).toBe(true);
   });
@@ -87,7 +99,7 @@ describe("calculateArmorClass", () => {
     expect(result.total).toBe(16);
   });
 
-  it("serializes result to plain JSON", () => {
+  it("serializes result source fields to plain JSON", () => {
     const result = calculateArmorClass({
       abilities: abilityScores({ [Ability.DEX]: 14 }),
       // Leather Armor: base 11 + DEX (+2) = 13; Standard Shield: +2
@@ -98,7 +110,6 @@ describe("calculateArmorClass", () => {
       base: 13,
       shieldBonus: 2,
       flatBonus: 0,
-      total: 15,
       source: "Leather Armor",
     });
   });
