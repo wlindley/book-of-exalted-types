@@ -303,7 +303,7 @@ export class Skills {
   readonly floors: readonly SkillFloorEntry[];
   readonly proficientFloors: readonly D20Floor[];
 
-  constructor(init: SkillsInit = {}) {
+  constructor(init: SkillsInit) {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.customSkills = normalizeCustomSkills(init.customSkills ?? []);
     this.defaultHalfProficiency = init.defaultHalfProficiency ?? HalfProficiencyScope.NONE;
@@ -455,9 +455,9 @@ export class Skills {
     if (value === 0) {
       return this;
     }
-    return this.#with({
-      flatBonuses: [...this.flatBonuses, buildFlatBonus(id, sign * value, source)],
-    });
+    const entry: SkillFlatBonus =
+      source !== undefined ? { skill: id, value: sign * value, source } : { skill: id, value: sign * value };
+    return this.#with({ flatBonuses: [...this.flatBonuses, entry] });
   }
 
   #toInit(): SkillsInit {
@@ -479,7 +479,7 @@ export class Skills {
   }
 }
 
-const EMPTY_SKILLS = new Skills();
+const EMPTY_SKILLS = new Skills({});
 
 export function skills(): Skills {
   return EMPTY_SKILLS;

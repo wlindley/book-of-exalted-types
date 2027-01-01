@@ -127,7 +127,7 @@ export class DeathSaves {
   readonly successes: number;
   readonly failures: number;
 
-  constructor(init: DeathSavesInit = {}) {
+  constructor(init: DeathSavesInit) {
     const status = init.status ?? DeathSaveStatus.DYING;
     const successes = (init.successes ?? 0) + 0;
     const failures = (init.failures ?? (status === DeathSaveStatus.DEAD ? 3 : 0)) + 0;
@@ -163,7 +163,7 @@ export class DeathSaves {
   }
 }
 
-const EMPTY_DEATH_SAVES = new DeathSaves();
+const EMPTY_DEATH_SAVES = new DeathSaves({});
 const STABLE_DEATH_SAVES = new DeathSaves({ status: DeathSaveStatus.STABLE });
 
 export function deathSaves(): DeathSaves {

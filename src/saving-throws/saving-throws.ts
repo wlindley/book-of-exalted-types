@@ -136,6 +136,10 @@ function normalizeUniqueScopes(scope: SaveScope | readonly SaveScope[]): readonl
   return [...new Set(items)];
 }
 
+function optionalSource(source: string | undefined): { readonly source?: string } {
+  return source !== undefined ? { source } : {};
+}
+
 function buildFloorEntry(scope: SaveScope, minValue: number, source?: string): SaveFloorEntry {
   assertD20Face(minValue, "minValue");
   return Object.freeze(source !== undefined ? { scope, minValue, source } : { scope, minValue });
@@ -200,7 +204,7 @@ export class SavingThrows {
   readonly floors: readonly SaveFloorEntry[];
   readonly deathSaveCriticalFaces: readonly DeathSaveCriticalFace[];
 
-  constructor(init: SavingThrowsInit = {}) {
+  constructor(init: SavingThrowsInit) {
     this.proficiencies = normalizeProficiencies(init.proficiencies ?? []);
     this.allSavesProficient = init.allSavesProficient ?? false;
     this.abilityBonuses = Object.freeze((init.abilityBonuses ?? []).map(normalizeAbilityBonus));
@@ -308,37 +312,28 @@ export class SavingThrows {
   withAdvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows {
     const scopes = normalizeUniqueScopes(scope);
     if (scopes.length === 0) return this;
+    const src = optionalSource(source);
     return this.#with({
-      advantageSources: [
-        ...this.advantageSources,
-        ...scopes.map((entry) => buildAdvantageEntry(entry, source)),
-      ],
+      advantageSources: [...this.advantageSources, ...scopes.map((entry) => ({ scope: entry, ...src }))],
     });
   }
 
   withDisadvantage(scope: SaveScope | readonly SaveScope[], source?: string): SavingThrows {
     const scopes = normalizeUniqueScopes(scope);
     if (scopes.length === 0) return this;
+    const src = optionalSource(source);
     return this.#with({
-      disadvantageSources: [
-        ...this.disadvantageSources,
-        ...scopes.map((entry) => buildAdvantageEntry(entry, source)),
-      ],
+      disadvantageSources: [...this.disadvantageSources, ...scopes.map((entry) => ({ scope: entry, ...src }))],
     });
   }
 
   withFloor(scope: SaveScope, minValue: number, source?: string): SavingThrows {
-    return this.#with({
-      floors: [...this.floors, buildFloorEntry(scope, minValue, source)],
-    });
+    return this.#with({ floors: [...this.floors, { scope, minValue, ...optionalSource(source) }] });
   }
 
   withDeathSaveCriticalFace(minFace: number, source?: string): SavingThrows {
     return this.#with({
-      deathSaveCriticalFaces: [
-        ...this.deathSaveCriticalFaces,
-        buildCriticalFaceEntry(minFace, source),
-      ],
+      deathSaveCriticalFaces: [...this.deathSaveCriticalFaces, { minFace, ...optionalSource(source) }],
     });
   }
 
@@ -348,7 +343,7 @@ export class SavingThrows {
       return this;
     }
     return this.#with({
-      flatBonuses: [...this.flatBonuses, buildFlatBonus(scope, sign * value, source)],
+      flatBonuses: [...this.flatBonuses, { scope, value: sign * value, ...optionalSource(source) }],
     });
   }
 
@@ -370,7 +365,7 @@ export class SavingThrows {
   }
 }
 
-const EMPTY_SAVING_THROWS = new SavingThrows();
+const EMPTY_SAVING_THROWS = new SavingThrows({});
 
 export function savingThrows(): SavingThrows {
   return EMPTY_SAVING_THROWS;

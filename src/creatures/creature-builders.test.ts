@@ -126,7 +126,7 @@ describe("Creature builders", () => {
   });
 
   it("updates skills", () => {
-    const next = new Skills();
+    const next = new Skills({});
     expect(makeHero().withSkills(next).skills).toBe(next);
   });
   it("returns the same instance when withSkills is unchanged", () => {
@@ -135,7 +135,7 @@ describe("Creature builders", () => {
   });
 
   it("updates savingThrows", () => {
-    const next = new SavingThrows();
+    const next = new SavingThrows({});
     expect(makeHero().withSavingThrows(next).savingThrows).toBe(next);
   });
   it("returns the same instance when withSavingThrows is unchanged", () => {
@@ -162,7 +162,7 @@ describe("Creature builders", () => {
   });
 
   it("updates deathSaves", () => {
-    const next = new DeathSaves();
+    const next = new DeathSaves({});
     expect(makeHero().withDeathSaves(next).deathSaves).toBe(next);
   });
   it("returns the same instance when withDeathSaves is unchanged", () => {
