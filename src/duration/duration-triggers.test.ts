@@ -1,37 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { ConcentrationDuration, RestDuration, TurnDuration } from "./index.js";
+import { ConcentrationDuration, RestDuration, RestExpiry, TurnDuration, TurnPhase } from "./index.js";
 
 describe("TurnDuration, RestDuration, and ConcentrationDuration", () => {
   it("rejects blank actorId on TurnDuration", () => {
-    expect(() => new TurnDuration("   ", "end")).toThrow(RangeError);
+    expect(() => new TurnDuration("   ", TurnPhase.END)).toThrow(RangeError);
   });
 
   it("rejects zero turnsRemaining on TurnDuration", () => {
-    expect(() => new TurnDuration("monk-1", "end", 0)).toThrow(RangeError);
+    expect(() => new TurnDuration("monk-1", TurnPhase.END, 0)).toThrow(RangeError);
   });
 
   it("trims actorId on TurnDuration constructor", () => {
-    expect(new TurnDuration("  monk-1  ", "end").actorId).toBe("monk-1");
+    expect(new TurnDuration("  monk-1  ", TurnPhase.END).actorId).toBe("monk-1");
   });
 
   it("trims actorId when matching TurnDuration.advanceTurn", () => {
-    expect(new TurnDuration("monk-1", "end").advanceTurn("  monk-1  ", "end")).toBeUndefined();
+    expect(new TurnDuration("monk-1", TurnPhase.END).advanceTurn("  monk-1  ", TurnPhase.END)).toBeUndefined();
   });
 
   it("rejects blank actorId on TurnDuration.advanceTurn", () => {
-    expect(() => new TurnDuration("monk-1", "end").advanceTurn("   ", "end")).toThrow(RangeError);
+    expect(() => new TurnDuration("monk-1", TurnPhase.END).advanceTurn("   ", TurnPhase.END)).toThrow(RangeError);
   });
 
   it("rejects blank actorId on RestDuration.advanceTurn", () => {
-    expect(() => new RestDuration("short").advanceTurn("   ", "end")).toThrow(RangeError);
+    expect(() => new RestDuration(RestExpiry.SHORT).advanceTurn("   ", TurnPhase.END)).toThrow(RangeError);
   });
 
   it("rejects blank casterId on RestDuration.endConcentration", () => {
-    expect(() => new RestDuration("short").endConcentration("   ")).toThrow(RangeError);
+    expect(() => new RestDuration(RestExpiry.SHORT).endConcentration("   ")).toThrow(RangeError);
   });
 
   it("rejects blank effectId on RestDuration.endConcentration", () => {
-    expect(() => new RestDuration("short").endConcentration("wizard-1", "   ")).toThrow(RangeError);
+    expect(() => new RestDuration(RestExpiry.SHORT).endConcentration("wizard-1", "   ")).toThrow(RangeError);
   });
 
   it("returns the same ConcentrationDuration when advanceTime receives 0", () => {

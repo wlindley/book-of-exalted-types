@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ConcentrationDuration, RestDuration, TurnDuration } from "../duration/index.js";
+import {
+  ConcentrationDuration,
+  DurationKind,
+  RestDuration,
+  RestExpiry,
+  RestType,
+  TurnDuration,
+  TurnPhase,
+} from "../duration/index.js";
 import {
   Condition, ConditionResolver, advanceTime, advanceTurn, conditions, endConcentration, finishRest, type ConditionEntry,
 } from "./index.js";
@@ -21,9 +29,9 @@ describe("ConditionResolver expiry commands", () => {
 
   it("resolves advanceTurn to expire matching turn durations while keeping non-matching entries", async () => {
     const start = conditions()
-      .withCondition(Condition.STUNNED, { duration: new TurnDuration("monk-1", "end") })
-      .withCondition(Condition.PRONE, { duration: new TurnDuration("other-1", "end") });
-    const transition = await new ConditionResolver().resolve({ conditions: start }, advanceTurn("monk-1", "end"));
+      .withCondition(Condition.STUNNED, { duration: new TurnDuration("monk-1", TurnPhase.END) })
+      .withCondition(Condition.PRONE, { duration: new TurnDuration("other-1", TurnPhase.END) });
+    const transition = await new ConditionResolver().resolve({ conditions: start }, advanceTurn("monk-1", TurnPhase.END));
     expect(transition.next.has(Condition.STUNNED)).toBe(false);
     expect(transition.next.has(Condition.PRONE)).toBe(true);
     expect(transition.removed).toHaveLength(1);
@@ -31,10 +39,10 @@ describe("ConditionResolver expiry commands", () => {
 
   it("resolves finishRest for short rest without reducing Exhaustion or expiring long-only entries", async () => {
     const start = conditions()
-      .withCondition(Condition.BLINDED, { duration: new RestDuration("short") })
-      .withCondition(Condition.DEAFENED, { duration: new RestDuration("long") })
+      .withCondition(Condition.BLINDED, { duration: new RestDuration(RestExpiry.SHORT) })
+      .withCondition(Condition.DEAFENED, { duration: new RestDuration(RestExpiry.LONG) })
       .withExhaustion(2);
-    const transition = await new ConditionResolver().resolve({ conditions: start }, finishRest("short"));
+    const transition = await new ConditionResolver().resolve({ conditions: start }, finishRest(RestType.SHORT));
     expect(transition.next.has(Condition.BLINDED)).toBe(false);
     expect(transition.next.has(Condition.DEAFENED)).toBe(true);
     expect(transition.exhaustionDelta).toBe(0);
@@ -42,10 +50,10 @@ describe("ConditionResolver expiry commands", () => {
 
   it("resolves finishRest for long rest atomically expiring matching rest entries and reducing Exhaustion", async () => {
     const start = conditions()
-      .withCondition(Condition.BLINDED, { duration: new RestDuration("any") })
-      .withCondition(Condition.DEAFENED, { duration: new RestDuration("short") })
+      .withCondition(Condition.BLINDED, { duration: new RestDuration(RestExpiry.ANY) })
+      .withCondition(Condition.DEAFENED, { duration: new RestDuration(RestExpiry.SHORT) })
       .withExhaustion(2);
-    const transition = await new ConditionResolver().resolve({ conditions: start }, finishRest("long"));
+    const transition = await new ConditionResolver().resolve({ conditions: start }, finishRest(RestType.LONG));
     expect(transition.next.has(Condition.BLINDED)).toBe(false);
     expect(transition.next.has(Condition.DEAFENED)).toBe(true);
     expect(transition.next.exhaustion).toBe(1);
@@ -83,7 +91,7 @@ describe("ConditionResolver expiry commands", () => {
     expect(transition.removed[0]!.source).toBe("Trip");
     expect(transition.added).toHaveLength(1);
     expect(transition.added[0]!.condition).toBe(Condition.PRONE);
-    expect(transition.added[0]!.duration.kind).toBe("indefinite");
+    expect(transition.added[0]!.duration.kind).toBe(DurationKind.INDEFINITE);
   });
 
   it("allows scoped finish-rest interceptor to retain a cursed entry", async () => {
@@ -95,9 +103,9 @@ describe("ConditionResolver expiry commands", () => {
       },
     });
     const start = conditions()
-      .withCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration("any") })
-      .withCondition(Condition.DEAFENED, { source: "Spell", duration: new RestDuration("any") });
-    const transition = await resolver.resolve({ conditions: start }, finishRest("long"));
+      .withCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration(RestExpiry.ANY) })
+      .withCondition(Condition.DEAFENED, { source: "Spell", duration: new RestDuration(RestExpiry.ANY) });
+    const transition = await resolver.resolve({ conditions: start }, finishRest(RestType.LONG));
     expect(transition.next.has(Condition.BLINDED)).toBe(true);
     expect(transition.next.has(Condition.DEAFENED)).toBe(false);
   });
@@ -107,9 +115,9 @@ describe("ConditionResolver expiry commands", () => {
     resolver.register("finish-rest", { priority: 1, beforeChange: (event) => event.retain(event.previous.entries[0]!) });
     resolver.register("finish-rest", { priority: 2, beforeChange: (event) => event.retain(event.previous.entries[1]!) });
     const start = conditions()
-      .withCondition(Condition.BLINDED, { duration: new RestDuration("long") })
-      .withCondition(Condition.DEAFENED, { duration: new RestDuration("long") });
-    const transition = await resolver.resolve({ conditions: start }, finishRest("long"));
+      .withCondition(Condition.BLINDED, { duration: new RestDuration(RestExpiry.LONG) })
+      .withCondition(Condition.DEAFENED, { duration: new RestDuration(RestExpiry.LONG) });
+    const transition = await resolver.resolve({ conditions: start }, finishRest(RestType.LONG));
     expect(transition.next.has(Condition.BLINDED)).toBe(true);
     expect(transition.next.has(Condition.DEAFENED)).toBe(true);
   });
@@ -126,7 +134,7 @@ describe("ConditionResolver expiry commands", () => {
         frozen = Object.isFrozen(next);
       },
     });
-    await resolver.resolve({ conditions: conditions() }, finishRest("long"));
+    await resolver.resolve({ conditions: conditions() }, finishRest(RestType.LONG));
     expect(sameRef).toBe(true);
     expect(frozen).toBe(true);
   });
@@ -143,7 +151,7 @@ describe("ConditionResolver expiry commands", () => {
         frozen = Object.isFrozen(next);
       },
     });
-    await resolver.resolve({ conditions: start }, finishRest("long"));
+    await resolver.resolve({ conditions: start }, finishRest(RestType.LONG));
     expect(sameRef).toBe(true);
     expect(frozen).toBe(true);
   });
@@ -151,9 +159,9 @@ describe("ConditionResolver expiry commands", () => {
   it("allows scoped finish-rest interceptor to adjust Exhaustion via withExhaustion", async () => {
     const resolver = new ConditionResolver();
     resolver.register("finish-rest", {
-      beforeChange: (event) => (event.change.rest === "long" ? event.withExhaustion(event.previous.exhaustion) : undefined),
+      beforeChange: (event) => (event.change.rest === RestType.LONG ? event.withExhaustion(event.previous.exhaustion) : undefined),
     });
-    const transition = await resolver.resolve({ conditions: conditions().withExhaustion(3) }, finishRest("long"));
+    const transition = await resolver.resolve({ conditions: conditions().withExhaustion(3) }, finishRest(RestType.LONG));
     expect(transition.next.exhaustion).toBe(3);
     expect(transition.exhaustionDelta).toBe(0);
   });
@@ -163,10 +171,10 @@ describe("ConditionResolver expiry commands", () => {
     const resolver = new ConditionResolver();
     resolver.register("advance-turn", { resolved: (e) => { seen.push(e.outcome.change.kind); } });
     await resolver.resolve({ conditions: conditions() }, advanceTime({ rounds: 1 }));
-    await resolver.resolve({ conditions: conditions() }, finishRest("short"));
+    await resolver.resolve({ conditions: conditions() }, finishRest(RestType.SHORT));
     await resolver.resolve({ conditions: conditions() }, endConcentration("wizard-1"));
     expect(seen).toEqual([]);
-    await resolver.resolve({ conditions: conditions() }, advanceTurn("pc-1", "end"));
+    await resolver.resolve({ conditions: conditions() }, advanceTurn("pc-1", TurnPhase.END));
     expect(seen).toEqual(["advance-turn"]);
   });
 
@@ -175,7 +183,7 @@ describe("ConditionResolver expiry commands", () => {
   });
 
   it("rejects blank actorId eagerly in advanceTurn", () => {
-    expect(() => advanceTurn("   ", "end")).toThrow(RangeError);
+    expect(() => advanceTurn("   ", TurnPhase.END)).toThrow(RangeError);
   });
 
   it("rejects blank casterId eagerly in endConcentration", () => {
@@ -187,7 +195,7 @@ describe("ConditionResolver expiry commands", () => {
   });
 
   it("trims actorId in advanceTurn command", () => {
-    expect(advanceTurn("  pc-1  ", "end").actorId).toBe("pc-1");
+    expect(advanceTurn("  pc-1  ", TurnPhase.END).actorId).toBe("pc-1");
   });
 
   it("trims casterId in endConcentration command", () => {
@@ -201,8 +209,8 @@ describe("ConditionResolver expiry commands", () => {
   it("serializes all expiry transitions cleanly through JSON", async () => {
     const resolver = new ConditionResolver();
     const t1 = await resolver.resolve({ conditions: conditions() }, advanceTime({ rounds: 1 }));
-    const t2 = await resolver.resolve({ conditions: conditions() }, advanceTurn("pc-1", "start"));
-    const t3 = await resolver.resolve({ conditions: conditions() }, finishRest("long"));
+    const t2 = await resolver.resolve({ conditions: conditions() }, advanceTurn("pc-1", TurnPhase.START));
+    const t3 = await resolver.resolve({ conditions: conditions() }, finishRest(RestType.LONG));
     const t4 = await resolver.resolve({ conditions: conditions() }, endConcentration("w-1", "e-1"));
     expect(JSON.parse(JSON.stringify(t1)).change).toEqual({ kind: "advance-time", spec: { rounds: 1 } });
     expect(JSON.parse(JSON.stringify(t2)).change).toEqual({ kind: "advance-turn", actorId: "pc-1", phase: "start" });

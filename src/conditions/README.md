@@ -102,7 +102,7 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.reduceExhaustionBy(levels: number): Conditions`: Reduces Exhaustion by `levels` (clamped at `0`; no-op if `0` or already `0`).
 - `state.advanceTime(spec: TimeDurationSpec): Conditions`: Advances elapsed time across all entries (including suppressed and capped concentration entries), expiring those that reach `0` remaining seconds and returning the same frozen instance when unchanged.
 - `state.advanceTurn(actorId: string, phase: TurnPhase): Conditions`: Advances matching `TurnDuration` entries for `actorId` and `phase`, expiring those that reach `0` turns remaining.
-- `state.finishRest(rest: RestType): Conditions`: Expires matching `RestDuration` entries (`"any"` or matching `rest`) and reduces Exhaustion by `1` when `rest === "long"`.
+- `state.finishRest(rest: RestType): Conditions`: Expires matching `RestDuration` entries (`RestExpiry.ANY` or matching `rest`) and reduces Exhaustion by `1` when `rest === RestType.LONG`.
 - `state.endConcentration(casterId: string, effectId?: string): Conditions`: Expires matching `ConcentrationDuration` entries for `casterId` (and optional `effectId`).
 
 ### `conditionD20Interceptor()`
