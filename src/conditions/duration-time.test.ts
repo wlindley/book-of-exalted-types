@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  Condition, Conditions, INDEFINITE_DURATION, IndefiniteDuration, TimeDuration, conditions,
-} from "./index.js";
+import { INDEFINITE_DURATION, IndefiniteDuration, TimeDuration } from "../duration/index.js";
+import { Condition, Conditions, conditions } from "./index.js";
 
 describe("IndefiniteDuration and TimeDuration", () => {
   it("defaults omitted duration to the shared INDEFINITE_DURATION singleton", () => {

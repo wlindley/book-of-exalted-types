@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ConcentrationDuration, RestDuration, TurnDuration } from "../duration/index.js";
 import {
-  ConcentrationDuration, Condition, ConditionResolver, RestDuration, TurnDuration,
-  advanceTime, advanceTurn, conditions, endConcentration, finishRest, type ConditionEntry,
+  Condition, ConditionResolver, advanceTime, advanceTurn, conditions, endConcentration, finishRest, type ConditionEntry,
 } from "./index.js";
 
 describe("ConditionResolver expiry commands", () => {

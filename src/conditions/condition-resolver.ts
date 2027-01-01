@@ -1,17 +1,21 @@
 import {
+  normalizeDuration,
+  type Duration,
+  type RestType,
+  type TimeDurationSpec,
+  type TurnPhase,
+} from "../duration/index.js";
+import {
   InterceptorRegistry, runObservers, runTransform,
   type ContextField, type MaybePromise, type OptionsArgs, type PrioritizedInterceptor,
 } from "../internal/interceptors.js";
-import { freezeTimeSpec, type TimeDurationSpec } from "../internal/time-spec.js";
+import { freezeTimeSpec } from "../internal/time-spec.js";
 import { assertIntegerInRange, assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { NonExhaustionCondition } from "./condition-type.js";
 import {
   Conditions, MAX_EXHAUSTION, normalizeNonExhaustion, sameEntry, type ConditionEntry, type ConditionEntryOptions,
   type ConditionRemovalFilter, type ConditionSubject,
 } from "./conditions.js";
-import {
-  normalizeDuration, type ConditionDuration, type RestType, type TurnPhase,
-} from "./duration.js";
 
 export interface ApplyConditionChange { readonly kind: "apply-condition"; readonly condition: NonExhaustionCondition; readonly options?: ConditionEntryOptions }
 export interface RemoveConditionChange { readonly kind: "remove-condition"; readonly condition: NonExhaustionCondition; readonly filter?: ConditionRemovalFilter }
@@ -36,7 +40,7 @@ function freezeFilter(filter: ConditionRemovalFilter): ConditionRemovalFilter {
 }
 
 function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
-  const result: { source?: string; originId?: string; duration?: ConditionDuration } = {};
+  const result: { source?: string; originId?: string; duration?: Duration } = {};
   if (options.source !== undefined) result.source = options.source;
   if (options.originId !== undefined) result.originId = assertNonEmptyString(options.originId, "originId");
   if (options.duration !== undefined) result.duration = normalizeDuration(options.duration);

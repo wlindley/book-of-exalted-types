@@ -2,41 +2,48 @@ import { resolveTimeSeconds, type TimeDurationSpec } from "../internal/time-spec
 import { assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export type { TimeDurationSpec };
+
 export type TurnPhase = "start" | "end";
 export type RestType = "short" | "long";
 export type RestExpiry = RestType | "any";
 
-export interface ConditionDuration {
+export interface Duration {
   readonly kind: string;
-  advanceTime(seconds: number): ConditionDuration | undefined;
-  advanceTurn(actorId: string, phase: TurnPhase): ConditionDuration | undefined;
-  finishRest(rest: RestType): ConditionDuration | undefined;
-  endConcentration(casterId: string, effectId?: string): ConditionDuration | undefined;
-  equals(other: ConditionDuration): boolean;
+  advanceTime(seconds: number): Duration | undefined;
+  advanceTurn(actorId: string, phase: TurnPhase): Duration | undefined;
+  finishRest(rest: RestType): Duration | undefined;
+  endConcentration(casterId: string, effectId?: string): Duration | undefined;
+  equals(other: Duration): boolean;
 }
 
-abstract class ConditionDurationBase implements ConditionDuration {
+export interface TimedEffect {
+  readonly duration: Duration;
+  readonly source?: string;
+  readonly originId?: string;
+}
+
+abstract class DurationBase implements Duration {
   abstract readonly kind: string;
-  advanceTime(seconds: number): ConditionDuration | undefined {
+  advanceTime(seconds: number): Duration | undefined {
     assertSafeIntegerAtLeast(seconds, 0, "seconds");
     return this;
   }
-  advanceTurn(actorId: string, _phase: TurnPhase): ConditionDuration | undefined {
+  advanceTurn(actorId: string, _phase: TurnPhase): Duration | undefined {
     assertNonEmptyString(actorId, "actorId");
     return this;
   }
-  finishRest(_rest: RestType): ConditionDuration | undefined {
+  finishRest(_rest: RestType): Duration | undefined {
     return this;
   }
-  endConcentration(casterId: string, effectId?: string): ConditionDuration | undefined {
+  endConcentration(casterId: string, effectId?: string): Duration | undefined {
     assertNonEmptyString(casterId, "casterId");
     if (effectId !== undefined) assertNonEmptyString(effectId, "effectId");
     return this;
   }
-  abstract equals(other: ConditionDuration): boolean;
+  abstract equals(other: Duration): boolean;
 }
 
-export class IndefiniteDuration extends ConditionDurationBase {
+export class IndefiniteDuration extends DurationBase {
   readonly kind = "indefinite" as const;
 
   constructor() {
@@ -44,7 +51,7 @@ export class IndefiniteDuration extends ConditionDurationBase {
     Object.freeze(this);
   }
 
-  override equals(other: ConditionDuration): boolean {
+  override equals(other: Duration): boolean {
     return other instanceof IndefiniteDuration;
   }
 }
@@ -59,7 +66,7 @@ function resolvePositiveSeconds(duration: TimeDurationSpec | number, label: stri
   return resolveTimeSeconds(duration, 1);
 }
 
-export class TimeDuration extends ConditionDurationBase {
+export class TimeDuration extends DurationBase {
   readonly kind = "time" as const;
   readonly remainingSeconds: number;
 
@@ -79,12 +86,12 @@ export class TimeDuration extends ConditionDurationBase {
     return seconds >= this.remainingSeconds ? undefined : new TimeDuration(this.remainingSeconds - seconds);
   }
 
-  override equals(other: ConditionDuration): boolean {
+  override equals(other: Duration): boolean {
     return other instanceof TimeDuration && other.remainingSeconds === this.remainingSeconds;
   }
 }
 
-export class TurnDuration extends ConditionDurationBase {
+export class TurnDuration extends DurationBase {
   readonly kind = "until-turn" as const;
   readonly actorId: string;
   readonly phase: TurnPhase;
@@ -105,7 +112,7 @@ export class TurnDuration extends ConditionDurationBase {
     return this.turnsRemaining <= 1 ? undefined : new TurnDuration(this.actorId, this.phase, this.turnsRemaining - 1);
   }
 
-  override equals(other: ConditionDuration): boolean {
+  override equals(other: Duration): boolean {
     return (
       other instanceof TurnDuration &&
       other.actorId === this.actorId &&
@@ -115,7 +122,7 @@ export class TurnDuration extends ConditionDurationBase {
   }
 }
 
-export class RestDuration extends ConditionDurationBase {
+export class RestDuration extends DurationBase {
   readonly kind = "rest" as const;
   readonly rest: RestExpiry;
 
@@ -129,7 +136,7 @@ export class RestDuration extends ConditionDurationBase {
     return this.rest === "any" || this.rest === rest ? undefined : this;
   }
 
-  override equals(other: ConditionDuration): boolean {
+  override equals(other: Duration): boolean {
     return other instanceof RestDuration && other.rest === this.rest;
   }
 }
@@ -139,7 +146,7 @@ export interface ConcentrationDurationOptions {
   readonly duration?: TimeDurationSpec | number;
 }
 
-export class ConcentrationDuration extends ConditionDurationBase {
+export class ConcentrationDuration extends DurationBase {
   readonly kind = "concentration" as const;
   readonly casterId: string;
   readonly effectId?: string;
@@ -173,7 +180,7 @@ export class ConcentrationDuration extends ConditionDurationBase {
     return trimmedEffect === undefined || this.effectId === trimmedEffect ? undefined : this;
   }
 
-  override equals(other: ConditionDuration): boolean {
+  override equals(other: Duration): boolean {
     return (
       other instanceof ConcentrationDuration && other.casterId === this.casterId &&
       other.effectId === this.effectId && other.remainingSeconds === this.remainingSeconds
@@ -181,19 +188,19 @@ export class ConcentrationDuration extends ConditionDurationBase {
   }
 }
 
-export type SerializedConditionDuration =
+export type SerializedDuration =
   | { readonly kind: "indefinite" }
   | { readonly kind: "time"; readonly remainingSeconds: number }
   | { readonly kind: "until-turn"; readonly actorId: string; readonly phase: TurnPhase; readonly turnsRemaining?: number }
   | { readonly kind: "rest"; readonly rest: RestExpiry }
   | { readonly kind: "concentration"; readonly casterId: string; readonly effectId?: string; readonly remainingSeconds?: number };
 
-export type ConditionDurationInput = ConditionDuration | SerializedConditionDuration | TimeDurationSpec;
+export type DurationInput = Duration | SerializedDuration | TimeDurationSpec;
 
-export function normalizeDuration(input?: ConditionDurationInput): ConditionDuration {
+export function normalizeDuration(input?: DurationInput): Duration {
   if (input === undefined) return INDEFINITE_DURATION;
   if ("advanceTime" in input) return input;
-  if ("kind" in input && input.kind !== undefined) {
+  if ("kind" in input) {
     switch (input.kind) {
       case "indefinite": return INDEFINITE_DURATION;
       case "time": return new TimeDuration(input.remainingSeconds);

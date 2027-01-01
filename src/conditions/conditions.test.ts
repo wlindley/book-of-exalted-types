@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Condition, Conditions, INDEFINITE_DURATION, condition, conditions, isStandardCondition, type CustomCondition } from "./index.js";
+import { INDEFINITE_DURATION } from "../duration/index.js";
+import { Condition, Conditions, condition, conditions, isStandardCondition, type CustomCondition } from "./index.js";
 
 describe("Conditions", () => {
   it("returns a shared empty frozen instance from conditions()", () => {

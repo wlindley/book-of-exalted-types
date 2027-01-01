@@ -37,6 +37,10 @@
       "types": "./dist/defenses/index.d.ts",
       "import": "./dist/defenses/index.js"
     },
+    "./duration": {
+      "types": "./dist/duration/index.d.ts",
+      "import": "./dist/duration/index.js"
+    },
     "./conditions": {
       "types": "./dist/conditions/index.d.ts",
       "import": "./dist/conditions/index.js"

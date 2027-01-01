@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Condition, Conditions, ConcentrationDuration, RestDuration, TurnDuration, conditions } from "./index.js";
+import { ConcentrationDuration, RestDuration, TurnDuration } from "../duration/index.js";
+import { Condition, Conditions, conditions } from "./index.js";
 
 describe("TurnDuration, RestDuration, and ConcentrationDuration", () => {
   it("expires default 1-turn TurnDuration on matching actorId and phase", () => {

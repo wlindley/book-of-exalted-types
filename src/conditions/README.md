@@ -10,12 +10,6 @@ import {
   STANDARD_CONDITIONS,
   condition,
   isStandardCondition,
-  INDEFINITE_DURATION,
-  IndefiniteDuration,
-  TimeDuration,
-  TurnDuration,
-  RestDuration,
-  ConcentrationDuration,
   Conditions,
   MAX_EXHAUSTION,
   conditions,
@@ -38,14 +32,6 @@ import {
   type StandardCondition,
   type CustomCondition,
   type NonExhaustionCondition,
-  type TurnPhase,
-  type RestType,
-  type RestExpiry,
-  type ConcentrationDurationOptions,
-  type ConditionDuration,
-  type ConditionDurationInput,
-  type SerializedConditionDuration,
-  type TimeDurationSpec,
   type ConditionRemovalFilter,
   type ConditionEntryOptions,
   type ConditionEntryInit,
@@ -74,6 +60,8 @@ import {
 } from "book-of-exalted-types/conditions";
 ```
 
+(`Duration`, `DurationInput`, `TimeDurationSpec`, `TimedEffect`, `TurnPhase`, `RestType`, `RestExpiry`, `INDEFINITE_DURATION`, `IndefiniteDuration`, `TimeDuration`, `TurnDuration`, `RestDuration`, and `ConcentrationDuration` are imported from `book-of-exalted-types/duration`.)
+
 ## Public Interface
 
 ### `Condition`, `STANDARD_CONDITIONS`, & `condition()`
@@ -84,16 +72,6 @@ Branded string union covering all 15 SRD 5.2.1 standard conditions plus custom c
 - `NonExhaustionCondition`: `Exclude<Condition, typeof Condition.EXHAUSTION>` preventing `Condition.EXHAUSTION` from being stored as a regular condition entry at compile time.
 - `condition(name: string): Condition`: Trims, lowercases, and collapses internal whitespace to a single space in `name`. Throws `RangeError` if empty after trimming.
 - `isStandardCondition(value: Condition): value is StandardCondition`: Type guard checking whether `value` is one of the 15 SRD 5.2.1 conditions.
-
-### `ConditionDuration` & Built-In Duration Classes
-Polymorphic, JSON-serializable condition durations.
-
-- `INDEFINITE_DURATION` / `new IndefiniteDuration()`: Shared frozen singleton (`kind: "indefinite"`) used whenever `duration` is omitted on a condition entry.
-- `new TimeDuration(duration: TimeDurationSpec | number)` / `TimeDuration.from(spec: TimeDurationSpec)`: Frozen time-based duration (`kind: "time"`, `remainingSeconds >= 1`), normalizing `TimeDurationSpec` (`{ rounds?, seconds?, minutes?, hours?, days? }`, 1 round = 6s, 1 min = 60s, 1 hr = 3600s, 1 day = 86400s).
-- `new TurnDuration(actorId: string, phase: TurnPhase, turnsRemaining?: number)`: Frozen turn-boundary duration (`kind: "until-turn"`, `TurnPhase = "start" | "end"`, `turnsRemaining` defaulting to `1`).
-- `new RestDuration(rest: RestExpiry)`: Frozen rest-expiry duration (`kind: "rest"`, `RestExpiry = "short" | "long" | "any"`).
-- `new ConcentrationDuration(casterId: string, options?: ConcentrationDurationOptions)`: Frozen concentration duration (`kind: "concentration"`, optional `effectId` and optional `duration: TimeDurationSpec | number` time cap stored as `remainingSeconds` and ticked by `advanceTime`).
-- `ConditionDurationInput`: Accepts a `ConditionDuration` instance, a `SerializedConditionDuration` JSON object, or a `TimeDurationSpec` shorthand (such as `{ minutes: 1 }`).
 
 ### `Conditions`, `MAX_EXHAUSTION`, `ConditionSubject`, & `conditions()`
 Immutable, JSON-serializable condition, immunity, and Exhaustion state for a creature.
@@ -173,12 +151,14 @@ import {
   skills,
 } from "book-of-exalted-types/skills";
 import {
-  Condition,
-  ConditionResolver,
-  Conditions,
   ConcentrationDuration,
   RestDuration,
   TurnDuration,
+} from "book-of-exalted-types/duration";
+import {
+  Condition,
+  ConditionResolver,
+  Conditions,
   type ConditionD20Snapshot,
   type ConditionDefenseContext,
   abilityCheckWithConditions,

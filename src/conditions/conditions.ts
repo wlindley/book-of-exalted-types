@@ -1,15 +1,16 @@
-import { resolveTimeSeconds } from "../internal/time-spec.js";
-import { assertIntegerInRange, assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
-import { Condition, condition, type NonExhaustionCondition } from "./condition-type.js";
 import {
   INDEFINITE_DURATION,
   normalizeDuration,
-  type ConditionDuration,
-  type ConditionDurationInput,
+  type Duration,
+  type DurationInput,
   type RestType,
   type TimeDurationSpec,
+  type TimedEffect,
   type TurnPhase,
-} from "./duration.js";
+} from "../duration/index.js";
+import { resolveTimeSeconds } from "../internal/time-spec.js";
+import { assertIntegerInRange, assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { Condition, condition, type NonExhaustionCondition } from "./condition-type.js";
 
 export const MAX_EXHAUSTION = 6;
 
@@ -19,16 +20,15 @@ export interface ConditionRemovalFilter {
 }
 
 export interface ConditionEntryOptions extends ConditionRemovalFilter {
-  readonly duration?: ConditionDurationInput;
+  readonly duration?: DurationInput;
 }
 
 export interface ConditionEntryInit extends ConditionEntryOptions {
   readonly condition: NonExhaustionCondition;
 }
 
-export interface ConditionEntry extends ConditionRemovalFilter {
+export interface ConditionEntry extends TimedEffect {
   readonly condition: NonExhaustionCondition;
-  readonly duration: ConditionDuration;
 }
 
 export interface ConditionImmunityEntry {
@@ -69,7 +69,7 @@ function freezeEntry(target: NonExhaustionCondition, options?: ConditionEntryOpt
   const normalized = normalizeNonExhaustion(target);
   const result: {
     condition: NonExhaustionCondition;
-    duration: ConditionDuration;
+    duration: Duration;
     source?: string;
     originId?: string;
   } = { condition: normalized, duration: normalizeDuration(options?.duration) };
@@ -293,7 +293,7 @@ export class Conditions {
     return next === this.exhaustion ? this : this.#with({ exhaustion: next });
   }
 
-  #tickEntries(tick: (duration: ConditionDuration) => ConditionDuration | undefined): Conditions {
+  #tickEntries(tick: (duration: Duration) => Duration | undefined): Conditions {
     let changed = false;
     const next: ConditionEntry[] = [];
     for (const entry of this.entries) {
