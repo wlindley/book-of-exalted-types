@@ -11,6 +11,7 @@ import {
   ALL_WEAPON_RANGE_KINDS,
   Armor,
   ArmorCategory,
+  ArmorClassResult,
   EquipmentProficiencies,
   STANDARD_TOOLS,
   STANDARD_WEAPON_MASTERIES,
@@ -38,7 +39,6 @@ import {
   type ArmorClassBonus,
   type ArmorClassFormula,
   type ArmorClassOptions,
-  type ArmorClassResult,
   type CustomTool,
   type CustomWeaponMastery,
   type CustomWeaponProperty,
@@ -72,7 +72,7 @@ import {
 - Built-in SRD 5.2.1 preset: `Shield.STANDARD` (`+2` AC, 6 lb., 10 GP).
 
 ### `calculateArmorClass(options: ArmorClassOptions): ArmorClassResult`
-Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `proficiencies` / `hasShieldTraining` (`hasShieldTraining` takes precedence over `proficiencies.shields`, defaulting to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDex?, requiresUnarmored?, allowsShield? }`, choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `{ base, shieldBonus, flatBonus, total, source }` result.
+Computes Armor Class from `abilities`, optional `armor`, optional `shield`, optional `proficiencies` / `hasShieldTraining` (`hasShieldTraining` takes precedence over `proficiencies.shields`, defaulting to `true`), optional declarative `formulas: readonly ArmorClassFormula[]` (`{ label?, base, abilities, maxDexBonus?, requiresUnarmored?, allowsShield? }`, deduplicating repeated abilities and choosing the legal combination maximizing total AC), and optional `bonuses: readonly ArmorClassBonus[]` (`{ value, source? }`). Returns a frozen `ArmorClassResult` instance exposing `base`, `shieldBonus`, `flatBonus`, `source`, and derived `total` (throwing `RangeError` on safe-integer overflow).
 
 ### `WeaponMastery`, `STANDARD_WEAPON_MASTERIES`, & `weaponMastery()`
 - Branded string union (`StandardWeaponMastery | CustomWeaponMastery`) with frozen SRD 5.2.1 constants: `CLEAVE`, `GRAZE`, `NICK`, `PUSH`, `SAP`, `SLOW`, `TOPPLE`, `VEX`.

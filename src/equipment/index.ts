@@ -6,11 +6,11 @@ export {
 } from "./armor.js";
 export { Shield, type ShieldInit } from "./shield.js";
 export {
+  ArmorClassResult,
   calculateArmorClass,
   type ArmorClassBonus,
   type ArmorClassFormula,
   type ArmorClassOptions,
-  type ArmorClassResult,
 } from "./armor-class.js";
 export {
   STANDARD_WEAPON_MASTERIES,
