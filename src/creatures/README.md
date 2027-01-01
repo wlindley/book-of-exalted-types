@@ -84,13 +84,13 @@ import {
 - Narrow structural capability interface extending `DefenseSubject` (`book-of-exalted-types/defenses`): `{ readonly size: Size; readonly armorClass: number; readonly hitPoints: HitPoints; readonly damageDefenses: DamageDefenses }`.
 
 ### `Speed`, `speed()`, & `EffectiveSpeed`
-- `new Speed(init?: SpeedInit)` / `speed(init?: number | SpeedInit)`: Immutable, JSON-serializable movement speeds (`walk: number` plus optional `burrow?`, `climb?`, `fly?`, `swim?: number` as non-negative safe integers in feet, omitting absent modes; `hover: boolean`, throwing `RangeError` if `hover` is `true` when `fly === undefined`, while allowing `fly: 0` with `hover: true`).
+- `new Speed(init: SpeedInit)` / `speed(walk?: number)`: Immutable, JSON-serializable movement speeds (`walk: number` plus optional `burrow?`, `climb?`, `fly?`, `swim?: number` as non-negative safe integers in feet, omitting absent modes; `hover: boolean`, throwing `RangeError` if `hover` is `true` when `fly === undefined`, while allowing `fly: 0` with `hover: true`).
 - Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`/`withoutBurrow()`, `withClimb(feet)`/`withoutClimb()`, `withFly(feet, hover?: boolean)`/`withoutFly()` (clearing `hover`), `withSwim(feet)`/`withoutSwim()`.
 - `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies uniform speed `reduction` across present speeds or `zero: true`, omitting absent special modes and preserving `hover` even when effective `fly` is `0`.
 
 ### `Sense`, `STANDARD_SENSES`, `sense()`, `Senses`, & `senses()`
 - Branded string union (`StandardSense | CustomSense`) with frozen SRD 5.2.1 constants (`BLINDSIGHT`, `DARKVISION`, `TREMORSENSE`, `TRUESIGHT`), `STANDARD_SENSES`, `sense(name)`, and `isStandardSense(value)`.
-- `new Senses(init?: SensesInit)` / `senses(init?: SensesInit)`: Immutable, JSON-serializable collection of deduplicated `{ sense, range }` (`SenseEntry`, safe integer `range >= 1` in feet) with `has(target)`, `rangeOf(target)` (`0` when absent), `with(target, range)`, and `without(target)`.
+- `new Senses(init: SensesInit)` / `senses()`: Immutable, JSON-serializable collection of deduplicated `{ sense, range }` (`SenseEntry`, safe integer `range >= 1` in feet) with `has(target)`, `rangeOf(target)` (`0` when absent), `with(target, range)`, and `without(target)`.
 
 ### `Loadout` & `loadout()`
 - `new Loadout(init?: LoadoutInit)` / `loadout(init?: LoadoutInit)`: Immutable, JSON-serializable equipment & AC configuration (`armor?`, `shield?`, `weapons`, `tools`, `proficiencies`, `armorClassFormulas`, `armorClassBonuses`). Validates formula bounds and bonus integrality eagerly, deduplicates weapons by `id` and normalized tools, and omits `0`-value bonuses.

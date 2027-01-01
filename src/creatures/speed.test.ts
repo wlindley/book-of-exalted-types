@@ -28,25 +28,25 @@ describe("Speed", () => {
     expect(dragon).toEqual({ walk: 40, burrow: 20, climb: 40, fly: 80, swim: 30, hover: true });
   });
   it("removes individual special speeds via without*", () => {
-    const base = speed({ walk: 30, burrow: 10, climb: 20, fly: 50, swim: 30 });
+    const base = speed(30).withBurrow(10).withClimb(20).withFly(50).withSwim(30);
     expect(base.withoutBurrow().burrow).toBeUndefined();
     expect(base.withoutClimb().climb).toBeUndefined();
     expect(base.withoutFly().fly).toBeUndefined();
     expect(base.withoutSwim().swim).toBeUndefined();
   });
   it("clears hover when removing fly speed via withoutFly", () => {
-    const grounded = speed({ walk: 30, fly: 50, hover: true }).withoutFly();
+    const grounded = speed(30).withFly(50, true).withoutFly();
     expect(grounded.fly).toBeUndefined();
     expect(grounded.hover).toBe(false);
     expect(grounded.walk).toBe(30);
   });
   it("preserves hover when setting fly speed to zero", () => {
-    const zeroFly = speed({ walk: 30, fly: 50, hover: true }).withFly(0);
+    const zeroFly = speed(30).withFly(50, true).withFly(0);
     expect(zeroFly.fly).toBe(0);
     expect(zeroFly.hover).toBe(true);
   });
   it("clears hover when withFly receives hover false", () => {
-    const gliding = speed({ walk: 30, fly: 50, hover: true }).withFly(50, false);
+    const gliding = speed(30).withFly(50, true).withFly(50, false);
     expect(gliding.fly).toBe(50);
     expect(gliding.hover).toBe(false);
   });
@@ -54,7 +54,7 @@ describe("Speed", () => {
     expect(new Speed({ walk: 0, fly: 0, hover: true })).toEqual({ walk: 0, fly: 0, hover: true });
   });
   it("returns the same instance on no-op with* updates", () => {
-    const base = speed({ walk: 30, burrow: 10, climb: 20, fly: 40, swim: 30, hover: true });
+    const base = speed(30).withBurrow(10).withClimb(20).withFly(40, true).withSwim(30);
     expect(base.withWalk(30)).toBe(base);
     expect(base.withBurrow(10)).toBe(base);
     expect(base.withClimb(20)).toBe(base);
@@ -70,7 +70,7 @@ describe("Speed", () => {
     expect(base.withoutSwim()).toBe(base);
   });
   it("reduces present speeds uniformly clamped at zero while omitting absent modes", () => {
-    const reduced = speed({ walk: 30, climb: 10, fly: 50, hover: true }).effective({ reduction: 15 });
+    const reduced = speed(30).withClimb(10).withFly(50, true).effective({ reduction: 15 });
     expect(reduced).toEqual({ walk: 15, climb: 0, fly: 35, hover: true });
     expect("burrow" in reduced).toBe(false);
     expect("swim" in reduced).toBe(false);
@@ -79,19 +79,19 @@ describe("Speed", () => {
     expect(Object.isFrozen(speed(30).effective())).toBe(true);
   });
   it("zeros all present speeds while preserving hover when zero is true", () => {
-    const s = speed({ walk: 30, burrow: 10, climb: 20, fly: 50, swim: 30, hover: true });
+    const s = speed(30).withBurrow(10).withClimb(20).withFly(50, true).withSwim(30);
     expect(s.effective({ zero: true })).toEqual({ walk: 0, burrow: 0, climb: 0, fly: 0, swim: 0, hover: true });
   });
   it("omits absent special modes when zero is true", () => {
-    expect(speed({ walk: 30, fly: 50, hover: true }).effective({ zero: true })).toEqual({ walk: 0, fly: 0, hover: true });
+    expect(speed(30).withFly(50, true).effective({ zero: true })).toEqual({ walk: 0, fly: 0, hover: true });
   });
   it("returns unchanged effective speeds when options are omitted or reduction is -0", () => {
-    const s = speed({ walk: 30, climb: 20 });
+    const s = speed(30).withClimb(20);
     expect(s.effective()).toEqual({ walk: 30, climb: 20, hover: false });
     expect(s.effective({ reduction: -0 })).toEqual({ walk: 30, climb: 20, hover: false });
   });
   it("round-trips through JSON serialization", () => {
-    const original = speed({ walk: 30, fly: 50, hover: true, swim: 20 });
+    const original = speed(30).withFly(50, true).withSwim(20);
     const parsed = JSON.parse(JSON.stringify(original));
     expect("burrow" in parsed).toBe(false);
     expect(new Speed(parsed)).toEqual(original);

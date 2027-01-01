@@ -49,7 +49,7 @@ export class Speed {
   readonly swim?: number;
   readonly hover: boolean;
 
-  constructor(init: SpeedInit = {}) {
+  constructor(init: SpeedInit) {
     this.walk = normalizeFeet(init.walk ?? 0, "walk");
     if (init.burrow !== undefined) this.burrow = normalizeFeet(init.burrow, "burrow");
     if (init.climb !== undefined) this.climb = normalizeFeet(init.climb, "climb");
@@ -135,10 +135,9 @@ export class Speed {
   }
 }
 
-const ZERO_SPEED = new Speed();
+const ZERO_SPEED = new Speed({});
 export const DEFAULT_WALK_SPEED = new Speed({ walk: 30 });
 
-export function speed(init?: number | SpeedInit): Speed {
-  if (init === undefined) return ZERO_SPEED;
-  return typeof init === "number" ? new Speed({ walk: init }) : new Speed(init);
+export function speed(walk?: number): Speed {
+  return walk === undefined ? ZERO_SPEED : new Speed({ walk });
 }

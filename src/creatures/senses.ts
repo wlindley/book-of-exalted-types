@@ -35,7 +35,7 @@ function normalizeEntries(entries: readonly SenseEntry[] | undefined): readonly 
 export class Senses {
   readonly entries: readonly SenseEntry[];
 
-  constructor(init: SensesInit = {}) {
+  constructor(init: SensesInit) {
     this.entries = normalizeEntries(init.entries);
     Object.freeze(this);
   }
@@ -76,8 +76,8 @@ export class Senses {
   }
 }
 
-const EMPTY_SENSES = new Senses();
+const EMPTY_SENSES = new Senses({});
 
-export function senses(init?: SensesInit): Senses {
-  return init === undefined ? EMPTY_SENSES : new Senses(init);
+export function senses(): Senses {
+  return EMPTY_SENSES;
 }

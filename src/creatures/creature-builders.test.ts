@@ -189,7 +189,7 @@ describe("Creature builders", () => {
   });
 
   it("updates senses", () => {
-    const next = new Senses();
+    const next = new Senses({});
     expect(makeHero().withSenses(next).senses).toBe(next);
   });
   it("returns the same instance when withSenses is unchanged", () => {
