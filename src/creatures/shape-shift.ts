@@ -73,7 +73,11 @@ function snapshotForm(target: Creature): CreatureFormSnapshot {
 function applyTemporaryHp(
   target: Creature, form: Creature, rule: ShapeShiftRule,
 ): { readonly hitPoints: HitPoints; readonly clearTemporaryOnRevert: boolean } {
-  if (target.activeForm !== undefined && !rule.grantTemporaryHpOnReshift) {
+  if (
+    !rule.grantTemporaryHpOnReshift &&
+    target.activeForm?.source !== undefined &&
+    target.activeForm.source === rule.source
+  ) {
     return {
       hitPoints: target.hitPoints,
       clearTemporaryOnRevert: target.activeForm.clearTemporaryOnRevert,
