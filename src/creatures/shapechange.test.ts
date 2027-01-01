@@ -76,4 +76,12 @@ describe("ShapeShiftRule.SHAPECHANGE", () => {
     expect(reverted.hitPoints.temporary).toBe(0);
     expect(reverted.conditions.has(Condition.POISONED)).toBe(true);
   });
+
+  it("grants Shapechange Temp HP when shifting from a different shape-shift source", () => {
+    const shifted = baseHero()
+      .shapeShift(monsterForm({ name: "Wolf", hitPoints: 11 }), ShapeShiftRule.wildShape({ temporaryHp: 5 }))
+      .shapeShift(monsterForm({ name: "Young Dragon", hitPoints: 120 }), ShapeShiftRule.SHAPECHANGE);
+    expect(shifted.hitPoints.temporary).toBe(120);
+    expect(shifted.activeForm?.clearTemporaryOnRevert).toBe(true);
+  });
 });
