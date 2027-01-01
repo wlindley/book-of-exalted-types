@@ -35,4 +35,6 @@ export class Shield {
     weightLb: 6,
     costCp: 1000,
   });
+
+  static readonly SRD_ALL: readonly Shield[] = Object.freeze([Shield.STANDARD]);
 }

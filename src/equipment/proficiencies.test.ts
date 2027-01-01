@@ -43,12 +43,6 @@ describe("EquipmentProficiencies", () => {
     expect(Object.isFrozen(empty.tools)).toBe(true);
   });
 
-  it("constructs EquipmentProficiencies from an init object", () => {
-    const profs = equipmentProficiencies({ armorCategories: [ArmorCategory.MEDIUM], shields: true });
-    expect(profs.armorCategories).toEqual([ArmorCategory.MEDIUM]);
-    expect(profs.shields).toBe(true);
-  });
-
   it("freezes all arrays on partial EquipmentProficiencies instances", () => {
     const profs = equipmentProficiencies()
       .withArmorTraining(ArmorCategory.LIGHT)
@@ -91,17 +85,17 @@ describe("EquipmentProficiencies", () => {
   it("matches weapon proficiency by category", () => {
     const profs = equipmentProficiencies().withWeaponCategory(WeaponCategory.SIMPLE);
     expect(profs.weaponCategories).toEqual([WeaponCategory.SIMPLE]);
-    expect(profs.isProficientWithWeapon(Weapon.DAGGER)).toBe(true);
-    expect(profs.isProficientWithWeapon(Weapon.LONGSWORD)).toBe(false);
+    expect(profs.hasWeaponProficiency(Weapon.DAGGER)).toBe(true);
+    expect(profs.hasWeaponProficiency(Weapon.LONGSWORD)).toBe(false);
   });
 
   it("matches weapon proficiency by normalized baseId for magic variants", () => {
     const profs = equipmentProficiencies().withWeapon([Weapon.LONGSWORD, "  Rapier "]);
     const flameTongue = makeCustomWeapon({ id: "flame-tongue-longsword", baseId: "longsword" });
     expect(profs.weapons).toEqual(["longsword", "rapier"]);
-    expect(profs.isProficientWithWeapon(flameTongue)).toBe(true);
-    expect(profs.isProficientWithWeapon("rapier")).toBe(true);
-    expect(profs.isProficientWithWeapon("greataxe")).toBe(false);
+    expect(profs.hasWeaponProficiency(flameTongue)).toBe(true);
+    expect(profs.hasWeaponProficiency("rapier")).toBe(true);
+    expect(profs.hasWeaponProficiency("greataxe")).toBe(false);
   });
 
   it("matches weapon mastery by normalized baseId for magic variants", () => {

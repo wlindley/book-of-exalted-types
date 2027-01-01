@@ -38,7 +38,7 @@ describe("Creature.fromStatBlock", () => {
     });
     expect(goblin.loadout.proficiencies.hasArmorTraining(Armor.LEATHER)).toBe(true);
     expect(goblin.loadout.proficiencies.shields).toBe(true);
-    expect(goblin.loadout.proficiencies.isProficientWithWeapon(Weapon.SCIMITAR)).toBe(true);
+    expect(goblin.loadout.proficiencies.hasWeaponProficiency(Weapon.SCIMITAR)).toBe(true);
     expect(goblin.loadout.proficiencies.hasToolProficiency(Tool.THIEVES_TOOLS)).toBe(true);
   });
 

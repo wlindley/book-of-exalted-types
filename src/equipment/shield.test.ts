@@ -10,6 +10,11 @@ describe("Shield", () => {
     expect(Shield.STANDARD.costCp).toBe(1000);
   });
 
+  it("exposes a frozen Shield.SRD_ALL preset list containing Shield.STANDARD", () => {
+    expect(Object.isFrozen(Shield.SRD_ALL)).toBe(true);
+    expect(Shield.SRD_ALL).toEqual([Shield.STANDARD]);
+  });
+
   it("constructs a custom magical shield", () => {
     const shield = new Shield({
       id: "  Shield-Plus-1 ",

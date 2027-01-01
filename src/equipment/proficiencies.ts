@@ -40,7 +40,7 @@ export class EquipmentProficiencies {
   readonly weaponMasteries: readonly string[];
   readonly tools: readonly Tool[];
 
-  constructor(init: EquipmentProficienciesInit = {}) {
+  constructor(init: EquipmentProficienciesInit) {
     this.armorCategories = mergeUnique(EMPTY_ARRAY, init.armorCategories ?? EMPTY_ARRAY);
     this.shields = init.shields ?? false;
     this.weaponCategories = mergeUnique(EMPTY_ARRAY, init.weaponCategories ?? EMPTY_ARRAY);
@@ -102,7 +102,7 @@ export class EquipmentProficiencies {
     return this.armorCategories.includes(category);
   }
 
-  isProficientWithWeapon(target: WeaponTarget): boolean {
+  hasWeaponProficiency(target: WeaponTarget): boolean {
     if (target instanceof Weapon) {
       return this.weaponCategories.includes(target.category) || this.weapons.includes(target.baseId);
     }
@@ -118,12 +118,10 @@ export class EquipmentProficiencies {
   }
 }
 
-const EMPTY_PROFICIENCIES = new EquipmentProficiencies();
+const EMPTY_PROFICIENCIES = new EquipmentProficiencies({});
 
-export function equipmentProficiencies(
-  init?: EquipmentProficienciesInit,
-): EquipmentProficiencies {
-  return init === undefined ? EMPTY_PROFICIENCIES : new EquipmentProficiencies(init);
+export function equipmentProficiencies(): EquipmentProficiencies {
+  return EMPTY_PROFICIENCIES;
 }
 
 export function applyToolProficiency<TCheck extends AbilityCheck>(
@@ -131,6 +129,7 @@ export function applyToolProficiency<TCheck extends AbilityCheck>(
   targetTool: Tool,
   proficiencies: EquipmentProficiencies,
 ): TCheck {
-  if (!proficiencies.hasToolProficiency(targetTool)) return check;
-  return check.withToolProficiency(tool(targetTool)) as TCheck;
+  const normalized = tool(targetTool);
+  if (!proficiencies.tools.includes(normalized)) return check;
+  return check.withToolProficiency(normalized) as TCheck;
 }
