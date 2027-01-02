@@ -1,6 +1,10 @@
 import {
   INDEFINITE_DURATION,
   RestType,
+  advanceTimedTime,
+  advanceTimedTurn,
+  endTimedConcentration,
+  finishTimedRest,
   normalizeDuration,
   type Duration,
   type DurationInput,
@@ -8,7 +12,6 @@ import {
   type TimedEffect,
   type TurnPhase,
 } from "../duration/index.js";
-import { resolveTimeSeconds } from "../internal/time-spec.js";
 import { assertIntegerInRange, assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { Condition, condition, type NonExhaustionCondition } from "./condition-type.js";
 
@@ -293,43 +296,25 @@ export class Conditions {
     return next === this.exhaustion ? this : this.#with({ exhaustion: next });
   }
 
-  #tickEntries(tick: (duration: Duration) => Duration | undefined): Conditions {
-    let changed = false;
-    const next: ConditionEntry[] = [];
-    for (const entry of this.entries) {
-      const updated = tick(entry.duration);
-      if (updated === undefined) {
-        changed = true;
-      } else if (updated === entry.duration) {
-        next.push(entry);
-      } else {
-        changed = true;
-        next.push(freezeEntry(entry.condition, { ...entry, duration: updated }));
-      }
-    }
-    return changed ? this.#with({ entries: next }) : this;
-  }
-
   advanceTime(spec: TimeDurationSpec): Conditions {
-    const seconds = resolveTimeSeconds(spec, 0);
-    if (seconds === 0) return this;
-    return this.#tickEntries((duration) => duration.advanceTime(seconds));
+    const next = advanceTimedTime(this.entries, spec, (e, duration) => freezeEntry(e.condition, { ...e, duration }));
+    return next === undefined ? this : this.#with({ entries: next });
   }
 
   advanceTurn(actorId: string, phase: TurnPhase): Conditions {
-    const trimmed = assertNonEmptyString(actorId, "actorId");
-    return this.#tickEntries((duration) => duration.advanceTurn(trimmed, phase));
+    const next = advanceTimedTurn(this.entries, actorId, phase, (e, duration) => freezeEntry(e.condition, { ...e, duration }));
+    return next === undefined ? this : this.#with({ entries: next });
   }
 
   finishRest(rest: RestType): Conditions {
-    const ticked = this.#tickEntries((duration) => duration.finishRest(rest));
+    const next = finishTimedRest(this.entries, rest, (e, duration) => freezeEntry(e.condition, { ...e, duration }));
+    const ticked = next === undefined ? this : this.#with({ entries: next });
     return rest === RestType.LONG ? ticked.reduceExhaustionBy(1) : ticked;
   }
 
   endConcentration(casterId: string, effectId?: string): Conditions {
-    const trimmedCaster = assertNonEmptyString(casterId, "casterId");
-    const trimmedEffect = effectId !== undefined ? assertNonEmptyString(effectId, "effectId") : undefined;
-    return this.#tickEntries((duration) => duration.endConcentration(trimmedCaster, trimmedEffect));
+    const next = endTimedConcentration(this.entries, casterId, effectId, (e, duration) => freezeEntry(e.condition, { ...e, duration }));
+    return next === undefined ? this : this.#with({ entries: next });
   }
 }
 

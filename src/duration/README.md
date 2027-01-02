@@ -20,6 +20,10 @@ import {
   TimeDuration,
   TurnDuration,
   TurnPhase,
+  advanceTimedTime,
+  advanceTimedTurn,
+  endTimedConcentration,
+  finishTimedRest,
   normalizeDuration,
   type ConcentrationDurationOptions,
   type Duration,
@@ -50,6 +54,9 @@ import {
 ### `normalizeDuration()`, `DurationInput`, & `SerializedDuration`
 - `DurationInput`: Accepts a `Duration` instance, a `SerializedDuration` JSON object, or a `TimeDurationSpec` shorthand (such as `{ minutes: 1 }`).
 - `normalizeDuration(input?: DurationInput): Duration`: Rehydrates any `DurationInput` into a frozen `Duration` instance (defaulting `undefined` to `INDEFINITE_DURATION`).
+
+### Shared `TimedEffect` Ticking Helpers
+- `advanceTimedTime(entries, spec, withDuration)`, `advanceTimedTurn(entries, actorId, phase, withDuration)`, `finishTimedRest(entries, rest, withDuration)`, `endTimedConcentration(entries, casterId, effectId, withDuration)`: Pure helpers shared by `Conditions` and `ActiveEffects` that tick any `readonly T[]` (`T extends TimedEffect`), returning `undefined` when unchanged or a new frozen array of remaining/updated entries.
 
 ## Examples
 
