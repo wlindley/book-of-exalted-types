@@ -15,6 +15,7 @@ import {
   AcBonusEffect,
   ActiveEffectBase,
   ActiveEffectKind,
+  ActiveEffects,
   Creature,
   CreatureType,
   CustomActiveEffect,
@@ -40,6 +41,7 @@ import {
   TemporaryHpChoice,
   ZeroSpeedModifierEffect,
   acBonus,
+  activeEffects,
   creature,
   creatureType,
   customEffect,
@@ -63,7 +65,11 @@ import {
   zeroSpeedModifier,
   type AcBonusEffectInit,
   type ActiveEffect,
+  type ActiveEffectFilter,
+  type ActiveEffectInput,
   type ActiveEffectMetadataInit,
+  type ActiveEffectSnapshot,
+  type ActiveEffectsInit,
   type ActiveShapeShift,
   type CreatureFormSnapshot,
   type CreatureInit,
@@ -152,6 +158,7 @@ import {
 - `d20Modifier(scope: D20ModifierScope): D20ModifierEffect` / `new D20ModifierEffect(init: D20ModifierEffectInit)`: Frozen fluent D20 modifier storing a `DicePool` (`bonus`, updated via `plus`/`minus` accepting `number | DicePool`, with `0` allowed as a no-op; serializable via `SerializedDicePool`), boolean flags (`withAdvantage`, `withDisadvantage`, `withRequireTargetCanSee`, `withRequireActiveSpeed`, `withConsumeOnUse` — stored metadata for orchestrators like `combat` to consume after resolution), and non-empty deduplicated filters (`withAbilities`, `withSkills`, `withTools`, `withTarget`, `withExcludedActor`) — covering `Dodge`, `Sap`, `Vex`, `Help`, *Bless*, *Bane*, and *Guidance*.
 - `hiddenEffect(stealthDc: number): HiddenEffect` / `new HiddenEffect(init: HiddenEffectInit)`: Frozen hidden-status effect recording `stealthDc` (paired with `Condition.INVISIBLE` `source: "Hide"`).
 - `customEffect(effectId: string): CustomActiveEffect` / `new CustomActiveEffect(init: CustomActiveEffectInit)`: Frozen escape-hatch effect carrying trimmed `effectId` and optional deeply frozen JSON `data` via `withData(data)` / `withoutData()`.
+- `activeEffects()` / `new ActiveEffects(init: ActiveEffectsInit)`: Immutable, JSON-serializable collection of `ActiveEffect` entries (replacing matching `id` in place, or deduplicating id-less entries via `equals`), exposing derived `acBonuses`, `acBonus`, and `hidden` (highest `stealthDc`), lookups `has(id)` / `effect(id)`, and fluent builders `with(target)` / `without(id | filter: ActiveEffectFilter)` (where `string` removes by `id` and `ActiveEffectFilter` matches `{ kind?, source?, originId? }`).
 
 ### `GameObject` & `gameObject()`
 - `new GameObject(init: GameObjectInit)` / `gameObject(init: GameObjectInit)`: Constructs a frozen, JSON-serializable inanimate or sentient object implementing `Damageable` and `SavingThrowSubject`. Defaults numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH` and `damageDefenses` to `objectDefenses()` (Poison & Psychic immunity, supporting `.withDamageThreshold(...)`), omits `abilities` and `senses` by default, and accepts optional `PartialAbilityScores` and `Senses` for Sentient Magic Items.

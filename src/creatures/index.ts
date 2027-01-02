@@ -63,3 +63,7 @@ export {
   ALL_D20_MODIFIER_SCOPES, D20ModifierEffect, D20ModifierScope, d20Modifier,
   type D20ModifierEffectInit, type SerializedDicePool,
 } from "./d20-effect.js";
+export {
+  ActiveEffects, activeEffects,
+  type ActiveEffectFilter, type ActiveEffectInput, type ActiveEffectSnapshot, type ActiveEffectsInit,
+} from "./active-effects.js";
