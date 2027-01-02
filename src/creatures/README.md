@@ -10,15 +10,18 @@ import {
   ALL_OBJECT_MATERIALS,
   ALL_OBJECT_RESILIENCES,
   ALL_SIZES,
+  ALL_SPEED_MODIFIER_MODES,
   AcBonusEffect,
   ActiveEffectBase,
   ActiveEffectKind,
   Creature,
   CreatureType,
   CustomActiveEffect,
+  FlatSpeedModifierEffect,
   GameObject,
   HiddenEffect,
   Loadout,
+  MultiplySpeedModifierEffect,
   ObjectMaterial,
   ObjectResilience,
   STANDARD_CREATURE_TYPES,
@@ -30,17 +33,21 @@ import {
   ShapeShiftRule,
   Size,
   Speed,
+  SpeedModifierMode,
   TemporaryHpChoice,
+  ZeroSpeedModifierEffect,
   acBonus,
   creature,
   creatureType,
   customEffect,
+  flatSpeedModifier,
   gameObject,
   hiddenEffect,
   hitDieOf,
   isStandardCreatureType,
   isStandardSense,
   loadout,
+  multiplySpeedModifier,
   objectArmorClass,
   objectHitPointDice,
   objectHitPoints,
@@ -49,6 +56,7 @@ import {
   sizeRank,
   spaceFeetOf,
   speed,
+  zeroSpeedModifier,
   type AcBonusEffectInit,
   type ActiveEffect,
   type ActiveEffectMetadataInit,
@@ -62,18 +70,22 @@ import {
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
+  type FlatSpeedModifierEffectInit,
   type GameObjectInit,
   type HiddenEffectInit,
   type LoadoutInit,
+  type MultiplySpeedModifierEffectInit,
   type ObjectSize,
   type SenseEntry,
   type SensesInit,
   type ShapeShiftRuleInit,
   type ShapeShiftTemporaryHp,
   type SpeedInit,
+  type SpeedModifierEffect,
   type StandardCreatureType,
   type StandardSense,
   type WildShapeOptions,
+  type ZeroSpeedModifierEffectInit,
 } from "book-of-exalted-types/creatures";
 ```
 
@@ -125,9 +137,11 @@ import {
 - Built-in SRD 5.2.1 presets: `ShapeShiftRule.POLYMORPH`, `ShapeShiftRule.TRUE_POLYMORPH`, `ShapeShiftRule.SHAPECHANGE` (single-overlay form switching with `grantTemporaryHpOnReshift: false` and `equipmentMode: ShapeShiftEquipmentMode.REPLACE` by default; pass `new ShapeShiftRule({ ...ShapeShiftRule.SHAPECHANGE, equipmentMode: ShapeShiftEquipmentMode.KEEP })` when worn gear resizes to fit the new form), and `ShapeShiftRule.wildShape(options?: WildShapeOptions)` (defaults `temporaryHp` to `"none"`).
 
 ### `ActiveEffect` Primitives
-- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
+- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `SPEED_MODIFIER = "speed-modifier"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
+- `SpeedModifierMode` & `ALL_SPEED_MODIFIER_MODES`: Closed enum (`FLAT = "flat"`, `MULTIPLY = "multiply"`, `SET_ZERO = "set-zero"`) and frozen tuple.
 - `ActiveEffectBase`: Abstract immutable base class implementing `TimedEffect` (`book-of-exalted-types/duration`) with shared `ActiveEffectMetadataInit` fields (optional trimmed `id`, `source`, `originId`, and `duration`, defaulting to `INDEFINITE_DURATION`), plus fluent metadata builders (`withId`, `withSource`, `withOrigin`, `withDuration`) and structural `equals(other)`.
 - `acBonus(value: number): AcBonusEffect` / `new AcBonusEffect(init: AcBonusEffectInit)`: Frozen AC bonus/penalty effect accepting any safe integer (including `0`, normalized via `+ 0`), e.g. `acBonus(5).withSource("Shield").withDuration(...)`.
+- `flatSpeedModifier(value: number): FlatSpeedModifierEffect` (`new FlatSpeedModifierEffect(init: FlatSpeedModifierEffectInit)`) / `multiplySpeedModifier(value: number): MultiplySpeedModifierEffect` (`new MultiplySpeedModifierEffect(init: MultiplySpeedModifierEffectInit)`) / `zeroSpeedModifier(): ZeroSpeedModifierEffect` (`new ZeroSpeedModifierEffect(init: ZeroSpeedModifierEffectInit)`): Frozen speed modifier subclasses (`SpeedModifierEffect`). `FlatSpeedModifierEffect` accepts any safe integer (including `0`) plus optional `withStackingGroup(group)` and `withCap(cap, group)` so multiple hits from non-stacking sources (such as SRD 5.2.1 `Slow` mastery `-10 ft`) share a named group whose combined delta is clamped to the tightest cap. When combined onto `Speed`, operators apply in order: `(base + flatDelta - armorAndExhaustionReduction)` clamped at `≥ 0`, then multiplied by the product of all `MULTIPLY` effects and rounded down (`Math.floor`), with any `SET_ZERO` effect overriding to `0`.
 - `hiddenEffect(stealthDc: number): HiddenEffect` / `new HiddenEffect(init: HiddenEffectInit)`: Frozen hidden-status effect recording `stealthDc` (paired with `Condition.INVISIBLE` `source: "Hide"`).
 - `customEffect(effectId: string): CustomActiveEffect` / `new CustomActiveEffect(init: CustomActiveEffectInit)`: Frozen escape-hatch effect carrying trimmed `effectId` and optional deeply frozen JSON `data` via `withData(data)` / `withoutData()`.
 

@@ -53,3 +53,9 @@ export {
   AcBonusEffect, CustomActiveEffect, HiddenEffect, acBonus, customEffect, hiddenEffect,
   type AcBonusEffectInit, type ActiveEffect, type CustomActiveEffectInit, type HiddenEffectInit,
 } from "./active-effect.js";
+export {
+  ALL_SPEED_MODIFIER_MODES, FlatSpeedModifierEffect, MultiplySpeedModifierEffect, SpeedModifierMode,
+  ZeroSpeedModifierEffect, flatSpeedModifier, multiplySpeedModifier, zeroSpeedModifier,
+  type FlatSpeedModifierEffectInit, type MultiplySpeedModifierEffectInit, type SpeedModifierEffect,
+  type ZeroSpeedModifierEffectInit,
+} from "./speed-effect.js";

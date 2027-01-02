@@ -3,12 +3,13 @@ import { assertNonEmptyString } from "../internal/validation.js";
 
 export enum ActiveEffectKind {
   AC_BONUS = "ac-bonus",
+  SPEED_MODIFIER = "speed-modifier",
   HIDDEN = "hidden",
   CUSTOM = "custom",
 }
 
 export const ALL_ACTIVE_EFFECT_KINDS = Object.freeze([
-  ActiveEffectKind.AC_BONUS, ActiveEffectKind.HIDDEN, ActiveEffectKind.CUSTOM,
+  ActiveEffectKind.AC_BONUS, ActiveEffectKind.SPEED_MODIFIER, ActiveEffectKind.HIDDEN, ActiveEffectKind.CUSTOM,
 ] as const);
 
 export interface ActiveEffectMetadataInit {
