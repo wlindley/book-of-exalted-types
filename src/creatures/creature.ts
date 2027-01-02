@@ -1,5 +1,6 @@
 import type { AbilityScores, ProficiencyBonus } from "../abilities/index.js";
 import { conditions, type ConditionSubject, type Conditions } from "../conditions/index.js";
+import type { RestType, TimeDurationSpec, TurnPhase } from "../duration/index.js";
 import {
   damageDefenses,
   type DamageDefenses,
@@ -14,9 +15,10 @@ import {
   type SavingThrows,
 } from "../saving-throws/index.js";
 import { skills, type AbilityCheckSubject, type Skills } from "../skills/index.js";
+import { activeEffects, type ActiveEffects } from "./active-effects.js";
 import { CreatureType, creatureType } from "./creature-type.js";
 import type { Damageable } from "./damageable.js";
-import { loadout, type Loadout } from "./loadout.js";
+import { computeLoadoutArmorClass, loadout, type Loadout } from "./loadout.js";
 import { senses, type Senses } from "./senses.js";
 import type { ShapeShiftRule } from "./shape-shift-rule.js";
 import {
@@ -45,6 +47,7 @@ export interface CreatureInit {
   readonly damageDefenses?: DamageDefenses;
   readonly deathSaves?: DeathSaves;
   readonly conditions?: Conditions;
+  readonly effects?: ActiveEffects;
   readonly speed?: Speed;
   readonly senses?: Senses;
   readonly loadout?: Loadout;
@@ -67,6 +70,7 @@ export class Creature
   readonly damageDefenses: DamageDefenses;
   readonly deathSaves: DeathSaves;
   readonly conditions: Conditions;
+  readonly effects: ActiveEffects;
   readonly speed: Speed;
   readonly senses: Senses;
   readonly loadout: Loadout;
@@ -86,6 +90,7 @@ export class Creature
     this.damageDefenses = init.damageDefenses ?? damageDefenses();
     this.deathSaves = init.deathSaves ?? deathSaves();
     this.conditions = init.conditions ?? conditions();
+    this.effects = init.effects ?? activeEffects();
     this.speed = init.speed ?? DEFAULT_WALK_SPEED;
     this.senses = init.senses ?? senses();
     this.loadout = init.loadout ?? loadout();
@@ -96,7 +101,7 @@ export class Creature
   }
 
   get armorClassBreakdown(): ArmorClassResult {
-    return this.loadout.armorClassBreakdown(this.abilities);
+    return computeLoadoutArmorClass(this.loadout, this.abilities, this.effects.acBonuses);
   }
 
   get armorClass(): number {
@@ -108,9 +113,12 @@ export class Creature
   }
 
   get effectiveSpeed(): EffectiveSpeed {
+    const adjustment = this.effects.speedAdjustment;
     return this.speed.effective({
       reduction: this.armorSpeedPenalty + this.conditions.speedReduction,
-      zero: this.conditions.isSpeedZero,
+      flatDelta: adjustment.flatDelta,
+      multiplier: adjustment.multiplier,
+      zero: this.conditions.isSpeedZero || adjustment.zero,
     });
   }
 
@@ -133,11 +141,18 @@ export class Creature
       damageDefenses: patch.damageDefenses ?? this.damageDefenses,
       deathSaves: patch.deathSaves ?? this.deathSaves,
       conditions: patch.conditions ?? this.conditions,
+      effects: patch.effects ?? this.effects,
       speed: patch.speed ?? this.speed,
       senses: patch.senses ?? this.senses,
       loadout: patch.loadout ?? this.loadout,
       ...(this.activeForm !== undefined ? { activeForm: this.activeForm } : {}),
     });
+  }
+
+  #withTimedUpdate(nextConditions: Conditions, nextEffects: ActiveEffects): Creature {
+    return nextConditions === this.conditions && nextEffects === this.effects
+      ? this
+      : this.#with({ conditions: nextConditions, effects: nextEffects });
   }
 
   withName(name: string): Creature {
@@ -194,6 +209,10 @@ export class Creature
     return nextConditions === this.conditions ? this : this.#with({ conditions: nextConditions });
   }
 
+  withEffects(nextEffects: ActiveEffects): Creature {
+    return nextEffects === this.effects ? this : this.#with({ effects: nextEffects });
+  }
+
   withSpeed(nextSpeed: Speed): Creature {
     return nextSpeed === this.speed ? this : this.#with({ speed: nextSpeed });
   }
@@ -204,6 +223,28 @@ export class Creature
 
   withLoadout(nextLoadout: Loadout): Creature {
     return nextLoadout === this.loadout ? this : this.#with({ loadout: nextLoadout });
+  }
+
+  advanceTime(spec: TimeDurationSpec): Creature {
+    return this.#withTimedUpdate(this.conditions.advanceTime(spec), this.effects.advanceTime(spec));
+  }
+
+  advanceTurn(actorId: string, phase: TurnPhase): Creature {
+    return this.#withTimedUpdate(
+      this.conditions.advanceTurn(actorId, phase),
+      this.effects.advanceTurn(actorId, phase),
+    );
+  }
+
+  finishRest(rest: RestType): Creature {
+    return this.#withTimedUpdate(this.conditions.finishRest(rest), this.effects.finishRest(rest));
+  }
+
+  endConcentration(casterId: string, effectId?: string): Creature {
+    return this.#withTimedUpdate(
+      this.conditions.endConcentration(casterId, effectId),
+      this.effects.endConcentration(casterId, effectId),
+    );
   }
 
   shapeShift(form: Creature, rule: ShapeShiftRule): Creature {

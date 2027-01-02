@@ -17,31 +17,19 @@ import {
 } from "../saving-throws/index.js";
 import { AbilityCheckProfile, Skill, skillCheck, skills } from "../skills/index.js";
 import { abilityScores } from "../testing/ability-scores.js";
+import { makeCreature } from "../testing/creature.js";
 import { flatDamage } from "../testing/damage-helpers.js";
 import {
   Creature,
   CreatureType,
   Sense,
   Size,
-  creature,
   creatureType,
   loadout,
   senses,
   speed,
-  type CreatureInit,
   type Damageable,
 } from "./index.js";
-
-function makeCreature(overrides: Partial<CreatureInit> = {}): Creature {
-  return creature({
-    id: "pc-1",
-    name: "Valeros",
-    abilities: abilityScores(),
-    proficiencyBonus: new ProficiencyBonus(2),
-    hitPoints: hitPoints(20),
-    ...overrides,
-  });
-}
 
 describe("Creature", () => {
   it("applies SRD defaults for optional fields", () => {
