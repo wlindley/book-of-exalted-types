@@ -109,6 +109,7 @@ function composeFormInit(
     skills: form.skills, savingThrows: form.savingThrows, hitPoints,
     damageDefenses: form.damageDefenses, deathSaves: target.deathSaves,
     conditions: new Conditions({ entries: target.conditions.entries, immunities: form.conditionImmunities, exhaustion: target.conditions.exhaustion }),
+    effects: target.effects,
     speed: form.speed, senses: form.senses, loadout: form.loadout,
     ...(activeForm !== undefined ? { activeForm } : {}),
   };

@@ -209,19 +209,31 @@ export class Loadout {
   }
 
   armorClassBreakdown(abilities: AbilityScores): ArmorClassResult {
-    return calculateArmorClass({
-      abilities,
-      ...(this.armor !== undefined ? { armor: this.armor } : {}),
-      ...(this.shield !== undefined ? { shield: this.shield } : {}),
-      proficiencies: this.proficiencies,
-      formulas: this.armorClassFormulas,
-      bonuses: this.armorClassBonuses,
-    });
+    return computeLoadoutArmorClass(this, abilities);
   }
 
   speedPenaltyFor(abilities: AbilityScores): number {
     return this.armor !== undefined ? this.armor.speedPenaltyFor(abilities) : 0;
   }
+}
+
+export function computeLoadoutArmorClass(
+  target: Loadout,
+  abilities: AbilityScores,
+  extraBonuses: readonly ArmorClassBonus[] = EMPTY_BONUSES,
+): ArmorClassResult {
+  const bonuses =
+    extraBonuses.length === 0
+      ? target.armorClassBonuses
+      : [...target.armorClassBonuses, ...extraBonuses];
+  return calculateArmorClass({
+    abilities,
+    ...(target.armor !== undefined ? { armor: target.armor } : {}),
+    ...(target.shield !== undefined ? { shield: target.shield } : {}),
+    proficiencies: target.proficiencies,
+    formulas: target.armorClassFormulas,
+    bonuses,
+  });
 }
 
 const EMPTY_LOADOUT = new Loadout({});
