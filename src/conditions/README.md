@@ -102,7 +102,7 @@ Immutable, JSON-serializable condition, immunity, and Exhaustion state for a cre
 - `state.reduceExhaustionBy(levels: number): Conditions`: Reduces Exhaustion by `levels` (clamped at `0`; no-op if `0` or already `0`).
 - `state.advanceTime(spec: TimeDurationSpec): Conditions`: Advances elapsed time across all entries (including suppressed and capped concentration entries), expiring those that reach `0` remaining seconds and returning the same frozen instance when unchanged.
 - `state.advanceTurn(actorId: string, phase: TurnPhase): Conditions`: Advances matching `TurnDuration` entries for `actorId` and `phase`, expiring those that reach `0` turns remaining.
-- `state.finishRest(rest: RestType): Conditions`: Expires matching `RestDuration` entries (`"any"` or matching `rest`) and reduces Exhaustion by `1` when `rest === "long"`.
+- `state.finishRest(rest: RestType): Conditions`: Expires matching `RestDuration` entries (`RestExpiry.ANY` or matching `rest`) and reduces Exhaustion by `1` when `rest === RestType.LONG`.
 - `state.endConcentration(casterId: string, effectId?: string): Conditions`: Expires matching `ConcentrationDuration` entries for `casterId` (and optional `effectId`).
 
 ### `conditionD20Interceptor()`
@@ -153,7 +153,10 @@ import {
 import {
   ConcentrationDuration,
   RestDuration,
+  RestExpiry,
+  RestType,
   TurnDuration,
+  TurnPhase,
 } from "book-of-exalted-types/duration";
 import {
   Condition,
@@ -178,17 +181,17 @@ let hero = conditions()
   })
   .withCondition(Condition.STUNNED, {
     source: "Stunning Strike",
-    duration: new TurnDuration("monk-1", "end"),
+    duration: new TurnDuration("monk-1", TurnPhase.END),
   })
   .withCondition(Condition.POISONED, { source: "Dart", duration: { minutes: 1 } })
-  .withCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration("any") })
+  .withCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration(RestExpiry.ANY) })
   .increaseExhaustionBy(2);
 
 hero.originsOf(Condition.FRIGHTENED); // ["dragon-1"]
 hero = hero.advanceTime({ rounds: 1 }); // Poisoned 54s, Fear 54s
-hero = hero.advanceTurn("monk-1", "end"); // Stunned expires
+hero = hero.advanceTurn("monk-1", TurnPhase.END); // Stunned expires
 hero = hero.endConcentration("dragon-1"); // Fear expires
-hero = hero.finishRest("long"); // Blinded expires, Exhaustion 2 -> 1
+hero = hero.finishRest(RestType.LONG); // Blinded expires, Exhaustion 2 -> 1
 
 const restored = new Conditions(JSON.parse(JSON.stringify(hero)));
 
@@ -201,10 +204,10 @@ conditionResolver.register("finish-rest", {
 });
 const applied = await conditionResolver.resolve(
   { id: "pc-1", conditions: restored },
-  applyCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration("any") }),
+  applyCondition(Condition.BLINDED, { source: "Curse", duration: new RestDuration(RestExpiry.ANY) }),
   { context: { actorId: "pc-1" } },
 );
-await conditionResolver.resolve({ id: "pc-1", conditions: applied.next }, finishRest("long"), {
+await conditionResolver.resolve({ id: "pc-1", conditions: applied.next }, finishRest(RestType.LONG), {
   context: { actorId: "pc-1" },
 });
 

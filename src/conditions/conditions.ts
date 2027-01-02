@@ -1,9 +1,9 @@
 import {
   INDEFINITE_DURATION,
+  RestType,
   normalizeDuration,
   type Duration,
   type DurationInput,
-  type RestType,
   type TimeDurationSpec,
   type TimedEffect,
   type TurnPhase,
@@ -323,7 +323,7 @@ export class Conditions {
 
   finishRest(rest: RestType): Conditions {
     const ticked = this.#tickEntries((duration) => duration.finishRest(rest));
-    return rest === "long" ? ticked.reduceExhaustionBy(1) : ticked;
+    return rest === RestType.LONG ? ticked.reduceExhaustionBy(1) : ticked;
   }
 
   endConcentration(casterId: string, effectId?: string): Conditions {
