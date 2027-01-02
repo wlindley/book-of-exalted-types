@@ -2,15 +2,15 @@ import {
   InterceptorRegistry, runObservers, runTransform,
   type ContextField, type MaybePromise, type OptionsArgs, type PrioritizedInterceptor,
 } from "../internal/interceptors.js";
-import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { freezeTimeSpec, type TimeDurationSpec } from "../internal/time-spec.js";
+import { assertIntegerInRange, assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import type { NonExhaustionCondition } from "./condition-type.js";
 import {
   Conditions, MAX_EXHAUSTION, normalizeNonExhaustion, sameEntry, type ConditionEntry, type ConditionEntryOptions,
   type ConditionRemovalFilter, type ConditionSubject,
 } from "./conditions.js";
 import {
-  UNIT_SECONDS, assertNonEmptyId, normalizeDuration, resolveTimeSeconds, type ConditionDuration,
-  type RestType, type TimeDurationSpec, type TurnPhase,
+  normalizeDuration, type ConditionDuration, type RestType, type TurnPhase,
 } from "./duration.js";
 
 export interface ApplyConditionChange { readonly kind: "apply-condition"; readonly condition: NonExhaustionCondition; readonly options?: ConditionEntryOptions }
@@ -31,26 +31,16 @@ export type ConditionChangeOf<K extends ConditionChangeKind> = Extract<Condition
 function freezeFilter(filter: ConditionRemovalFilter): ConditionRemovalFilter {
   const result: { source?: string; originId?: string } = {};
   if (filter.source !== undefined) result.source = filter.source;
-  if (filter.originId !== undefined) result.originId = assertNonEmptyId(filter.originId, "originId");
+  if (filter.originId !== undefined) result.originId = assertNonEmptyString(filter.originId, "originId");
   return Object.freeze(result);
 }
 
 function freezeOptions(options: ConditionEntryOptions): ConditionEntryOptions {
   const result: { source?: string; originId?: string; duration?: ConditionDuration } = {};
   if (options.source !== undefined) result.source = options.source;
-  if (options.originId !== undefined) result.originId = assertNonEmptyId(options.originId, "originId");
+  if (options.originId !== undefined) result.originId = assertNonEmptyString(options.originId, "originId");
   if (options.duration !== undefined) result.duration = normalizeDuration(options.duration);
   return Object.freeze(result);
-}
-
-function freezeTimeSpec(spec: TimeDurationSpec): TimeDurationSpec {
-  resolveTimeSeconds(spec, 0);
-  const result: Record<string, number> = {};
-  for (const [unit] of UNIT_SECONDS) {
-    const value = spec[unit];
-    if (value !== undefined) result[unit] = value + 0;
-  }
-  return Object.freeze(result) as TimeDurationSpec;
 }
 
 export function applyCondition(condition: NonExhaustionCondition, sourceOrOptions?: string | ConditionEntryOptions): ApplyConditionChange {
@@ -73,12 +63,12 @@ export function reduceExhaustionBy(levels: number): ReduceExhaustionChange {
 }
 export function advanceTime(spec: TimeDurationSpec): AdvanceTimeChange { return Object.freeze({ kind: "advance-time", spec: freezeTimeSpec(spec) }); }
 export function advanceTurn(actorId: string, phase: TurnPhase): AdvanceTurnChange {
-  return Object.freeze({ kind: "advance-turn", actorId: assertNonEmptyId(actorId, "actorId"), phase });
+  return Object.freeze({ kind: "advance-turn", actorId: assertNonEmptyString(actorId, "actorId"), phase });
 }
 export function finishRest(rest: RestType): FinishRestChange { return Object.freeze({ kind: "finish-rest", rest }); }
 export function endConcentration(casterId: string, effectId?: string): EndConcentrationChange {
-  const caster = assertNonEmptyId(casterId, "casterId");
-  return Object.freeze(effectId !== undefined ? { kind: "end-concentration", casterId: caster, effectId: assertNonEmptyId(effectId, "effectId") } : { kind: "end-concentration", casterId: caster });
+  const caster = assertNonEmptyString(casterId, "casterId");
+  return Object.freeze(effectId !== undefined ? { kind: "end-concentration", casterId: caster, effectId: assertNonEmptyString(effectId, "effectId") } : { kind: "end-concentration", casterId: caster });
 }
 
 let createBeforeChangeEvent!: <TContext, TChange extends ConditionChange>(

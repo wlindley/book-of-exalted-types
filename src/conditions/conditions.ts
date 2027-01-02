@@ -1,10 +1,9 @@
-import { assertIntegerInRange, assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { resolveTimeSeconds } from "../internal/time-spec.js";
+import { assertIntegerInRange, assertNonEmptyString, assertSafeIntegerAtLeast } from "../internal/validation.js";
 import { Condition, condition, type NonExhaustionCondition } from "./condition-type.js";
 import {
   INDEFINITE_DURATION,
-  assertNonEmptyId,
   normalizeDuration,
-  resolveTimeSeconds,
   type ConditionDuration,
   type ConditionDurationInput,
   type RestType,
@@ -75,7 +74,7 @@ function freezeEntry(target: NonExhaustionCondition, options?: ConditionEntryOpt
     originId?: string;
   } = { condition: normalized, duration: normalizeDuration(options?.duration) };
   if (options?.source !== undefined) result.source = options.source;
-  if (options?.originId !== undefined) result.originId = assertNonEmptyId(options.originId, "originId");
+  if (options?.originId !== undefined) result.originId = assertNonEmptyString(options.originId, "originId");
   return Object.freeze(result);
 }
 
@@ -240,7 +239,7 @@ export class Conditions {
         ? undefined
         : {
             ...(options.source !== undefined ? { source: options.source } : {}),
-            ...(options.originId !== undefined ? { originId: assertNonEmptyId(options.originId, "originId") } : {}),
+            ...(options.originId !== undefined ? { originId: assertNonEmptyString(options.originId, "originId") } : {}),
           };
     const normalized = normalizeNonExhaustion(target);
     const next = this.entries.filter((entry) => !matchesFilter(entry, normalized, filter));
@@ -318,7 +317,7 @@ export class Conditions {
   }
 
   advanceTurn(actorId: string, phase: TurnPhase): Conditions {
-    const trimmed = assertNonEmptyId(actorId, "actorId");
+    const trimmed = assertNonEmptyString(actorId, "actorId");
     return this.#tickEntries((duration) => duration.advanceTurn(trimmed, phase));
   }
 
@@ -328,8 +327,8 @@ export class Conditions {
   }
 
   endConcentration(casterId: string, effectId?: string): Conditions {
-    const trimmedCaster = assertNonEmptyId(casterId, "casterId");
-    const trimmedEffect = effectId !== undefined ? assertNonEmptyId(effectId, "effectId") : undefined;
+    const trimmedCaster = assertNonEmptyString(casterId, "casterId");
+    const trimmedEffect = effectId !== undefined ? assertNonEmptyString(effectId, "effectId") : undefined;
     return this.#tickEntries((duration) => duration.endConcentration(trimmedCaster, trimmedEffect));
   }
 }
