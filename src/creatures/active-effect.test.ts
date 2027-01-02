@@ -10,7 +10,8 @@ describe("ActiveEffect core primitives", () => {
     expect(Object.isFrozen(ALL_ACTIVE_EFFECT_KINDS)).toBe(true);
     expect(ALL_ACTIVE_EFFECT_KINDS).toEqual([
       ActiveEffectKind.AC_BONUS, ActiveEffectKind.AC_FORMULA, ActiveEffectKind.SPEED_MODIFIER,
-      ActiveEffectKind.D20_MODIFIER, ActiveEffectKind.HIDDEN, ActiveEffectKind.CUSTOM,
+      ActiveEffectKind.D20_MODIFIER, ActiveEffectKind.HIDDEN, ActiveEffectKind.COMPOSITE,
+      ActiveEffectKind.CUSTOM,
     ]);
   });
 

@@ -53,7 +53,7 @@ export { ALL_ACTIVE_EFFECT_KINDS, ActiveEffectBase, ActiveEffectKind, type Activ
 export { AcFormulaEffect, acFormula, type AcFormulaEffectInit } from "./ac-formula-effect.js";
 export {
   AcBonusEffect, CustomActiveEffect, HiddenEffect, acBonus, customEffect, hiddenEffect,
-  type AcBonusEffectInit, type ActiveEffect, type CustomActiveEffectInit, type HiddenEffectInit,
+  type AcBonusEffectInit, type CustomActiveEffectInit, type HiddenEffectInit,
 } from "./active-effect.js";
 export {
   ALL_SPEED_MODIFIER_MODES, FlatSpeedModifierEffect, MultiplySpeedModifierEffect, SpeedModifierMode,
@@ -66,7 +66,10 @@ export {
   type D20ModifierEffectInit, type SerializedDicePool,
 } from "./d20-effect.js";
 export {
+  CompositeEffect, compositeEffect,
+  type ActiveEffect, type ActiveEffectInput, type ActiveEffectSnapshot, type CompositeEffectInit,
+} from "./composite-effect.js";
+export {
   ActiveEffects, activeEffects,
-  type ActiveEffectFilter, type ActiveEffectInput, type ActiveEffectSnapshot, type ActiveEffectsInit,
-  type SpeedAdjustment,
+  type ActiveEffectFilter, type ActiveEffectsInit, type SpeedAdjustment,
 } from "./active-effects.js";
