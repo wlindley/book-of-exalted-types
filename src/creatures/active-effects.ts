@@ -37,6 +37,12 @@ export interface ActiveEffectFilter {
   readonly originId?: string;
 }
 
+export interface SpeedAdjustment {
+  readonly flatDelta: number;
+  readonly multiplier: number;
+  readonly zero: boolean;
+}
+
 export function normalizeActiveEffect(input: ActiveEffectInput): ActiveEffect {
   if (input instanceof ActiveEffectBase) return input;
   switch (input.kind) {
@@ -94,6 +100,51 @@ function matchesFilter(entry: ActiveEffect, filter: ActiveEffectFilter): boolean
   return true;
 }
 
+function computeGroupDelta(group: readonly FlatSpeedModifierEffect[]): bigint {
+  let sum = 0n;
+  let negativeCap: bigint | undefined;
+  let positiveCap: bigint | undefined;
+  for (const entry of group) {
+    sum += BigInt(entry.value);
+    if (entry.cap !== undefined) {
+      const cap = BigInt(entry.cap);
+      if (cap < 0n) negativeCap = negativeCap === undefined || cap > negativeCap ? cap : negativeCap;
+      else positiveCap = positiveCap === undefined || cap < positiveCap ? cap : positiveCap;
+    }
+  }
+  if (negativeCap !== undefined && sum < negativeCap) sum = negativeCap;
+  if (positiveCap !== undefined && sum > positiveCap) sum = positiveCap;
+  return sum;
+}
+
+function computeSpeedAdjustment(entries: readonly ActiveEffect[]): SpeedAdjustment {
+  let flatDelta = 0n;
+  let multiplier = 1;
+  let zero = false;
+  const grouped = new Map<string, FlatSpeedModifierEffect[]>();
+  for (const entry of entries) {
+    if (entry.kind !== ActiveEffectKind.SPEED_MODIFIER) continue;
+    if (entry.mode === SpeedModifierMode.SET_ZERO) {
+      zero = true;
+    } else if (entry.mode === SpeedModifierMode.MULTIPLY) {
+      multiplier *= entry.value;
+    } else if (entry.stackingGroup !== undefined) {
+      const list = grouped.get(entry.stackingGroup) ?? [];
+      list.push(entry);
+      grouped.set(entry.stackingGroup, list);
+    } else {
+      flatDelta += BigInt(entry.value);
+    }
+  }
+  for (const group of grouped.values()) flatDelta += computeGroupDelta(group);
+  const delta = Number(flatDelta);
+  assertSafeInteger(delta, "speedAdjustment.flatDelta");
+  if (!Number.isFinite(multiplier) || multiplier <= 0) {
+    throw new RangeError("speedAdjustment.multiplier out of range");
+  }
+  return Object.freeze({ flatDelta: delta + 0, multiplier, zero });
+}
+
 const EMPTY_ENTRIES: readonly ActiveEffect[] = Object.freeze([]);
 
 export class ActiveEffects {
@@ -122,6 +173,10 @@ export class ActiveEffects {
     const result = Number(total);
     assertSafeInteger(result, "acBonus");
     return result + 0;
+  }
+
+  get speedAdjustment(): SpeedAdjustment {
+    return computeSpeedAdjustment(this.entries);
   }
 
   get hidden(): HiddenEffect | undefined {

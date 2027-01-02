@@ -92,6 +92,7 @@ import {
   type SerializedDicePool,
   type ShapeShiftRuleInit,
   type ShapeShiftTemporaryHp,
+  type SpeedAdjustment,
   type SpeedInit,
   type SpeedModifierEffect,
   type StandardCreatureType,
@@ -124,7 +125,7 @@ import {
 ### `Speed`, `speed()`, & `EffectiveSpeed`
 - `new Speed(init: SpeedInit)` / `speed(walk?: number)`: Immutable, JSON-serializable movement speeds (`walk: number` plus optional `burrow?`, `climb?`, `fly?`, `swim?: number` as non-negative safe integers in feet, omitting absent modes; `hover: boolean`, throwing `RangeError` if `hover` is `true` when `fly === undefined`, while allowing `fly: 0` with `hover: true`).
 - Fluent updaters returning the same frozen instance on no-op: `withWalk(feet)`, `withBurrow(feet)`/`withoutBurrow()`, `withClimb(feet)`/`withoutClimb()`, `withFly(feet, hover?: boolean)`/`withoutFly()` (clearing `hover`), `withSwim(feet)`/`withoutSwim()`.
-- `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies uniform speed `reduction` across present speeds or `zero: true`, omitting absent special modes and preserving `hover` even when effective `fly` is `0`.
+- `speed.effective(options?: EffectiveSpeedOptions): EffectiveSpeed`: Applies `flatDelta`, uniform `reduction` (clamped at `≥ 0`), `multiplier` (floored via `Math.floor`), or `zero: true` across present speeds, omitting absent special modes and preserving `hover` even when effective `fly` is `0`.
 
 ### `Sense`, `STANDARD_SENSES`, `sense()`, `Senses`, & `senses()`
 - Branded string union (`StandardSense | CustomSense`) with frozen SRD 5.2.1 constants (`BLINDSIGHT`, `DARKVISION`, `TREMORSENSE`, `TRUESIGHT`), `STANDARD_SENSES`, `sense(name)`, and `isStandardSense(value)`.
@@ -158,7 +159,7 @@ import {
 - `d20Modifier(scope: D20ModifierScope): D20ModifierEffect` / `new D20ModifierEffect(init: D20ModifierEffectInit)`: Frozen fluent D20 modifier storing a `DicePool` (`bonus`, updated via `plus`/`minus` accepting `number | DicePool`, with `0` allowed as a no-op; serializable via `SerializedDicePool`), boolean flags (`withAdvantage`, `withDisadvantage`, `withRequireTargetCanSee`, `withRequireActiveSpeed`, `withConsumeOnUse` — stored metadata for orchestrators like `combat` to consume after resolution), and non-empty deduplicated filters (`withAbilities`, `withSkills`, `withTools`, `withTarget`, `withExcludedActor`) — covering `Dodge`, `Sap`, `Vex`, `Help`, *Bless*, *Bane*, and *Guidance*.
 - `hiddenEffect(stealthDc: number): HiddenEffect` / `new HiddenEffect(init: HiddenEffectInit)`: Frozen hidden-status effect recording `stealthDc` (paired with `Condition.INVISIBLE` `source: "Hide"`).
 - `customEffect(effectId: string): CustomActiveEffect` / `new CustomActiveEffect(init: CustomActiveEffectInit)`: Frozen escape-hatch effect carrying trimmed `effectId` and optional deeply frozen JSON `data` via `withData(data)` / `withoutData()`.
-- `activeEffects()` / `new ActiveEffects(init: ActiveEffectsInit)`: Immutable, JSON-serializable collection of `ActiveEffect` entries (replacing matching `id` in place, or deduplicating id-less entries via `equals`), exposing derived `acBonuses`, `acBonus`, and `hidden` (highest `stealthDc`), lookups `has(id)` / `effect(id)`, fluent builders `with(target)` / `without(id | filter: ActiveEffectFilter)` (where `string` removes by `id` and `ActiveEffectFilter` matches `{ kind?, source?, originId? }`), and shared `Duration` expiry methods `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)`.
+- `activeEffects()` / `new ActiveEffects(init: ActiveEffectsInit)`: Immutable, JSON-serializable collection of `ActiveEffect` entries (replacing matching `id` in place, or deduplicating id-less entries via `equals`), exposing derived `acBonuses`, `acBonus`, `hidden` (highest `stealthDc`), and `speedAdjustment: SpeedAdjustment` (`{ flatDelta, multiplier, zero }`), lookups `has(id)` / `effect(id)`, fluent builders `with(target)` / `without(id | filter: ActiveEffectFilter)` (where `string` removes by `id` and `ActiveEffectFilter` matches `{ kind?, source?, originId? }`), and shared `Duration` expiry methods `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)`.
 
 ### `GameObject` & `gameObject()`
 - `new GameObject(init: GameObjectInit)` / `gameObject(init: GameObjectInit)`: Constructs a frozen, JSON-serializable inanimate or sentient object implementing `Damageable` and `SavingThrowSubject`. Defaults numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH` and `damageDefenses` to `objectDefenses()` (Poison & Psychic immunity, supporting `.withDamageThreshold(...)`), omits `abilities` and `senses` by default, and accepts optional `PartialAbilityScores` and `Senses` for Sentient Magic Items.

@@ -109,4 +109,54 @@ describe("Speed", () => {
   ])("rejects %s", (_label, act) => {
     expect(act).toThrow(RangeError);
   });
+
+  it("rejects non-integer flatDelta in effective", () => {
+    expect(() => speed(30).effective({ flatDelta: 2.5 })).toThrow(RangeError);
+  });
+
+  it("rejects zero multiplier in effective", () => {
+    expect(() => speed(30).effective({ multiplier: 0 })).toThrow(RangeError);
+  });
+
+  it("rejects negative multiplier in effective", () => {
+    expect(() => speed(30).effective({ multiplier: -1 })).toThrow(RangeError);
+  });
+
+  it("rejects non-finite multiplier in effective", () => {
+    expect(() => speed(30).effective({ multiplier: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+  });
+
+  it("rejects effective speed exceeding Number.MAX_SAFE_INTEGER", () => {
+    expect(() => speed(Number.MAX_SAFE_INTEGER).effective({ multiplier: 2 })).toThrow(RangeError);
+  });
+
+  it("applies positive flatDelta to all present speeds", () => {
+    const boosted = speed(30).withFly(40, true).effective({ flatDelta: 10 });
+    expect(boosted).toEqual({ walk: 40, fly: 50, hover: true });
+  });
+
+  it("applies negative flatDelta and reduction clamped at zero", () => {
+    const slowed = speed(30).withClimb(10).effective({ flatDelta: -10, reduction: 5 });
+    expect(slowed).toEqual({ walk: 15, climb: 0, hover: false });
+  });
+
+  it("multiplies adjusted speed and rounds down per SRD rules", () => {
+    const halved = speed(25).effective({ flatDelta: -10, multiplier: 0.5 });
+    expect(halved.walk).toBe(7);
+  });
+
+  it("applies multiplier above one after flatDelta", () => {
+    const hasted = speed(30).effective({ flatDelta: 10, multiplier: 2 });
+    expect(hasted.walk).toBe(80);
+  });
+
+  it("keeps speed at zero when zero is true even with positive flatDelta and multiplier", () => {
+    const rooted = speed(30).effective({ flatDelta: 10, multiplier: 2, zero: true });
+    expect(rooted.walk).toBe(0);
+  });
+
+  it("avoids intermediate float64 precision loss near Number.MAX_SAFE_INTEGER", () => {
+    const exact = speed(3).effective({ flatDelta: Number.MAX_SAFE_INTEGER, reduction: 3 });
+    expect(exact.walk).toBe(Number.MAX_SAFE_INTEGER);
+  });
 });

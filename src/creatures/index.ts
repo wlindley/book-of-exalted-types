@@ -66,4 +66,5 @@ export {
 export {
   ActiveEffects, activeEffects,
   type ActiveEffectFilter, type ActiveEffectInput, type ActiveEffectSnapshot, type ActiveEffectsInit,
+  type SpeedAdjustment,
 } from "./active-effects.js";

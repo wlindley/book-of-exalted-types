@@ -1,4 +1,4 @@
-import { assertSafeIntegerAtLeast } from "../internal/validation.js";
+import { assertSafeInteger, assertSafeIntegerAtLeast } from "../internal/validation.js";
 
 export interface SpeedInit {
   readonly walk?: number;
@@ -20,6 +20,8 @@ interface SpeedPatch {
 
 export interface EffectiveSpeedOptions {
   readonly reduction?: number;
+  readonly flatDelta?: number;
+  readonly multiplier?: number;
   readonly zero?: boolean;
 }
 
@@ -37,8 +39,26 @@ function normalizeFeet(value: number, label: string): number {
   return value + 0;
 }
 
-function applyEffective(feet: number, reduction: number, zero: boolean): number {
-  return zero ? 0 : Math.max(0, feet - reduction);
+function normalizeMultiplier(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new RangeError("multiplier must be a positive finite number");
+  }
+  return value;
+}
+
+function applyEffective(
+  feet: number,
+  reduction: number,
+  flatDelta: number,
+  multiplier: number,
+  zero: boolean,
+): number {
+  if (zero) return 0;
+  const raw = BigInt(feet) + BigInt(flatDelta) - BigInt(reduction);
+  if (raw <= 0n) return 0;
+  const adjusted = Math.floor(Number(raw) * multiplier) + 0;
+  assertSafeInteger(adjusted, "effective speed");
+  return adjusted;
 }
 
 export class Speed {
@@ -123,13 +143,16 @@ export class Speed {
 
   effective(options?: EffectiveSpeedOptions): EffectiveSpeed {
     const reduction = normalizeFeet(options?.reduction ?? 0, "reduction");
+    const flatDelta = options?.flatDelta ?? 0;
+    assertSafeInteger(flatDelta, "flatDelta");
+    const multiplier = normalizeMultiplier(options?.multiplier ?? 1);
     const zero = options?.zero === true;
     return Object.freeze({
-      walk: applyEffective(this.walk, reduction, zero),
-      ...(this.burrow !== undefined ? { burrow: applyEffective(this.burrow, reduction, zero) } : {}),
-      ...(this.climb !== undefined ? { climb: applyEffective(this.climb, reduction, zero) } : {}),
-      ...(this.fly !== undefined ? { fly: applyEffective(this.fly, reduction, zero) } : {}),
-      ...(this.swim !== undefined ? { swim: applyEffective(this.swim, reduction, zero) } : {}),
+      walk: applyEffective(this.walk, reduction, flatDelta, multiplier, zero),
+      ...(this.burrow !== undefined ? { burrow: applyEffective(this.burrow, reduction, flatDelta, multiplier, zero) } : {}),
+      ...(this.climb !== undefined ? { climb: applyEffective(this.climb, reduction, flatDelta, multiplier, zero) } : {}),
+      ...(this.fly !== undefined ? { fly: applyEffective(this.fly, reduction, flatDelta, multiplier, zero) } : {}),
+      ...(this.swim !== undefined ? { swim: applyEffective(this.swim, reduction, flatDelta, multiplier, zero) } : {}),
       hover: this.hover,
     });
   }
