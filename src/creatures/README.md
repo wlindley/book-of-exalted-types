@@ -6,12 +6,18 @@ Immutable, JSON-serializable D&D 5e (SRD 5.2.1) creature and object primitives a
 
 ```ts
 import {
+  ALL_ACTIVE_EFFECT_KINDS,
   ALL_OBJECT_MATERIALS,
   ALL_OBJECT_RESILIENCES,
   ALL_SIZES,
+  AcBonusEffect,
+  ActiveEffectBase,
+  ActiveEffectKind,
   Creature,
   CreatureType,
+  CustomActiveEffect,
   GameObject,
+  HiddenEffect,
   Loadout,
   ObjectMaterial,
   ObjectResilience,
@@ -25,9 +31,12 @@ import {
   Size,
   Speed,
   TemporaryHpChoice,
+  acBonus,
   creature,
   creatureType,
+  customEffect,
   gameObject,
+  hiddenEffect,
   hitDieOf,
   isStandardCreatureType,
   isStandardSense,
@@ -40,16 +49,21 @@ import {
   sizeRank,
   spaceFeetOf,
   speed,
+  type AcBonusEffectInit,
+  type ActiveEffect,
+  type ActiveEffectMetadataInit,
   type ActiveShapeShift,
   type CreatureFormSnapshot,
   type CreatureInit,
   type CreatureStatBlockInit,
+  type CustomActiveEffectInit,
   type CustomCreatureType,
   type CustomSense,
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
   type GameObjectInit,
+  type HiddenEffectInit,
   type LoadoutInit,
   type ObjectSize,
   type SenseEntry,
@@ -63,7 +77,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`DicePool` and `Die` are imported from `book-of-exalted-types/dice`; `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
+(`DicePool` and `Die` are imported from `book-of-exalted-types/dice`; `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Duration`, `DurationInput`, and `TimedEffect` are imported from `book-of-exalted-types/duration`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -109,6 +123,13 @@ import {
 - `new ShapeShiftRule(init?: ShapeShiftRuleInit)`: Declarative, JSON-serializable shape-shifting policy (`retainCreatureType`, `retainMentalAbilities`, `proficiencyMode: ShapeShiftProficiencyMode` (`"replace" | "merge-higher"`), `equipmentMode: ShapeShiftEquipmentMode` (`"replace" | "keep"`), `temporaryHp: ShapeShiftTemporaryHp` (`"none" | "form-max" | number`), `temporaryHpChoice: TemporaryHpChoice` (`"higher" | "replace" | "keep"`), `grantTemporaryHpOnReshift` (throws `RangeError` when `false` without a non-empty `source`), `clearTemporaryOnRevert`, `endsAtZeroTemporaryHp`, `source?`).
 - In `"merge-higher"` proficiency mode, the creature keeps its own `proficiencyBonus`, merges higher skill/saving-throw proficiencies (including `ALL_SAVES`), and applies a positive stat-block flat delta when the target form's total skill or save modifier still exceeds the merged total (structural `advantage`/`disadvantage`/`floors`/`abilityBonuses` on the target form are not copied).
 - Built-in SRD 5.2.1 presets: `ShapeShiftRule.POLYMORPH`, `ShapeShiftRule.TRUE_POLYMORPH`, `ShapeShiftRule.SHAPECHANGE` (single-overlay form switching with `grantTemporaryHpOnReshift: false` and `equipmentMode: ShapeShiftEquipmentMode.REPLACE` by default; pass `new ShapeShiftRule({ ...ShapeShiftRule.SHAPECHANGE, equipmentMode: ShapeShiftEquipmentMode.KEEP })` when worn gear resizes to fit the new form), and `ShapeShiftRule.wildShape(options?: WildShapeOptions)` (defaults `temporaryHp` to `"none"`).
+
+### `ActiveEffect` Primitives
+- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
+- `ActiveEffectBase`: Abstract immutable base class implementing `TimedEffect` (`book-of-exalted-types/duration`) with shared `ActiveEffectMetadataInit` fields (optional trimmed `id`, `source`, `originId`, and `duration`, defaulting to `INDEFINITE_DURATION`), plus fluent metadata builders (`withId`, `withSource`, `withOrigin`, `withDuration`) and structural `equals(other)`.
+- `acBonus(value: number): AcBonusEffect` / `new AcBonusEffect(init: AcBonusEffectInit)`: Frozen AC bonus/penalty effect accepting any safe integer (including `0`, normalized via `+ 0`), e.g. `acBonus(5).withSource("Shield").withDuration(...)`.
+- `hiddenEffect(stealthDc: number): HiddenEffect` / `new HiddenEffect(init: HiddenEffectInit)`: Frozen hidden-status effect recording `stealthDc` (paired with `Condition.INVISIBLE` `source: "Hide"`).
+- `customEffect(effectId: string): CustomActiveEffect` / `new CustomActiveEffect(init: CustomActiveEffectInit)`: Frozen escape-hatch effect carrying trimmed `effectId` and optional deeply frozen JSON `data` via `withData(data)` / `withoutData()`.
 
 ### `GameObject` & `gameObject()`
 - `new GameObject(init: GameObjectInit)` / `gameObject(init: GameObjectInit)`: Constructs a frozen, JSON-serializable inanimate or sentient object implementing `Damageable` and `SavingThrowSubject`. Defaults numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH` and `damageDefenses` to `objectDefenses()` (Poison & Psychic immunity, supporting `.withDamageThreshold(...)`), omits `abilities` and `senses` by default, and accepts optional `PartialAbilityScores` and `Senses` for Sentient Magic Items.
