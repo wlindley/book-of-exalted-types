@@ -73,3 +73,8 @@ export {
   ActiveEffects, activeEffects,
   type ActiveEffectFilter, type ActiveEffectsInit, type SpeedAdjustment,
 } from "./active-effects.js";
+export {
+  activeEffectsD20Interceptor,
+  type ActiveEffectAttackContext, type ActiveEffectD20Snapshot, type ActiveEffectSubject,
+  type ActiveEffectsInterceptorOptions,
+} from "./d20-interceptor.js";
