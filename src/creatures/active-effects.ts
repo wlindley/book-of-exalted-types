@@ -2,9 +2,10 @@ import {
   advanceTimedTime, advanceTimedTurn, endTimedConcentration, finishTimedRest,
   type RestType, type TimeDurationSpec, type TurnPhase,
 } from "../duration/index.js";
-import type { ArmorClassBonus } from "../equipment/index.js";
+import type { ArmorClassBonus, ArmorClassFormula } from "../equipment/index.js";
 import { toArray } from "../internal/normalize.js";
 import { assertNonEmptyString, assertSafeInteger } from "../internal/validation.js";
+import { AcFormulaEffect, type AcFormulaEffectInit } from "./ac-formula-effect.js";
 import { ActiveEffectBase, ActiveEffectKind } from "./active-effect-base.js";
 import {
   AcBonusEffect, CustomActiveEffect, HiddenEffect,
@@ -18,6 +19,7 @@ import {
 
 export type ActiveEffectSnapshot =
   | (AcBonusEffectInit & { readonly kind: ActiveEffectKind.AC_BONUS })
+  | (AcFormulaEffectInit & { readonly kind: ActiveEffectKind.AC_FORMULA })
   | (FlatSpeedModifierEffectInit & { readonly kind: ActiveEffectKind.SPEED_MODIFIER; readonly mode: SpeedModifierMode.FLAT })
   | (MultiplySpeedModifierEffectInit & { readonly kind: ActiveEffectKind.SPEED_MODIFIER; readonly mode: SpeedModifierMode.MULTIPLY })
   | (ZeroSpeedModifierEffectInit & { readonly kind: ActiveEffectKind.SPEED_MODIFIER; readonly mode: SpeedModifierMode.SET_ZERO })
@@ -47,6 +49,7 @@ export function normalizeActiveEffect(input: ActiveEffectInput): ActiveEffect {
   if (input instanceof ActiveEffectBase) return input;
   switch (input.kind) {
     case ActiveEffectKind.AC_BONUS: return new AcBonusEffect(input);
+    case ActiveEffectKind.AC_FORMULA: return new AcFormulaEffect(input);
     case ActiveEffectKind.SPEED_MODIFIER:
       switch (input.mode) {
         case SpeedModifierMode.FLAT: return new FlatSpeedModifierEffect(input);
@@ -173,6 +176,19 @@ export class ActiveEffects {
     const result = Number(total);
     assertSafeInteger(result, "acBonus");
     return result + 0;
+  }
+
+  get acFormulas(): readonly ArmorClassFormula[] {
+    const formulas: ArmorClassFormula[] = [];
+    for (const entry of this.entries) {
+      if (entry.kind !== ActiveEffectKind.AC_FORMULA) continue;
+      formulas.push(
+        entry.formula.label === undefined && entry.source !== undefined
+          ? Object.freeze({ ...entry.formula, label: entry.source })
+          : entry.formula,
+      );
+    }
+    return Object.freeze(formulas);
   }
 
   get speedAdjustment(): SpeedAdjustment {

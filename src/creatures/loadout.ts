@@ -73,7 +73,7 @@ function mergeTools(existing: readonly Tool[], incoming: readonly Tool[]): reado
   return next !== undefined ? Object.freeze(next) : existing;
 }
 
-function freezeFormula(formula: ArmorClassFormula): ArmorClassFormula {
+export function freezeFormula(formula: ArmorClassFormula): ArmorClassFormula {
   assertSafeIntegerAtLeast(formula.base, 0, "formula.base");
   if (formula.maxDexBonus !== undefined) {
     assertSafeIntegerAtLeast(formula.maxDexBonus, 0, "formula.maxDexBonus");
@@ -221,17 +221,22 @@ export function computeLoadoutArmorClass(
   target: Loadout,
   abilities: AbilityScores,
   extraBonuses: readonly ArmorClassBonus[] = EMPTY_BONUSES,
+  extraFormulas: readonly ArmorClassFormula[] = EMPTY_FORMULAS,
 ): ArmorClassResult {
   const bonuses =
     extraBonuses.length === 0
       ? target.armorClassBonuses
       : [...target.armorClassBonuses, ...extraBonuses];
+  const formulas =
+    extraFormulas.length === 0
+      ? target.armorClassFormulas
+      : [...target.armorClassFormulas, ...extraFormulas];
   return calculateArmorClass({
     abilities,
     ...(target.armor !== undefined ? { armor: target.armor } : {}),
     ...(target.shield !== undefined ? { shield: target.shield } : {}),
     proficiencies: target.proficiencies,
-    formulas: target.armorClassFormulas,
+    formulas,
     bonuses,
   });
 }

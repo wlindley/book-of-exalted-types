@@ -120,7 +120,12 @@ export class Creature
   }
 
   get armorClassBreakdown(): ArmorClassResult {
-    return computeLoadoutArmorClass(this.loadout, this.abilities, this.effects.acBonuses);
+    return computeLoadoutArmorClass(
+      this.loadout,
+      this.abilities,
+      this.effects.acBonuses,
+      this.effects.acFormulas,
+    );
   }
 
   get armorClass(): number {
