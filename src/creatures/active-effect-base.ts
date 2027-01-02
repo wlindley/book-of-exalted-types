@@ -7,12 +7,14 @@ export enum ActiveEffectKind {
   SPEED_MODIFIER = "speed-modifier",
   D20_MODIFIER = "d20-modifier",
   HIDDEN = "hidden",
+  COMPOSITE = "composite",
   CUSTOM = "custom",
 }
 
 export const ALL_ACTIVE_EFFECT_KINDS = Object.freeze([
   ActiveEffectKind.AC_BONUS, ActiveEffectKind.AC_FORMULA, ActiveEffectKind.SPEED_MODIFIER,
-  ActiveEffectKind.D20_MODIFIER, ActiveEffectKind.HIDDEN, ActiveEffectKind.CUSTOM,
+  ActiveEffectKind.D20_MODIFIER, ActiveEffectKind.HIDDEN, ActiveEffectKind.COMPOSITE,
+  ActiveEffectKind.CUSTOM,
 ] as const);
 
 export interface ActiveEffectMetadataInit {

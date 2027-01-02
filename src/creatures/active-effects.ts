@@ -5,29 +5,13 @@ import {
 import type { ArmorClassBonus, ArmorClassFormula } from "../equipment/index.js";
 import { toArray } from "../internal/normalize.js";
 import { assertNonEmptyString, assertSafeInteger } from "../internal/validation.js";
-import { AcFormulaEffect, type AcFormulaEffectInit } from "./ac-formula-effect.js";
-import { ActiveEffectBase, ActiveEffectKind } from "./active-effect-base.js";
+import { ActiveEffectKind } from "./active-effect-base.js";
+import type { HiddenEffect } from "./active-effect.js";
 import {
-  AcBonusEffect, CustomActiveEffect, HiddenEffect,
-  type AcBonusEffectInit, type ActiveEffect, type CustomActiveEffectInit, type HiddenEffectInit,
-} from "./active-effect.js";
-import { D20ModifierEffect, type D20ModifierEffectInit } from "./d20-effect.js";
-import {
-  FlatSpeedModifierEffect, MultiplySpeedModifierEffect, SpeedModifierMode, ZeroSpeedModifierEffect,
-  type FlatSpeedModifierEffectInit, type MultiplySpeedModifierEffectInit, type ZeroSpeedModifierEffectInit,
-} from "./speed-effect.js";
-
-export type ActiveEffectSnapshot =
-  | (AcBonusEffectInit & { readonly kind: ActiveEffectKind.AC_BONUS })
-  | (AcFormulaEffectInit & { readonly kind: ActiveEffectKind.AC_FORMULA })
-  | (FlatSpeedModifierEffectInit & { readonly kind: ActiveEffectKind.SPEED_MODIFIER; readonly mode: SpeedModifierMode.FLAT })
-  | (MultiplySpeedModifierEffectInit & { readonly kind: ActiveEffectKind.SPEED_MODIFIER; readonly mode: SpeedModifierMode.MULTIPLY })
-  | (ZeroSpeedModifierEffectInit & { readonly kind: ActiveEffectKind.SPEED_MODIFIER; readonly mode: SpeedModifierMode.SET_ZERO })
-  | (D20ModifierEffectInit & { readonly kind: ActiveEffectKind.D20_MODIFIER })
-  | (HiddenEffectInit & { readonly kind: ActiveEffectKind.HIDDEN })
-  | (CustomActiveEffectInit & { readonly kind: ActiveEffectKind.CUSTOM });
-
-export type ActiveEffectInput = ActiveEffect | ActiveEffectSnapshot;
+  flattenActiveEffects, normalizeActiveEffect,
+  type ActiveEffect, type ActiveEffectInput, type LeafActiveEffect,
+} from "./composite-effect.js";
+import { SpeedModifierMode, type FlatSpeedModifierEffect } from "./speed-effect.js";
 
 export interface ActiveEffectsInit {
   readonly entries?: readonly ActiveEffectInput[];
@@ -43,23 +27,6 @@ export interface SpeedAdjustment {
   readonly flatDelta: number;
   readonly multiplier: number;
   readonly zero: boolean;
-}
-
-export function normalizeActiveEffect(input: ActiveEffectInput): ActiveEffect {
-  if (input instanceof ActiveEffectBase) return input;
-  switch (input.kind) {
-    case ActiveEffectKind.AC_BONUS: return new AcBonusEffect(input);
-    case ActiveEffectKind.AC_FORMULA: return new AcFormulaEffect(input);
-    case ActiveEffectKind.SPEED_MODIFIER:
-      switch (input.mode) {
-        case SpeedModifierMode.FLAT: return new FlatSpeedModifierEffect(input);
-        case SpeedModifierMode.MULTIPLY: return new MultiplySpeedModifierEffect(input);
-        case SpeedModifierMode.SET_ZERO: return new ZeroSpeedModifierEffect(input);
-      }
-    case ActiveEffectKind.D20_MODIFIER: return new D20ModifierEffect(input);
-    case ActiveEffectKind.HIDDEN: return new HiddenEffect(input);
-    case ActiveEffectKind.CUSTOM: return new CustomActiveEffect(input);
-  }
 }
 
 function mergeEntries(existing: readonly ActiveEffect[], incoming: readonly ActiveEffectInput[]): readonly ActiveEffect[] {
@@ -120,7 +87,7 @@ function computeGroupDelta(group: readonly FlatSpeedModifierEffect[]): bigint {
   return sum;
 }
 
-function computeSpeedAdjustment(entries: readonly ActiveEffect[]): SpeedAdjustment {
+function computeSpeedAdjustment(entries: readonly LeafActiveEffect[]): SpeedAdjustment {
   let flatDelta = 0n;
   let multiplier = 1;
   let zero = false;
@@ -160,7 +127,7 @@ export class ActiveEffects {
 
   get acBonuses(): readonly ArmorClassBonus[] {
     const bonuses: ArmorClassBonus[] = [];
-    for (const entry of this.entries) {
+    for (const entry of flattenActiveEffects(this.entries)) {
       if (entry.kind === ActiveEffectKind.AC_BONUS) {
         bonuses.push(Object.freeze(entry.source !== undefined ? { value: entry.value, source: entry.source } : { value: entry.value }));
       }
@@ -170,7 +137,7 @@ export class ActiveEffects {
 
   get acBonus(): number {
     let total = 0n;
-    for (const entry of this.entries) {
+    for (const entry of flattenActiveEffects(this.entries)) {
       if (entry.kind === ActiveEffectKind.AC_BONUS) total += BigInt(entry.value);
     }
     const result = Number(total);
@@ -180,7 +147,7 @@ export class ActiveEffects {
 
   get acFormulas(): readonly ArmorClassFormula[] {
     const formulas: ArmorClassFormula[] = [];
-    for (const entry of this.entries) {
+    for (const entry of flattenActiveEffects(this.entries)) {
       if (entry.kind !== ActiveEffectKind.AC_FORMULA) continue;
       formulas.push(
         entry.formula.label === undefined && entry.source !== undefined
@@ -192,12 +159,12 @@ export class ActiveEffects {
   }
 
   get speedAdjustment(): SpeedAdjustment {
-    return computeSpeedAdjustment(this.entries);
+    return computeSpeedAdjustment(flattenActiveEffects(this.entries));
   }
 
   get hidden(): HiddenEffect | undefined {
     let best: HiddenEffect | undefined;
-    for (const entry of this.entries) {
+    for (const entry of flattenActiveEffects(this.entries)) {
       if (entry.kind === ActiveEffectKind.HIDDEN && (best === undefined || entry.stealthDc > best.stealthDc)) {
         best = entry;
       }
