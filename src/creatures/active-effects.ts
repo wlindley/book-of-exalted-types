@@ -1,3 +1,7 @@
+import {
+  advanceTimedTime, advanceTimedTurn, endTimedConcentration, finishTimedRest,
+  type RestType, type TimeDurationSpec, type TurnPhase,
+} from "../duration/index.js";
 import type { ArmorClassBonus } from "../equipment/index.js";
 import { toArray } from "../internal/normalize.js";
 import { assertNonEmptyString, assertSafeInteger } from "../internal/validation.js";
@@ -156,6 +160,26 @@ export class ActiveEffects {
     const filter = normalizeFilter(target);
     const next = this.entries.filter((entry) => !matchesFilter(entry, filter));
     return next.length === this.entries.length ? this : new ActiveEffects({ entries: next });
+  }
+
+  advanceTime(spec: TimeDurationSpec): ActiveEffects {
+    const next = advanceTimedTime(this.entries, spec, (entry, duration) => entry.withDuration(duration));
+    return next === undefined ? this : new ActiveEffects({ entries: next });
+  }
+
+  advanceTurn(actorId: string, phase: TurnPhase): ActiveEffects {
+    const next = advanceTimedTurn(this.entries, actorId, phase, (entry, duration) => entry.withDuration(duration));
+    return next === undefined ? this : new ActiveEffects({ entries: next });
+  }
+
+  finishRest(rest: RestType): ActiveEffects {
+    const next = finishTimedRest(this.entries, rest, (entry, duration) => entry.withDuration(duration));
+    return next === undefined ? this : new ActiveEffects({ entries: next });
+  }
+
+  endConcentration(casterId: string, effectId?: string): ActiveEffects {
+    const next = endTimedConcentration(this.entries, casterId, effectId, (entry, duration) => entry.withDuration(duration));
+    return next === undefined ? this : new ActiveEffects({ entries: next });
   }
 }
 

@@ -21,3 +21,9 @@ export {
   type TimeDurationSpec,
   type TimedEffect,
 } from "./duration.js";
+export {
+  advanceTimedTime,
+  advanceTimedTurn,
+  endTimedConcentration,
+  finishTimedRest,
+} from "./timed-effects.js";
