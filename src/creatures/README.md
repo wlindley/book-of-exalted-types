@@ -7,6 +7,7 @@ Immutable, JSON-serializable D&D 5e (SRD 5.2.1) creature and object primitives a
 ```ts
 import {
   ALL_ACTIVE_EFFECT_KINDS,
+  ALL_D20_MODIFIER_SCOPES,
   ALL_OBJECT_MATERIALS,
   ALL_OBJECT_RESILIENCES,
   ALL_SIZES,
@@ -17,6 +18,8 @@ import {
   Creature,
   CreatureType,
   CustomActiveEffect,
+  D20ModifierEffect,
+  D20ModifierScope,
   FlatSpeedModifierEffect,
   GameObject,
   HiddenEffect,
@@ -40,6 +43,7 @@ import {
   creature,
   creatureType,
   customEffect,
+  d20Modifier,
   flatSpeedModifier,
   gameObject,
   hiddenEffect,
@@ -67,6 +71,7 @@ import {
   type CustomActiveEffectInit,
   type CustomCreatureType,
   type CustomSense,
+  type D20ModifierEffectInit,
   type Damageable,
   type EffectiveSpeed,
   type EffectiveSpeedOptions,
@@ -78,6 +83,7 @@ import {
   type ObjectSize,
   type SenseEntry,
   type SensesInit,
+  type SerializedDicePool,
   type ShapeShiftRuleInit,
   type ShapeShiftTemporaryHp,
   type SpeedInit,
@@ -89,7 +95,7 @@ import {
 } from "book-of-exalted-types/creatures";
 ```
 
-(`DicePool` and `Die` are imported from `book-of-exalted-types/dice`; `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Duration`, `DurationInput`, and `TimedEffect` are imported from `book-of-exalted-types/duration`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
+(`DicePool` and `Die` are imported from `book-of-exalted-types/dice`; `Ability`, `AbilityScores`, `PartialAbilityScores`, and `ProficiencyBonus` are imported from `book-of-exalted-types/abilities`; `Skill`, `Skills`, `StatBlockSkillsMap`, and `AbilityCheckSubject` are imported from `book-of-exalted-types/skills`; `DeathSaves`, `SavingThrows`, `StatBlockSavingThrowsMap`, and `SavingThrowSubject` are imported from `book-of-exalted-types/saving-throws`; `DamageDefenses`, `DefenseSubject`, and `HitPoints` are imported from `book-of-exalted-types/defenses`; `Duration`, `DurationInput`, and `TimedEffect` are imported from `book-of-exalted-types/duration`; `Condition`, `ConditionImmunityEntry`, `Conditions`, and `ConditionSubject` are imported from `book-of-exalted-types/conditions`; `Armor`, `ArmorClassBonus`, `ArmorClassFormula`, `ArmorClassResult`, `EquipmentProficiencies`, `Shield`, `Tool`, `Weapon`, and `WeaponTarget` are imported from `book-of-exalted-types/equipment`.)
 
 ## Public Interface
 
@@ -137,11 +143,13 @@ import {
 - Built-in SRD 5.2.1 presets: `ShapeShiftRule.POLYMORPH`, `ShapeShiftRule.TRUE_POLYMORPH`, `ShapeShiftRule.SHAPECHANGE` (single-overlay form switching with `grantTemporaryHpOnReshift: false` and `equipmentMode: ShapeShiftEquipmentMode.REPLACE` by default; pass `new ShapeShiftRule({ ...ShapeShiftRule.SHAPECHANGE, equipmentMode: ShapeShiftEquipmentMode.KEEP })` when worn gear resizes to fit the new form), and `ShapeShiftRule.wildShape(options?: WildShapeOptions)` (defaults `temporaryHp` to `"none"`).
 
 ### `ActiveEffect` Primitives
-- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `SPEED_MODIFIER = "speed-modifier"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
+- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `SPEED_MODIFIER = "speed-modifier"`, `D20_MODIFIER = "d20-modifier"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
 - `SpeedModifierMode` & `ALL_SPEED_MODIFIER_MODES`: Closed enum (`FLAT = "flat"`, `MULTIPLY = "multiply"`, `SET_ZERO = "set-zero"`) and frozen tuple.
+- `D20ModifierScope` & `ALL_D20_MODIFIER_SCOPES`: Closed enum (`ATTACKS_BY = "attacks-by"`, `ATTACKS_AGAINST = "attacks-against"`, `SAVES = "saves"`, `ABILITY_CHECKS = "ability-checks"`) and frozen tuple.
 - `ActiveEffectBase`: Abstract immutable base class implementing `TimedEffect` (`book-of-exalted-types/duration`) with shared `ActiveEffectMetadataInit` fields (optional trimmed `id`, `source`, `originId`, and `duration`, defaulting to `INDEFINITE_DURATION`), plus fluent metadata builders (`withId`, `withSource`, `withOrigin`, `withDuration`) and structural `equals(other)`.
 - `acBonus(value: number): AcBonusEffect` / `new AcBonusEffect(init: AcBonusEffectInit)`: Frozen AC bonus/penalty effect accepting any safe integer (including `0`, normalized via `+ 0`), e.g. `acBonus(5).withSource("Shield").withDuration(...)`.
 - `flatSpeedModifier(value: number): FlatSpeedModifierEffect` (`new FlatSpeedModifierEffect(init: FlatSpeedModifierEffectInit)`) / `multiplySpeedModifier(value: number): MultiplySpeedModifierEffect` (`new MultiplySpeedModifierEffect(init: MultiplySpeedModifierEffectInit)`) / `zeroSpeedModifier(): ZeroSpeedModifierEffect` (`new ZeroSpeedModifierEffect(init: ZeroSpeedModifierEffectInit)`): Frozen speed modifier subclasses (`SpeedModifierEffect`). `FlatSpeedModifierEffect` accepts any safe integer (including `0`) plus optional `withStackingGroup(group)` and `withCap(cap, group)` so multiple hits from non-stacking sources (such as SRD 5.2.1 `Slow` mastery `-10 ft`) share a named group whose combined delta is clamped to the tightest cap. When combined onto `Speed`, operators apply in order: `(base + flatDelta - armorAndExhaustionReduction)` clamped at `≥ 0`, then multiplied by the product of all `MULTIPLY` effects and rounded down (`Math.floor`), with any `SET_ZERO` effect overriding to `0`.
+- `d20Modifier(scope: D20ModifierScope): D20ModifierEffect` / `new D20ModifierEffect(init: D20ModifierEffectInit)`: Frozen fluent D20 modifier storing a `DicePool` (`bonus`, updated via `plus`/`minus` accepting `number | DicePool`, with `0` allowed as a no-op; serializable via `SerializedDicePool`), boolean flags (`withAdvantage`, `withDisadvantage`, `withRequireTargetCanSee`, `withRequireActiveSpeed`, `withConsumeOnUse` — stored metadata for orchestrators like `combat` to consume after resolution), and non-empty deduplicated filters (`withAbilities`, `withSkills`, `withTools`, `withTarget`, `withExcludedActor`) — covering `Dodge`, `Sap`, `Vex`, `Help`, *Bless*, *Bane*, and *Guidance*.
 - `hiddenEffect(stealthDc: number): HiddenEffect` / `new HiddenEffect(init: HiddenEffectInit)`: Frozen hidden-status effect recording `stealthDc` (paired with `Condition.INVISIBLE` `source: "Hide"`).
 - `customEffect(effectId: string): CustomActiveEffect` / `new CustomActiveEffect(init: CustomActiveEffectInit)`: Frozen escape-hatch effect carrying trimmed `effectId` and optional deeply frozen JSON `data` via `withData(data)` / `withoutData()`.
 
