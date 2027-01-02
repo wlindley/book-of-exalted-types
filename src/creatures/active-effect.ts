@@ -1,5 +1,6 @@
 import { assertNonEmptyString, assertSafeInteger } from "../internal/validation.js";
 import { ActiveEffectBase, ActiveEffectKind, type ActiveEffectMetadataInit } from "./active-effect-base.js";
+import type { AcFormulaEffect } from "./ac-formula-effect.js";
 import type { D20ModifierEffect } from "./d20-effect.js";
 import type { SpeedModifierEffect } from "./speed-effect.js";
 
@@ -106,4 +107,4 @@ export class CustomActiveEffect extends ActiveEffectBase {
 
 export function customEffect(effectId: string): CustomActiveEffect { return new CustomActiveEffect({ effectId }); }
 
-export type ActiveEffect = AcBonusEffect | SpeedModifierEffect | D20ModifierEffect | HiddenEffect | CustomActiveEffect;
+export type ActiveEffect = AcBonusEffect | AcFormulaEffect | SpeedModifierEffect | D20ModifierEffect | HiddenEffect | CustomActiveEffect;

@@ -13,6 +13,7 @@ import {
   ALL_SIZES,
   ALL_SPEED_MODIFIER_MODES,
   AcBonusEffect,
+  AcFormulaEffect,
   ActiveEffectBase,
   ActiveEffectKind,
   ActiveEffects,
@@ -41,6 +42,7 @@ import {
   TemporaryHpChoice,
   ZeroSpeedModifierEffect,
   acBonus,
+  acFormula,
   activeEffects,
   creature,
   creatureType,
@@ -64,6 +66,7 @@ import {
   speed,
   zeroSpeedModifier,
   type AcBonusEffectInit,
+  type AcFormulaEffectInit,
   type ActiveConcentration,
   type ActiveConcentrationInit,
   type ActiveEffect,
@@ -141,7 +144,7 @@ import {
 
 ### `Creature` & `creature()`
 - `new Creature(init: CreatureInit)` / `creature(init: CreatureInit)`: Constructs a frozen, JSON-serializable `Creature` implementing `Damageable`, `AbilityCheckSubject`, `SavingThrowSubject`, and `ConditionSubject`. Validates non-empty trimmed `id` and `name`, normalizes `type` (defaults to `CreatureType.HUMANOID`) and deduplicated `tags`, and defaults `size` (`Size.MEDIUM`), `skills`, `savingThrows`, `damageDefenses`, `deathSaves`, `conditions`, `effects` (empty `ActiveEffects`), `speed` (`30` ft walking), `senses` (empty), and `loadout` (empty), plus optional `concentration?: ActiveConcentration` (`{ effectId, source?, duration }`, omitting absent `concentration` and `source` in JSON).
-- **Derived Properties**: `armorClassBreakdown` (incorporating `effects.acBonuses`), `armorClass`, `armorSpeedPenalty`, `effectiveSpeed` (combining `armorSpeedPenalty`, `conditions`, and `effects.speedAdjustment`), and `isShapeShifted`.
+- **Derived Properties**: `armorClassBreakdown` (incorporating `effects.acBonuses` and `effects.acFormulas`), `armorClass`, `armorSpeedPenalty`, `effectiveSpeed` (combining `armorSpeedPenalty`, `conditions`, and `effects.speedAdjustment`), and `isShapeShifted`.
 - **Fluent Updaters** (returning the same frozen instance on no-op): `withName`, `withSize`, `withType`, `withTags`, `withAbilities`, `withProficiencyBonus`, `withSkills`, `withSavingThrows`, `withHitPoints`, `withDamageDefenses`, `withDeathSaves`, `withConditions`, `withEffects`, `withConcentration(init: ActiveConcentrationInit)`, `withoutConcentration`, `withSpeed`, `withSenses`, `withLoadout`.
 - **Unified Duration Ticking** (updating `conditions`, `effects`, and `concentration`, returning the same frozen instance on no-op): `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, `endConcentration(casterId, effectId?)` (also clearing `concentration` when `casterId === creature.id` and `effectId` matches or is omitted).
 - `creature.shapeShift(form: Creature, rule: ShapeShiftRule): Creature` & `creature.revertForm(): Creature`: Applies a single-overlay shape-shift storing `baseForm: CreatureFormSnapshot` in `activeForm` (excluding stale live HP/conditions/effects/concentration/deathSaves), swapping `conditionImmunities` while keeping active conditions, effects, and concentration, and restoring `baseForm` on revert while carrying over live HP (optionally clearing Temp HP), conditions, effects, concentration, and death saves. Because `HitPoints` stores a single untagged `temporary` value, `clearTemporaryOnRevert` clears remaining Temporary Hit Points whenever the form's Temporary Hit Points were taken and cannot distinguish Temporary Hit Points later replaced by a separate mid-shift source.
@@ -153,16 +156,17 @@ import {
 - Built-in SRD 5.2.1 presets: `ShapeShiftRule.POLYMORPH`, `ShapeShiftRule.TRUE_POLYMORPH`, `ShapeShiftRule.SHAPECHANGE` (single-overlay form switching with `grantTemporaryHpOnReshift: false` and `equipmentMode: ShapeShiftEquipmentMode.REPLACE` by default; pass `new ShapeShiftRule({ ...ShapeShiftRule.SHAPECHANGE, equipmentMode: ShapeShiftEquipmentMode.KEEP })` when worn gear resizes to fit the new form), and `ShapeShiftRule.wildShape(options?: WildShapeOptions)` (defaults `temporaryHp` to `"none"`).
 
 ### `ActiveEffect` Primitives
-- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `SPEED_MODIFIER = "speed-modifier"`, `D20_MODIFIER = "d20-modifier"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
+- `ActiveEffectKind` & `ALL_ACTIVE_EFFECT_KINDS`: Closed enum (`AC_BONUS = "ac-bonus"`, `AC_FORMULA = "ac-formula"`, `SPEED_MODIFIER = "speed-modifier"`, `D20_MODIFIER = "d20-modifier"`, `HIDDEN = "hidden"`, `CUSTOM = "custom"`) and frozen tuple.
 - `SpeedModifierMode` & `ALL_SPEED_MODIFIER_MODES`: Closed enum (`FLAT = "flat"`, `MULTIPLY = "multiply"`, `SET_ZERO = "set-zero"`) and frozen tuple.
 - `D20ModifierScope` & `ALL_D20_MODIFIER_SCOPES`: Closed enum (`ATTACKS_BY = "attacks-by"`, `ATTACKS_AGAINST = "attacks-against"`, `SAVES = "saves"`, `ABILITY_CHECKS = "ability-checks"`) and frozen tuple.
 - `ActiveEffectBase`: Abstract immutable base class implementing `TimedEffect` (`book-of-exalted-types/duration`) with shared `ActiveEffectMetadataInit` fields (optional trimmed `id`, `source`, `originId`, and `duration`, defaulting to `INDEFINITE_DURATION`), plus fluent metadata builders (`withId`, `withSource`, `withOrigin`, `withDuration`) and structural `equals(other)`.
 - `acBonus(value: number): AcBonusEffect` / `new AcBonusEffect(init: AcBonusEffectInit)`: Frozen AC bonus/penalty effect accepting any safe integer (including `0`, normalized via `+ 0`), e.g. `acBonus(5).withSource("Shield").withDuration(...)`.
+- `acFormula(formula: ArmorClassFormula): AcFormulaEffect` / `new AcFormulaEffect(init: AcFormulaEffectInit)`: Frozen temporary AC formula effect (e.g., *Mage Armor* `13 + DEX` with `requiresUnarmored: true`, or *Barkskin* `base: 17, abilities: []`), validating/freezing `formula` and defaulting `label` to `source` when evaluated in `ActiveEffects.acFormulas`.
 - `flatSpeedModifier(value: number): FlatSpeedModifierEffect` (`new FlatSpeedModifierEffect(init: FlatSpeedModifierEffectInit)`) / `multiplySpeedModifier(value: number): MultiplySpeedModifierEffect` (`new MultiplySpeedModifierEffect(init: MultiplySpeedModifierEffectInit)`) / `zeroSpeedModifier(): ZeroSpeedModifierEffect` (`new ZeroSpeedModifierEffect(init: ZeroSpeedModifierEffectInit)`): Frozen speed modifier subclasses (`SpeedModifierEffect`). `FlatSpeedModifierEffect` accepts any safe integer (including `0`) plus optional `withStackingGroup(group)` and `withCap(cap, group)` so multiple hits from non-stacking sources (such as SRD 5.2.1 `Slow` mastery `-10 ft`) share a named group whose combined delta is clamped to the tightest cap. When combined onto `Speed`, operators apply in order: `(base + flatDelta - armorAndExhaustionReduction)` clamped at `≥ 0`, then multiplied by the product of all `MULTIPLY` effects and rounded down (`Math.floor`), with any `SET_ZERO` effect overriding to `0`.
 - `d20Modifier(scope: D20ModifierScope): D20ModifierEffect` / `new D20ModifierEffect(init: D20ModifierEffectInit)`: Frozen fluent D20 modifier storing a `DicePool` (`bonus`, updated via `plus`/`minus` accepting `number | DicePool`, with `0` allowed as a no-op; serializable via `SerializedDicePool`), boolean flags (`withAdvantage`, `withDisadvantage`, `withRequireTargetCanSee`, `withRequireActiveSpeed`, `withConsumeOnUse` — stored metadata for orchestrators like `combat` to consume after resolution), and non-empty deduplicated filters (`withAbilities`, `withSkills`, `withTools`, `withTarget`, `withExcludedActor`) — covering `Dodge`, `Sap`, `Vex`, `Help`, *Bless*, *Bane*, and *Guidance*.
 - `hiddenEffect(stealthDc: number): HiddenEffect` / `new HiddenEffect(init: HiddenEffectInit)`: Frozen hidden-status effect recording `stealthDc` (paired with `Condition.INVISIBLE` `source: "Hide"`).
 - `customEffect(effectId: string): CustomActiveEffect` / `new CustomActiveEffect(init: CustomActiveEffectInit)`: Frozen escape-hatch effect carrying trimmed `effectId` and optional deeply frozen JSON `data` via `withData(data)` / `withoutData()`.
-- `activeEffects()` / `new ActiveEffects(init: ActiveEffectsInit)`: Immutable, JSON-serializable collection of `ActiveEffect` entries (replacing matching `id` in place, or deduplicating id-less entries via `equals`), exposing derived `acBonuses`, `acBonus`, `hidden` (highest `stealthDc`), and `speedAdjustment: SpeedAdjustment` (`{ flatDelta, multiplier, zero }`), lookups `has(id)` / `effect(id)`, fluent builders `with(target)` / `without(id | filter: ActiveEffectFilter)` (where `string` removes by `id` and `ActiveEffectFilter` matches `{ kind?, source?, originId? }`), and shared `Duration` expiry methods `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)`.
+- `activeEffects()` / `new ActiveEffects(init: ActiveEffectsInit)`: Immutable, JSON-serializable collection of `ActiveEffect` entries (replacing matching `id` in place, or deduplicating id-less entries via `equals`), exposing derived `acBonuses`, `acBonus`, `acFormulas`, `hidden` (highest `stealthDc`), and `speedAdjustment: SpeedAdjustment` (`{ flatDelta, multiplier, zero }`), lookups `has(id)` / `effect(id)`, fluent builders `with(target)` / `without(id | filter: ActiveEffectFilter)` (where `string` removes by `id` and `ActiveEffectFilter` matches `{ kind?, source?, originId? }`), and shared `Duration` expiry methods `advanceTime(spec)`, `advanceTurn(actorId, phase)`, `finishRest(rest)`, and `endConcentration(casterId, effectId?)`.
 
 ### `GameObject` & `gameObject()`
 - `new GameObject(init: GameObjectInit)` / `gameObject(init: GameObjectInit)`: Constructs a frozen, JSON-serializable inanimate or sentient object implementing `Damageable` and `SavingThrowSubject`. Defaults numeric `hitPoints` to `ZeroHpRule.INSTANT_DEATH` and `damageDefenses` to `objectDefenses()` (Poison & Psychic immunity, supporting `.withDamageThreshold(...)`), omits `abilities` and `senses` by default, and accepts optional `PartialAbilityScores` and `Senses` for Sentient Magic Items.

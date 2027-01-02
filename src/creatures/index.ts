@@ -50,6 +50,7 @@ export {
 } from "./shape-shift-rule.js";
 export type { ActiveShapeShift, CreatureFormSnapshot } from "./shape-shift.js";
 export { ALL_ACTIVE_EFFECT_KINDS, ActiveEffectBase, ActiveEffectKind, type ActiveEffectMetadataInit } from "./active-effect-base.js";
+export { AcFormulaEffect, acFormula, type AcFormulaEffectInit } from "./ac-formula-effect.js";
 export {
   AcBonusEffect, CustomActiveEffect, HiddenEffect, acBonus, customEffect, hiddenEffect,
   type AcBonusEffectInit, type ActiveEffect, type CustomActiveEffectInit, type HiddenEffectInit,
