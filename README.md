@@ -24,7 +24,7 @@ A TypeScript implementation of the 5th edition D&D rules (SRD 5.2.1), designed a
 - [`book-of-exalted-types/duration`](./src/duration/README.md) — Immutable, JSON-serializable effect durations (`IndefiniteDuration`, `TimeDuration`, `TurnDuration`, `RestDuration`, `ConcentrationDuration`) and `TimedEffect` contract.
 - [`book-of-exalted-types/conditions`](./src/conditions/README.md) — Branded SRD 5.2.1 conditions, immunities, Exhaustion, and resolver interceptors.
 - [`book-of-exalted-types/equipment`](./src/equipment/README.md) — SRD 5.2.1 weapons, armor, shields, tools, AC calculation, proficiencies, and D20 interceptors.
-- [`book-of-exalted-types/creatures`](./src/creatures/README.md) — Unified `Creature` and `GameObject` entities, speeds, senses, loadouts, stat-block construction, and shape-shifting.
+- [`book-of-exalted-types/creatures`](./src/creatures/README.md) — Unified `Creature` and `GameObject` entities, speeds, senses, loadouts, active effects, concentration, stat-block construction, and shape-shifting.
 
 ### Planned Roadmap (DAG Order)
 1. **`combat`** — Initiative/Surprise, turn/round order, action economy (Action, Bonus Action, Reaction, Movement), attacks, and `Encounter` + `CombatResolver`.

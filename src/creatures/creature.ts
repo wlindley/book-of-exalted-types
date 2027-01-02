@@ -16,6 +16,16 @@ import {
 } from "../saving-throws/index.js";
 import { skills, type AbilityCheckSubject, type Skills } from "../skills/index.js";
 import { activeEffects, type ActiveEffects } from "./active-effects.js";
+import {
+  advanceConcentrationTime,
+  advanceConcentrationTurn,
+  endOwnConcentration,
+  finishConcentrationRest,
+  normalizeConcentration,
+  sameConcentration,
+  type ActiveConcentration,
+  type ActiveConcentrationInit,
+} from "./concentration.js";
 import { CreatureType, creatureType } from "./creature-type.js";
 import type { Damageable } from "./damageable.js";
 import { computeLoadoutArmorClass, loadout, type Loadout } from "./loadout.js";
@@ -48,10 +58,15 @@ export interface CreatureInit {
   readonly deathSaves?: DeathSaves;
   readonly conditions?: Conditions;
   readonly effects?: ActiveEffects;
+  readonly concentration?: ActiveConcentrationInit;
   readonly speed?: Speed;
   readonly senses?: Senses;
   readonly loadout?: Loadout;
   readonly activeForm?: ActiveShapeShift;
+}
+
+interface CreaturePatch extends Partial<Omit<CreatureInit, "concentration">> {
+  readonly concentration?: ActiveConcentration | undefined;
 }
 
 export class Creature
@@ -71,6 +86,7 @@ export class Creature
   readonly deathSaves: DeathSaves;
   readonly conditions: Conditions;
   readonly effects: ActiveEffects;
+  readonly concentration?: ActiveConcentration;
   readonly speed: Speed;
   readonly senses: Senses;
   readonly loadout: Loadout;
@@ -91,6 +107,9 @@ export class Creature
     this.deathSaves = init.deathSaves ?? deathSaves();
     this.conditions = init.conditions ?? conditions();
     this.effects = init.effects ?? activeEffects();
+    if (init.concentration !== undefined) {
+      this.concentration = normalizeConcentration(init.concentration);
+    }
     this.speed = init.speed ?? DEFAULT_WALK_SPEED;
     this.senses = init.senses ?? senses();
     this.loadout = init.loadout ?? loadout();
@@ -126,7 +145,8 @@ export class Creature
     return this.activeForm !== undefined;
   }
 
-  #with(patch: Partial<CreatureInit>): Creature {
+  #with(patch: CreaturePatch): Creature {
+    const concentration = "concentration" in patch ? patch.concentration : this.concentration;
     return new Creature({
       id: this.id,
       name: patch.name ?? this.name,
@@ -142,6 +162,7 @@ export class Creature
       deathSaves: patch.deathSaves ?? this.deathSaves,
       conditions: patch.conditions ?? this.conditions,
       effects: patch.effects ?? this.effects,
+      ...(concentration !== undefined ? { concentration } : {}),
       speed: patch.speed ?? this.speed,
       senses: patch.senses ?? this.senses,
       loadout: patch.loadout ?? this.loadout,
@@ -149,10 +170,20 @@ export class Creature
     });
   }
 
-  #withTimedUpdate(nextConditions: Conditions, nextEffects: ActiveEffects): Creature {
-    return nextConditions === this.conditions && nextEffects === this.effects
+  #withTimedUpdate(
+    nextConditions: Conditions,
+    nextEffects: ActiveEffects,
+    nextConcentration: ActiveConcentration | undefined,
+  ): Creature {
+    return nextConditions === this.conditions &&
+      nextEffects === this.effects &&
+      nextConcentration === this.concentration
       ? this
-      : this.#with({ conditions: nextConditions, effects: nextEffects });
+      : this.#with({
+          conditions: nextConditions,
+          effects: nextEffects,
+          concentration: nextConcentration,
+        });
   }
 
   withName(name: string): Creature {
@@ -213,6 +244,15 @@ export class Creature
     return nextEffects === this.effects ? this : this.#with({ effects: nextEffects });
   }
 
+  withConcentration(init: ActiveConcentrationInit): Creature {
+    const next = normalizeConcentration(init);
+    return sameConcentration(this.concentration, next) ? this : this.#with({ concentration: next });
+  }
+
+  withoutConcentration(): Creature {
+    return this.concentration === undefined ? this : this.#with({ concentration: undefined });
+  }
+
   withSpeed(nextSpeed: Speed): Creature {
     return nextSpeed === this.speed ? this : this.#with({ speed: nextSpeed });
   }
@@ -226,24 +266,34 @@ export class Creature
   }
 
   advanceTime(spec: TimeDurationSpec): Creature {
-    return this.#withTimedUpdate(this.conditions.advanceTime(spec), this.effects.advanceTime(spec));
+    return this.#withTimedUpdate(
+      this.conditions.advanceTime(spec),
+      this.effects.advanceTime(spec),
+      advanceConcentrationTime(this.concentration, spec),
+    );
   }
 
   advanceTurn(actorId: string, phase: TurnPhase): Creature {
     return this.#withTimedUpdate(
       this.conditions.advanceTurn(actorId, phase),
       this.effects.advanceTurn(actorId, phase),
+      advanceConcentrationTurn(this.concentration, actorId, phase),
     );
   }
 
   finishRest(rest: RestType): Creature {
-    return this.#withTimedUpdate(this.conditions.finishRest(rest), this.effects.finishRest(rest));
+    return this.#withTimedUpdate(
+      this.conditions.finishRest(rest),
+      this.effects.finishRest(rest),
+      finishConcentrationRest(this.concentration, rest),
+    );
   }
 
   endConcentration(casterId: string, effectId?: string): Creature {
     return this.#withTimedUpdate(
       this.conditions.endConcentration(casterId, effectId),
       this.effects.endConcentration(casterId, effectId),
+      endOwnConcentration(this.concentration, this.id, casterId, effectId),
     );
   }
 
